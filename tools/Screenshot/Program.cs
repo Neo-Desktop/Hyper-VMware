@@ -1,0 +1,99 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using HyperVmware;
+using HyperVmware.Services;
+using HyperVmware.ViewModels;
+
+namespace Screenshot;
+
+/// <summary>
+/// Renders the main window in demo mode to PNG files. Used only to make screenshots.
+/// </summary>
+public static class Program
+{
+    /// <summary>
+    /// Makes the window, opens tabs and writes the PNG files to the folder in the first argument.
+    /// </summary>
+    /// <param name="args">The output folder.</param>
+    [STAThread]
+    public static void Main(string[] args)
+    {
+        string outDir = args.Length > 0 ? args[0] : "shots";
+        Directory.CreateDirectory(outDir);
+
+        var app = new App();
+        app.InitializeComponent();
+
+        var vm = new MainViewModel(_ => new DemoHyperVService());
+        var window = new MainWindow(vm)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = -20000,
+            Width = 1280,
+            Height = 760,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+        };
+        window.Show();
+        vm.ConnectAsync(HostConnection.Local).GetAwaiter().GetResult();
+        Pump();
+
+        vm.SelectedVm = vm.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu"));
+        Pump();
+        Render(window, Path.Combine(outDir, "home.png"));
+
+        vm.OpenVmCommand.Execute(vm.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu")));
+        vm.OpenVmCommand.Execute(vm.VirtualMachines.First(v => v.Name.StartsWith("Domain")));
+        Pump();
+        Render(window, Path.Combine(outDir, "vm-tab.png"));
+
+        vm.OpenVmCommand.Execute(vm.VirtualMachines.First(v => v.Name.StartsWith("Legacy")));
+        Pump();
+        Render(window, Path.Combine(outDir, "vm-tab-saved.png"));
+
+        window.Close();
+    }
+
+    /// <summary>
+    /// Runs the dispatcher until it is idle, so that layout and bindings complete.
+    /// </summary>
+    private static void Pump()
+    {
+        for (int i = 0; i < 5; i++)
+        {
+            var frame = new DispatcherFrame();
+            Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => frame.Continue = false);
+            Dispatcher.PushFrame(frame);
+        }
+    }
+
+    /// <summary>
+    /// Renders the window content to a PNG file at 2x scale.
+    /// </summary>
+    /// <param name="window">The window to render.</param>
+    /// <param name="path">The PNG file path.</param>
+    private static void Render(Window window, string path)
+    {
+        var root = (FrameworkElement)window.Content;
+        root.UpdateLayout();
+        int w = (int)root.ActualWidth, h = (int)root.ActualHeight;
+
+        var visual = new DrawingVisual();
+        using (DrawingContext dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle((Brush)window.FindResource("FrameBrush"), null, new Rect(0, 0, w, h));
+            dc.DrawRectangle(new VisualBrush(root), null, new Rect(0, 0, w, h));
+        }
+
+        var bmp = new RenderTargetBitmap(w * 2, h * 2, 192, 192, PixelFormats.Pbgra32);
+        bmp.Render(visual);
+        var enc = new PngBitmapEncoder();
+        enc.Frames.Add(BitmapFrame.Create(bmp));
+        using var fs = File.Create(path);
+        enc.Save(fs);
+    }
+}
