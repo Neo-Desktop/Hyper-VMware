@@ -1,0 +1,322 @@
+using System.Collections.ObjectModel;
+using System.Windows.Threading;
+using HyperVmware.Models;
+using HyperVmware.Services;
+
+namespace HyperVmware.ViewModels;
+
+/// <summary>
+/// The view model of the main window. It holds the connection, the virtual machine list,
+/// the open tabs and the status bar text.
+/// </summary>
+public sealed class MainViewModel : ObservableObject
+{
+    private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(5);
+
+    private readonly Func<HostConnection, IHyperVService> _serviceFactory;
+    private readonly DispatcherTimer _timer;
+    private IHyperVService? _service;
+    private object? _selectedTab;
+    private VmItemViewModel? _selectedVm;
+    private string _statusText = "Not connected.";
+    private string? _errorText;
+    private bool _isBusy;
+    private bool _isLibraryVisible = true;
+    private DateTime? _lastRefresh;
+
+    /// <summary>
+    /// Makes the main view model.
+    /// </summary>
+    /// <param name="serviceFactory">Makes a service for a host connection.</param>
+    public MainViewModel(Func<HostConnection, IHyperVService> serviceFactory)
+    {
+        _serviceFactory = serviceFactory;
+
+        Home = new HomeTabViewModel(this);
+        Tabs.Add(Home);
+        _selectedTab = Home;
+
+        RefreshCommand = new RelayCommand(async _ => await RefreshAsync(), _ => _service is not null && !IsBusy);
+        OpenVmCommand = new RelayCommand(p => OpenVmTab(p as VmItemViewModel), p => p is VmItemViewModel);
+        CloseTabCommand = new RelayCommand(p => CloseTab(p), p => p is VmItemViewModel);
+        ToggleLibraryCommand = new RelayCommand(_ => IsLibraryVisible = !IsLibraryVisible);
+        GoHomeCommand = new RelayCommand(_ => SelectedTab = Home);
+
+        _timer = new DispatcherTimer { Interval = RefreshInterval };
+        _timer.Tick += async (_, _) => await RefreshAsync();
+    }
+
+    /// <summary>The Home tab.</summary>
+    public HomeTabViewModel Home { get; }
+
+    /// <summary>All virtual machines on the connected host.</summary>
+    public ObservableCollection<VmItemViewModel> VirtualMachines { get; } = new();
+
+    /// <summary>The open tabs: the Home tab first, then one tab for each open virtual machine.</summary>
+    public ObservableCollection<object> Tabs { get; } = new();
+
+    /// <summary>The tab that is shown.</summary>
+    public object? SelectedTab
+    {
+        get => _selectedTab;
+        set
+        {
+            if (SetProperty(ref _selectedTab, value) && value is VmItemViewModel vm)
+            {
+                SelectedVm = vm;
+            }
+        }
+    }
+
+    /// <summary>The virtual machine that is selected in the library or the list.</summary>
+    public VmItemViewModel? SelectedVm
+    {
+        get => _selectedVm;
+        set => SetProperty(ref _selectedVm, value);
+    }
+
+    /// <summary>The display name of the connected host. "Not connected" when there is no connection.</summary>
+    public string HostName => _service?.HostDisplayName ?? "Not connected";
+
+    /// <summary>True when a host is connected.</summary>
+    public bool IsConnected => _service is not null;
+
+    /// <summary>The status bar text.</summary>
+    public string StatusText
+    {
+        get => _statusText;
+        private set => SetProperty(ref _statusText, value);
+    }
+
+    /// <summary>The last error text. Null when there is no error.</summary>
+    public string? ErrorText
+    {
+        get => _errorText;
+        private set
+        {
+            if (SetProperty(ref _errorText, value))
+            {
+                OnPropertyChanged(nameof(HasError));
+            }
+        }
+    }
+
+    /// <summary>True when <see cref="ErrorText"/> has a value.</summary>
+    public bool HasError => !string.IsNullOrEmpty(_errorText);
+
+    /// <summary>True while the application connects or reads data.</summary>
+    public bool IsBusy
+    {
+        get => _isBusy;
+        private set => SetProperty(ref _isBusy, value);
+    }
+
+    /// <summary>True when the library pane is shown.</summary>
+    public bool IsLibraryVisible
+    {
+        get => _isLibraryVisible;
+        set => SetProperty(ref _isLibraryVisible, value);
+    }
+
+    /// <summary>The summary text for the Home tab, for example "5 virtual machines, 2 powered on".</summary>
+    public string SummaryText
+    {
+        get
+        {
+            int total = VirtualMachines.Count;
+            int running = VirtualMachines.Count(v => v.State == VmState.Running);
+            string noun = total == 1 ? "virtual machine" : "virtual machines";
+            return $"{total} {noun}, {running} powered on";
+        }
+    }
+
+    /// <summary>Reads the virtual machines again.</summary>
+    public RelayCommand RefreshCommand { get; }
+
+    /// <summary>Opens a tab for the virtual machine in the command parameter.</summary>
+    public RelayCommand OpenVmCommand { get; }
+
+    /// <summary>Closes the virtual machine tab in the command parameter.</summary>
+    public RelayCommand CloseTabCommand { get; }
+
+    /// <summary>Shows or hides the library pane.</summary>
+    public RelayCommand ToggleLibraryCommand { get; }
+
+    /// <summary>Shows the Home tab.</summary>
+    public RelayCommand GoHomeCommand { get; }
+
+    /// <summary>
+    /// Connects to a host, reads its virtual machines and starts the automatic refresh.
+    /// When the connection fails, the old connection stays.
+    /// </summary>
+    /// <param name="connection">The host to connect to.</param>
+    /// <returns>True when the connection is good.</returns>
+    public async Task<bool> ConnectAsync(HostConnection connection)
+    {
+        IHyperVService service = _serviceFactory(connection);
+        IsBusy = true;
+        StatusText = $"Connecting to {service.HostDisplayName}...";
+
+        try
+        {
+            await service.ConnectAsync();
+            IReadOnlyList<VirtualMachine> list = await service.GetVirtualMachinesAsync();
+
+            _timer.Stop();
+            _service = service;
+            CloseAllVmTabs();
+            VirtualMachines.Clear();
+            ApplyList(list);
+            ErrorText = null;
+            _timer.Start();
+
+            OnPropertyChanged(nameof(HostName));
+            OnPropertyChanged(nameof(IsConnected));
+            return true;
+        }
+        catch (HyperVServiceException ex)
+        {
+            ErrorText = ex.Message;
+            StatusText = _service is null ? "Not connected." : StatusText;
+            return false;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Reads the virtual machines from the connected host and updates the list.
+    /// The method does nothing when there is no connection or when a read is in progress.
+    /// </summary>
+    /// <returns>A task that completes when the read is done.</returns>
+    public async Task RefreshAsync()
+    {
+        if (_service is null || IsBusy)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        try
+        {
+            ApplyList(await _service.GetVirtualMachinesAsync());
+            ErrorText = null;
+        }
+        catch (HyperVServiceException ex)
+        {
+            ErrorText = ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Stops the automatic refresh. Call this when the window closes.
+    /// </summary>
+    public void Shutdown()
+    {
+        _timer.Stop();
+    }
+
+    /// <summary>
+    /// Merges a new list into <see cref="VirtualMachines"/>. Existing items are updated in place,
+    /// new items are added, and items that are gone are removed (and their tabs are closed).
+    /// </summary>
+    /// <param name="list">The new list, sorted by name.</param>
+    private void ApplyList(IReadOnlyList<VirtualMachine> list)
+    {
+        var byId = VirtualMachines.ToDictionary(v => v.Id, StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        for (int i = 0; i < list.Count; i++)
+        {
+            VirtualMachine model = list[i];
+            seen.Add(model.Id);
+
+            if (byId.TryGetValue(model.Id, out VmItemViewModel? item))
+            {
+                item.Update(model);
+                int oldIndex = VirtualMachines.IndexOf(item);
+                if (oldIndex != i)
+                {
+                    VirtualMachines.Move(oldIndex, i);
+                }
+            }
+            else
+            {
+                VirtualMachines.Insert(i, new VmItemViewModel(model));
+            }
+        }
+
+        foreach (VmItemViewModel gone in VirtualMachines.Where(v => !seen.Contains(v.Id)).ToList())
+        {
+            VirtualMachines.Remove(gone);
+            CloseTab(gone);
+            if (SelectedVm == gone)
+            {
+                SelectedVm = null;
+            }
+        }
+
+        _lastRefresh = DateTime.Now;
+        StatusText = $"Connected to {HostName}. Updated {_lastRefresh:T}.";
+        OnPropertyChanged(nameof(SummaryText));
+    }
+
+    /// <summary>
+    /// Opens a tab for a virtual machine, or shows its tab when it is already open.
+    /// </summary>
+    /// <param name="vm">The virtual machine. The method does nothing when it is null.</param>
+    private void OpenVmTab(VmItemViewModel? vm)
+    {
+        if (vm is null)
+        {
+            return;
+        }
+
+        if (!Tabs.Contains(vm))
+        {
+            Tabs.Add(vm);
+        }
+
+        SelectedTab = vm;
+    }
+
+    /// <summary>
+    /// Closes the tab of a virtual machine. The Home tab cannot close.
+    /// </summary>
+    /// <param name="tab">The tab to close.</param>
+    private void CloseTab(object? tab)
+    {
+        if (tab is not VmItemViewModel || !Tabs.Contains(tab))
+        {
+            return;
+        }
+
+        int index = Tabs.IndexOf(tab);
+        bool wasSelected = SelectedTab == tab;
+        Tabs.Remove(tab);
+        if (wasSelected)
+        {
+            SelectedTab = Tabs[Math.Min(index, Tabs.Count - 1)];
+        }
+    }
+
+    /// <summary>
+    /// Closes all the virtual machine tabs and shows the Home tab.
+    /// </summary>
+    private void CloseAllVmTabs()
+    {
+        foreach (object tab in Tabs.Where(t => t is VmItemViewModel).ToList())
+        {
+            Tabs.Remove(tab);
+        }
+
+        SelectedTab = Home;
+        SelectedVm = null;
+    }
+}

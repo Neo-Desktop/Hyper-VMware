@@ -1,0 +1,129 @@
+using HyperVmware.Models;
+
+namespace HyperVmware.ViewModels;
+
+/// <summary>
+/// The view model of one virtual machine. The same instance stays in the list
+/// when the data refreshes, so the selection and the open tabs stay the same.
+/// </summary>
+public sealed class VmItemViewModel : ObservableObject
+{
+    private VirtualMachine _model;
+
+    /// <summary>
+    /// Makes a view model for one virtual machine.
+    /// </summary>
+    /// <param name="model">The first data for the virtual machine.</param>
+    public VmItemViewModel(VirtualMachine model)
+    {
+        _model = model;
+    }
+
+    /// <summary>The Hyper-V identifier of the virtual machine.</summary>
+    public string Id => _model.Id;
+
+    /// <summary>The display name.</summary>
+    public string Name => _model.Name;
+
+    /// <summary>The tab header text. It is the same as <see cref="Name"/>.</summary>
+    public string Header => _model.Name;
+
+    /// <summary>The Segoe icon glyph for the tab header.</summary>
+    public string TabGlyph => "\uE7F4";
+
+    /// <summary>True, because a virtual machine tab can close.</summary>
+    public bool IsClosable => true;
+
+    /// <summary>The power state.</summary>
+    public VmState State => _model.State;
+
+    /// <summary>True when the virtual machine is running.</summary>
+    public bool IsRunning => _model.State == VmState.Running;
+
+    /// <summary>The power state as text, for example "Powered on".</summary>
+    public string StateText => _model.State switch
+    {
+        VmState.Running => "Powered on",
+        VmState.Off => "Powered off",
+        VmState.Saved => "Suspended (saved)",
+        VmState.Paused => "Paused",
+        VmState.Starting => "Starting",
+        VmState.ShuttingDown => "Shutting down",
+        VmState.Stopping => "Stopping",
+        VmState.Saving => "Saving",
+        VmState.Pausing => "Pausing",
+        VmState.Resuming => "Resuming",
+        _ => "Unknown",
+    };
+
+    /// <summary>The number of virtual processors as text.</summary>
+    public string ProcessorText => _model.ProcessorCount > 0 ? _model.ProcessorCount.ToString() : "-";
+
+    /// <summary>The memory as text, for example "4 GB" or "4 GB (dynamic)".</summary>
+    public string MemoryText
+    {
+        get
+        {
+            if (_model.MemoryMB <= 0)
+            {
+                return "-";
+            }
+
+            string size = _model.MemoryMB >= 1024 && _model.MemoryMB % 1024 == 0
+                ? $"{_model.MemoryMB / 1024} GB"
+                : _model.MemoryMB >= 1024
+                    ? $"{_model.MemoryMB / 1024.0:0.#} GB"
+                    : $"{_model.MemoryMB} MB";
+            return _model.DynamicMemory ? $"{size} (dynamic)" : size;
+        }
+    }
+
+    /// <summary>The generation as text, for example "Generation 2".</summary>
+    public string GenerationText => _model.Generation > 0 ? $"Generation {_model.Generation}" : "-";
+
+    /// <summary>The configuration version.</summary>
+    public string ConfigurationVersion => string.IsNullOrEmpty(_model.ConfigurationVersion) ? "-" : _model.ConfigurationVersion;
+
+    /// <summary>The uptime as text, for example "2d 03:15:42". A dash when the virtual machine is not running.</summary>
+    public string UptimeText
+    {
+        get
+        {
+            TimeSpan t = _model.Uptime;
+            if (t <= TimeSpan.Zero)
+            {
+                return "-";
+            }
+
+            return t.TotalDays >= 1 ? $"{(int)t.TotalDays}d {t:hh\\:mm\\:ss}" : t.ToString(@"hh\:mm\:ss");
+        }
+    }
+
+    /// <summary>The health text.</summary>
+    public string Health => string.IsNullOrEmpty(_model.Health) ? "-" : _model.Health;
+
+    /// <summary>The notes text. A placeholder when there are no notes.</summary>
+    public string NotesText => string.IsNullOrWhiteSpace(_model.Notes)
+        ? "Type here to enter a description of this virtual machine."
+        : _model.Notes;
+
+    /// <summary>True when the virtual machine has notes.</summary>
+    public bool HasNotes => !string.IsNullOrWhiteSpace(_model.Notes);
+
+    /// <summary>
+    /// Puts new data in this view model and sends change events for all properties.
+    /// </summary>
+    /// <param name="model">The new data. It must have the same <see cref="VirtualMachine.Id"/>.</param>
+    public void Update(VirtualMachine model)
+    {
+        if (model == _model)
+        {
+            return;
+        }
+
+        _model = model;
+
+        // An empty name tells WPF that all properties changed.
+        OnPropertyChanged(string.Empty);
+    }
+}

@@ -1,0 +1,53 @@
+using System.Windows;
+using HyperVmware.Services;
+using HyperVmware.ViewModels;
+
+namespace HyperVmware;
+
+/// <summary>
+/// The application entry point. It reads the command line, makes the main window and connects to the host.
+/// </summary>
+/// <remarks>
+/// Command line options:
+/// <list type="bullet">
+/// <item><c>--demo</c>: use sample data. Hyper-V is not necessary.</item>
+/// <item><c>--host NAME</c>: connect to the host NAME. The default is this computer.</item>
+/// </list>
+/// </remarks>
+public partial class App : Application
+{
+    /// <summary>
+    /// Makes the main window, shows it and starts the first connection.
+    /// </summary>
+    /// <param name="e">The startup data, with the command line arguments.</param>
+    protected override async void OnStartup(StartupEventArgs e)
+    {
+        base.OnStartup(e);
+
+        bool demo = e.Args.Any(a => a.Equals("--demo", StringComparison.OrdinalIgnoreCase));
+        string host = ReadOption(e.Args, "--host") ?? HostConnection.Local.Host;
+
+        Func<HostConnection, IHyperVService> factory = demo
+            ? _ => new DemoHyperVService()
+            : c => new WmiHyperVService(c);
+
+        var viewModel = new MainViewModel(factory);
+        var window = new MainWindow(viewModel);
+        MainWindow = window;
+        window.Show();
+
+        await viewModel.ConnectAsync(new HostConnection(host));
+    }
+
+    /// <summary>
+    /// Gets the value that follows an option on the command line.
+    /// </summary>
+    /// <param name="args">The command line arguments.</param>
+    /// <param name="name">The option name, for example "--host".</param>
+    /// <returns>The value, or null when the option is not there.</returns>
+    private static string? ReadOption(string[] args, string name)
+    {
+        int index = Array.FindIndex(args, a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
+        return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
+    }
+}
