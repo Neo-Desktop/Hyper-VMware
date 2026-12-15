@@ -1,0 +1,70 @@
+using HyperVmware.Models;
+
+namespace HyperVmware.Services;
+
+/// <summary>
+/// Gives sample virtual machines. Use this service to run the UI on a computer
+/// that does not have Hyper-V. Start the application with --demo to use it.
+/// </summary>
+public sealed class DemoHyperVService : IHyperVService
+{
+    private readonly DateTime _started = DateTime.UtcNow;
+
+    /// <inheritdoc />
+    public string HostDisplayName => "demo-host";
+
+    /// <inheritdoc />
+    public Task ConnectAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+
+    /// <inheritdoc />
+    public Task<IReadOnlyList<VirtualMachine>> GetVirtualMachinesAsync(CancellationToken cancellationToken = default)
+    {
+        TimeSpan elapsed = DateTime.UtcNow - _started;
+
+        IReadOnlyList<VirtualMachine> list = new[]
+        {
+            Sample("Domain Controller", VmState.Running, TimeSpan.FromDays(12) + elapsed, 2, 4096, false, 2, "Windows Server 2022 domain controller."),
+            Sample("Ubuntu 24.04 Dev", VmState.Running, TimeSpan.FromHours(3) + elapsed, 4, 8192, true, 2, "Build box."),
+            Sample("Windows 11 Test", VmState.Off, TimeSpan.Zero, 4, 8192, true, 2, string.Empty),
+            Sample("Legacy XP", VmState.Saved, TimeSpan.Zero, 1, 512, false, 1, "Old line-of-business app."),
+            Sample("pfSense Router", VmState.Paused, TimeSpan.Zero, 2, 2048, false, 1, string.Empty),
+        };
+
+        return Task.FromResult(list);
+    }
+
+    /// <summary>
+    /// Makes one sample virtual machine. The identifier comes from the name, so it stays the same while the application runs.
+    /// </summary>
+    /// <param name="name">The display name.</param>
+    /// <param name="state">The power state.</param>
+    /// <param name="uptime">The time since start.</param>
+    /// <param name="cpus">The number of virtual processors.</param>
+    /// <param name="memoryMB">The memory in megabytes.</param>
+    /// <param name="dynamic">True when dynamic memory is on.</param>
+    /// <param name="generation">The generation (1 or 2).</param>
+    /// <param name="notes">The notes text.</param>
+    /// <returns>The sample virtual machine.</returns>
+    private static VirtualMachine Sample(
+        string name, VmState state, TimeSpan uptime, int cpus, long memoryMB, bool dynamic, int generation, string notes)
+    {
+        byte[] bytes = new byte[16];
+        BitConverter.GetBytes(name.GetHashCode(StringComparison.Ordinal)).CopyTo(bytes, 0);
+        bytes[15] = (byte)name.Length;
+
+        return new VirtualMachine
+        {
+            Id = new Guid(bytes).ToString().ToUpperInvariant(),
+            Name = name,
+            State = state,
+            Uptime = uptime,
+            ProcessorCount = cpus,
+            MemoryMB = memoryMB,
+            DynamicMemory = dynamic,
+            Generation = generation,
+            ConfigurationVersion = "11.0",
+            Notes = notes,
+            Health = "OK",
+        };
+    }
+}

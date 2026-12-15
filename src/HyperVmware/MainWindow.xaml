@@ -1,0 +1,361 @@
+<Window x:Class="HyperVmware.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:HyperVmware.ViewModels"
+        Title="{Binding HostName, StringFormat={}{0} - Hyper-VMware}"
+        Width="1280" Height="800" MinWidth="900" MinHeight="560"
+        Background="{StaticResource FrameBrush}"
+        Foreground="{StaticResource TextBrush}"
+        FontFamily="Segoe UI" FontSize="12"
+        WindowStartupLocation="CenterScreen">
+
+    <Window.InputBindings>
+        <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
+        <KeyBinding Key="F9" Command="{Binding ToggleLibraryCommand}" />
+    </Window.InputBindings>
+
+    <Window.Resources>
+
+        <!-- One virtual machine in the library tree: icon, state dot and name. -->
+        <DataTemplate x:Key="LibraryVmTemplate" DataType="{x:Type vm:VmItemViewModel}">
+            <StackPanel Orientation="Horizontal" Margin="0,2">
+                <Grid Width="18" Height="16" Margin="0,0,6,0">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" FontSize="15" Foreground="{StaticResource SubtleTextBrush}" />
+                    <Ellipse Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                             Fill="{Binding State, Converter={StaticResource StateToBrush}}" Stroke="White" StrokeThickness="1" />
+                </Grid>
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+            </StackPanel>
+        </DataTemplate>
+
+        <!-- Content of the Home tab. -->
+        <DataTemplate DataType="{x:Type vm:HomeTabViewModel}">
+            <Grid Background="{StaticResource PaneBrush}" DataContext="{Binding Main}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Title band and start tiles. -->
+                <StackPanel Grid.Row="0" Margin="28,22,28,10">
+                    <TextBlock Text="HYPER-VMWARE" FontSize="22" FontWeight="Light" Foreground="{StaticResource AccentDarkBrush}" />
+                    <TextBlock Text="A VMware-style console for Microsoft Hyper-V" Foreground="{StaticResource SubtleTextBrush}" Margin="0,2,0,18" />
+                    <StackPanel Orientation="Horizontal">
+                        <Button Style="{StaticResource HomeTile}" IsEnabled="False" ToolTip="Not available yet">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="40" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" />
+                                <TextBlock Text="Create a New&#x0a;Virtual Machine" TextAlignment="Center" Margin="0,12,0,0" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource HomeTile}" IsEnabled="False" ToolTip="Not available yet">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE838;" FontSize="40" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" />
+                                <TextBlock Text="Import a&#x0a;Virtual Machine" TextAlignment="Center" Margin="0,12,0,0" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource HomeTile}" Click="OnConnectClick">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE703;" FontSize="40" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" />
+                                <TextBlock Text="Connect to a&#x0a;Remote Server" TextAlignment="Center" Margin="0,12,0,0" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- List header. -->
+                <DockPanel Grid.Row="1" Margin="28,14,28,6">
+                    <TextBlock DockPanel.Dock="Left" Text="Virtual Machines" Style="{StaticResource SectionHeader}" Margin="0" FontSize="15" />
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding SummaryText}" Foreground="{StaticResource SubtleTextBrush}" VerticalAlignment="Bottom" Margin="12,0,0,1" />
+                    <TextBlock Text="Double-click a virtual machine to open it." Foreground="{StaticResource SubtleTextBrush}"
+                               HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                </DockPanel>
+
+                <!-- The virtual machine list. -->
+                <ListView Grid.Row="2" Margin="28,0,28,24" ItemsSource="{Binding VirtualMachines}"
+                          SelectedItem="{Binding SelectedVm}" BorderBrush="{StaticResource BorderBrush}"
+                          SelectionMode="Single">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="Padding" Value="0,3" />
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <EventSetter Event="MouseDoubleClick" Handler="OnVmRowDoubleClick" />
+                            <EventSetter Event="KeyDown" Handler="OnVmRowKeyDown" />
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.View>
+                        <GridView>
+                            <GridViewColumn Header="Name" Width="260">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource LibraryVmTemplate}" />
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn Header="State" Width="140" DisplayMemberBinding="{Binding StateText}" />
+                            <GridViewColumn Header="Generation" Width="100" DisplayMemberBinding="{Binding GenerationText}" />
+                            <GridViewColumn Header="Processors" Width="80" DisplayMemberBinding="{Binding ProcessorText}" />
+                            <GridViewColumn Header="Memory" Width="130" DisplayMemberBinding="{Binding MemoryText}" />
+                            <GridViewColumn Header="Uptime" Width="110" DisplayMemberBinding="{Binding UptimeText}" />
+                            <GridViewColumn Header="Health" Width="90" DisplayMemberBinding="{Binding Health}" />
+                            <GridViewColumn Header="Version" Width="70" DisplayMemberBinding="{Binding ConfigurationVersion}" />
+                        </GridView>
+                    </ListView.View>
+                </ListView>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Content of a virtual machine tab: the VMware-style summary page. -->
+        <DataTemplate DataType="{x:Type vm:VmItemViewModel}">
+            <ScrollViewer Background="{StaticResource PaneBrush}" VerticalScrollBarVisibility="Auto">
+                <Grid Margin="28,20,28,24">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="340" />
+                        <ColumnDefinition Width="32" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Title. -->
+                    <StackPanel Grid.Row="0" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,0,0,8">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" FontSize="26" Foreground="{StaticResource AccentBrush}" Margin="0,0,12,0" />
+                        <TextBlock Text="{Binding Name}" FontSize="24" FontWeight="Light" VerticalAlignment="Center" />
+                    </StackPanel>
+
+                    <!-- Left column: actions, devices, description. -->
+                    <StackPanel Grid.Row="1" Grid.Column="0">
+                        <Button Style="{StaticResource LinkButton}" IsEnabled="False" ToolTip="Power control comes in a later version">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" Foreground="#3C8D2F" Margin="0,0,8,0" />
+                                <TextBlock Text="Power on this virtual machine" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource LinkButton}" IsEnabled="False" ToolTip="Settings come in a later version">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" Margin="0,0,8,0" />
+                                <TextBlock Text="Edit virtual machine settings" />
+                            </StackPanel>
+                        </Button>
+
+                        <TextBlock Text="Devices" Style="{StaticResource SectionHeader}" />
+                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,6,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition />
+                                    <RowDefinition />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Grid.Column="0" Text="Memory" Style="{StaticResource DetailLabel}" />
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding MemoryText}" Style="{StaticResource DetailValue}" />
+                                <TextBlock Grid.Row="1" Grid.Column="0" Text="Processors" Style="{StaticResource DetailLabel}" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ProcessorText}" Style="{StaticResource DetailValue}" />
+                            </Grid>
+                        </Border>
+
+                        <TextBlock Text="Description" Style="{StaticResource SectionHeader}" />
+                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,6,0,0">
+                            <TextBlock Text="{Binding NotesText}" TextWrapping="Wrap">
+                                <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                        <Setter Property="Foreground" Value="{StaticResource SubtleTextBrush}" />
+                                        <Setter Property="FontStyle" Value="Italic" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding HasNotes}" Value="True">
+                                                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                                                <Setter Property="FontStyle" Value="Normal" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </TextBlock.Style>
+                            </TextBlock>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Right column: console preview and details. -->
+                    <StackPanel Grid.Row="1" Grid.Column="2">
+                        <Border Background="{StaticResource ConsoleBrush}" Height="240" CornerRadius="2" MaxWidth="520" HorizontalAlignment="Left" MinWidth="320">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <Ellipse Width="14" Height="14" Fill="{Binding State, Converter={StaticResource StateToBrush}}" HorizontalAlignment="Center" />
+                                <TextBlock Text="{Binding StateText}" Foreground="#E0E0E0" FontSize="14" Margin="0,8,0,0" HorizontalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Text="Virtual Machine Details" Style="{StaticResource SectionHeader}" />
+                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,6,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition />
+                                    <RowDefinition />
+                                    <RowDefinition />
+                                    <RowDefinition />
+                                    <RowDefinition />
+                                    <RowDefinition />
+                                </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="0" Text="State:" Style="{StaticResource DetailLabel}" />
+                                <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding StateText}" Style="{StaticResource DetailValue}" />
+                                <TextBlock Grid.Row="1" Text="Uptime:" Style="{StaticResource DetailLabel}" />
+                                <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding UptimeText}" Style="{StaticResource DetailValue}" />
+                                <TextBlock Grid.Row="2" Text="Health:" Style="{StaticResource DetailLabel}" />
+                                <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding Health}" Style="{StaticResource DetailValue}" />
+                                <TextBlock Grid.Row="3" Text="Generation:" Style="{StaticResource DetailLabel}" />
+                                <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding GenerationText}" Style="{StaticResource DetailValue}" />
+                                <TextBlock Grid.Row="4" Text="Configuration version:" Style="{StaticResource DetailLabel}" />
+                                <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding ConfigurationVersion}" Style="{StaticResource DetailValue}" />
+                                <TextBlock Grid.Row="5" Text="ID:" Style="{StaticResource DetailLabel}" />
+                                <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Id, Mode=OneWay}" IsReadOnly="True"
+                                         BorderThickness="0" Background="Transparent" Margin="0,2" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </DataTemplate>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- Menu bar. -->
+        <Menu DockPanel.Dock="Top" Background="{StaticResource FrameBrush}" Padding="2">
+            <MenuItem Header="_File">
+                <MenuItem Header="_Connect to Server..." Click="OnConnectClick" />
+                <Separator />
+                <MenuItem Header="E_xit" Click="OnExitClick" />
+            </MenuItem>
+            <MenuItem Header="_View">
+                <MenuItem Header="_Library" IsCheckable="True" IsChecked="{Binding IsLibraryVisible}" InputGestureText="F9" />
+                <MenuItem Header="_Home" Command="{Binding GoHomeCommand}" />
+                <Separator />
+                <MenuItem Header="_Refresh" Command="{Binding RefreshCommand}" InputGestureText="F5" />
+            </MenuItem>
+            <MenuItem Header="V_M">
+                <MenuItem Header="_Power" IsEnabled="False" />
+                <MenuItem Header="_Snapshot" IsEnabled="False" />
+                <MenuItem Header="S_ettings..." IsEnabled="False" />
+            </MenuItem>
+            <MenuItem Header="_Help">
+                <MenuItem Header="_About Hyper-VMware" Click="OnAboutClick" />
+            </MenuItem>
+        </Menu>
+
+        <!-- Toolbar. -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource FrameBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="6,2,6,4">
+            <StackPanel Orientation="Horizontal">
+                <Button Style="{StaticResource ToolButton}" IsEnabled="False" ToolTip="Power on (not available yet)">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" Foreground="#3C8D2F" />
+                </Button>
+                <Button Style="{StaticResource ToolButton}" IsEnabled="False" ToolTip="Suspend (not available yet)">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE769;" Foreground="#E09A00" />
+                </Button>
+                <Button Style="{StaticResource ToolButton}" IsEnabled="False" ToolTip="Power off (not available yet)">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE71A;" Foreground="#C21D00" />
+                </Button>
+                <Button Style="{StaticResource ToolButton}" IsEnabled="False" ToolTip="Restart (not available yet)">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE777;" />
+                </Button>
+                <Rectangle Width="1" Margin="6,4" Fill="{StaticResource BorderBrush}" />
+                <Button Style="{StaticResource ToolButton}" Command="{Binding ToggleLibraryCommand}" ToolTip="Show or hide the library (F9)">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8F1;" />
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Command="{Binding RefreshCommand}" ToolTip="Refresh (F5)">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" />
+                </Button>
+            </StackPanel>
+        </Border>
+
+        <!-- Status bar. -->
+        <StatusBar DockPanel.Dock="Bottom" Background="{StaticResource FrameBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+            <StatusBarItem>
+                <TextBlock Text="{Binding StatusText}" />
+            </StatusBarItem>
+            <StatusBarItem HorizontalAlignment="Right">
+                <TextBlock Text="{Binding SummaryText}" Foreground="{StaticResource SubtleTextBrush}" />
+            </StatusBarItem>
+        </StatusBar>
+
+        <!-- Error banner. -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource ErrorBackBrush}" BorderBrush="{StaticResource ErrorBrush}" BorderThickness="0,0,0,1"
+                Padding="10,6" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Connect to Server..." Click="OnConnectClick" Margin="12,0,0,0" />
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" Foreground="{StaticResource ErrorBrush}" Margin="0,0,8,0" />
+                <TextBlock Text="{Binding ErrorText}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <!-- Library pane and tabs. -->
+        <Grid Margin="4">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition x:Name="LibraryColumn" Width="250" MinWidth="160" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Background="{StaticResource PaneBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                    Visibility="{Binding IsLibraryVisible, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <Border DockPanel.Dock="Top" Background="{StaticResource PaneHeaderBrush}" Padding="8,5">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Padding="2" Command="{Binding ToggleLibraryCommand}" ToolTip="Close the library">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8BB;" FontSize="10" />
+                            </Button>
+                            <TextBlock Text="Library" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        </DockPanel>
+                    </Border>
+                    <Border DockPanel.Dock="Top" Padding="6" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                        <Grid>
+                            <TextBox x:Name="LibrarySearch" TextChanged="OnLibrarySearchChanged" Padding="22,2,2,2" />
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="12" Margin="6,0,0,0"
+                                       Foreground="{StaticResource SubtleTextBrush}" IsHitTestVisible="False" />
+                        </Grid>
+                    </Border>
+                    <TreeView x:Name="LibraryTree" BorderThickness="0" Padding="2,4" SelectedItemChanged="OnLibrarySelectionChanged">
+                        <TreeViewItem x:Name="HostNode" IsExpanded="True" ItemTemplate="{StaticResource LibraryVmTemplate}">
+                            <TreeViewItem.Header>
+                                <StackPanel Orientation="Horizontal" Margin="0,2">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE770;" Margin="0,0,6,0" Foreground="{StaticResource AccentBrush}" />
+                                    <TextBlock Text="{Binding HostName}" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </TreeViewItem.Header>
+                        </TreeViewItem>
+                    </TreeView>
+                </DockPanel>
+            </Border>
+
+            <GridSplitter Grid.Column="1" Width="4" HorizontalAlignment="Stretch" Background="Transparent"
+                          Visibility="{Binding IsLibraryVisible, Converter={StaticResource BoolToVisibility}}" />
+
+            <TabControl Grid.Column="2" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}"
+                        Background="{StaticResource PaneBrush}" BorderBrush="{StaticResource BorderBrush}" Padding="0">
+                <TabControl.ItemContainerStyle>
+                    <Style TargetType="TabItem" BasedOn="{StaticResource WorkstationTabItem}">
+                        <Setter Property="HeaderTemplate">
+                            <Setter.Value>
+                                <DataTemplate>
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Icon}" Text="{Binding TabGlyph}" FontSize="13" Margin="0,0,6,0" Foreground="{StaticResource AccentBrush}" />
+                                        <TextBlock Text="{Binding Header}" VerticalAlignment="Center" MaxWidth="180" TextTrimming="CharacterEllipsis" />
+                                        <Button Style="{StaticResource ToolButton}" Padding="3" Margin="6,0,0,0"
+                                                Visibility="{Binding IsClosable, Converter={StaticResource BoolToVisibility}}"
+                                                Command="{Binding DataContext.CloseTabCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"
+                                                CommandParameter="{Binding}" ToolTip="Close tab">
+                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8BB;" FontSize="8" />
+                                        </Button>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </TabControl.ItemContainerStyle>
+            </TabControl>
+        </Grid>
+    </DockPanel>
+</Window>
