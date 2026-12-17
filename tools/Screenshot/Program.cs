@@ -28,6 +28,10 @@ public static class Program
         var app = new App();
         app.InitializeComponent();
 
+        // Without Application.Run there is no synchronization context, so "await" would continue on a pool thread
+        // and change the bound collections there. Install the dispatcher context, as Application.Run does.
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+
         var vm = new MainViewModel(c => new DemoHyperVService(c), libraryStore: new MemoryLibraryStore());
         var window = new MainWindow(vm)
         {
