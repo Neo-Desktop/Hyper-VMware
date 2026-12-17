@@ -1,0 +1,143 @@
+using HyperVmware.Models.Settings;
+
+namespace HyperVmware.Services.Settings;
+
+/// <summary>
+/// The list of changes between the settings that a service read and the settings that the user edited.
+/// A settings service uses the plan to send only the changes to the host.
+/// </summary>
+public sealed class VmSettingsChangePlan
+{
+    /// <summary>True when one or more values of Msvm_VirtualSystemSettingData changed (general, automatic actions, checkpoints, firmware).</summary>
+    public bool SystemChanged { get; private init; }
+
+    /// <summary>True when the processor settings changed.</summary>
+    public bool ProcessorChanged { get; private init; }
+
+    /// <summary>True when the memory settings changed.</summary>
+    public bool MemoryChanged { get; private init; }
+
+    /// <summary>True when the security settings changed.</summary>
+    public bool SecurityChanged { get; private init; }
+
+    /// <summary>The integration services with a changed state.</summary>
+    public IReadOnlyList<IntegrationServiceSetting> ChangedIntegrationServices { get; private init; } = Array.Empty<IntegrationServiceSetting>();
+
+    /// <summary>The controllers to remove.</summary>
+    public IReadOnlyList<StorageControllerSettings> RemovedControllers { get; private init; } = Array.Empty<StorageControllerSettings>();
+
+    /// <summary>The controllers to add.</summary>
+    public IReadOnlyList<StorageControllerSettings> AddedControllers { get; private init; } = Array.Empty<StorageControllerSettings>();
+
+    /// <summary>The drives to remove, with their media.</summary>
+    public IReadOnlyList<DriveSettings> RemovedDrives { get; private init; } = Array.Empty<DriveSettings>();
+
+    /// <summary>The drives to add.</summary>
+    public IReadOnlyList<DriveSettings> AddedDrives { get; private init; } = Array.Empty<DriveSettings>();
+
+    /// <summary>The drives that exist and have changes, as pairs of the old and the new value.</summary>
+    public IReadOnlyList<(DriveSettings Old, DriveSettings New)> ChangedDrives { get; private init; } = Array.Empty<(DriveSettings, DriveSettings)>();
+
+    /// <summary>The network adapters to remove.</summary>
+    public IReadOnlyList<NetworkAdapterSettings> RemovedAdapters { get; private init; } = Array.Empty<NetworkAdapterSettings>();
+
+    /// <summary>The network adapters to add.</summary>
+    public IReadOnlyList<NetworkAdapterSettings> AddedAdapters { get; private init; } = Array.Empty<NetworkAdapterSettings>();
+
+    /// <summary>The network adapters that exist and have changes, as pairs of the old and the new value.</summary>
+    public IReadOnlyList<(NetworkAdapterSettings Old, NetworkAdapterSettings New)> ChangedAdapters { get; private init; } = Array.Empty<(NetworkAdapterSettings, NetworkAdapterSettings)>();
+
+    /// <summary>The COM ports with a changed pipe path.</summary>
+    public IReadOnlyList<ComPortSettings> ChangedComPorts { get; private init; } = Array.Empty<ComPortSettings>();
+
+    /// <summary>True when the plan has no changes.</summary>
+    public bool IsEmpty =>
+        !SystemChanged && !ProcessorChanged && !MemoryChanged && !SecurityChanged
+        && ChangedIntegrationServices.Count == 0
+        && RemovedControllers.Count == 0 && AddedControllers.Count == 0
+        && RemovedDrives.Count == 0 && AddedDrives.Count == 0 && ChangedDrives.Count == 0
+        && RemovedAdapters.Count == 0 && AddedAdapters.Count == 0 && ChangedAdapters.Count == 0
+        && ChangedComPorts.Count == 0;
+
+    /// <summary>
+    /// Compares two copies of the settings and makes the plan.
+    /// </summary>
+    /// <param name="original">The settings that the service read.</param>
+    /// <param name="edited">The settings that the user edited.</param>
+    /// <returns>The changes.</returns>
+    /// <exception cref="ArgumentException">The two copies are for different virtual machines.</exception>
+    public static VmSettingsChangePlan Create(VmHardwareSettings original, VmHardwareSettings edited)
+    {
+        if (!string.Equals(original.VmId, edited.VmId, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ArgumentException("The settings are for different virtual machines.", nameof(edited));
+        }
+
+        var (removedControllers, addedControllers, _) = Compare(original.Controllers, edited.Controllers, c => c.Id);
+        var (removedDrives, addedDrives, changedDrives) = Compare(original.Drives, edited.Drives, d => d.Id);
+        var (removedAdapters, addedAdapters, changedAdapters) = Compare(original.NetworkAdapters, edited.NetworkAdapters, n => n.Id);
+        var (_, _, changedServices) = Compare(original.IntegrationServices, edited.IntegrationServices, s => s.Id);
+        var (_, _, changedPorts) = Compare(original.ComPorts, edited.ComPorts, p => p.Id);
+
+        return new VmSettingsChangePlan
+        {
+            SystemChanged = original.General != edited.General
+                || original.AutomaticActions != edited.AutomaticActions
+                || original.Checkpoints != edited.Checkpoints
+                || !original.Firmware.Equals(edited.Firmware),
+            ProcessorChanged = original.Processor != edited.Processor,
+            MemoryChanged = original.Memory != edited.Memory,
+            SecurityChanged = original.Security != edited.Security,
+            ChangedIntegrationServices = changedServices.Select(p => p.New).ToList(),
+            RemovedControllers = removedControllers,
+            AddedControllers = addedControllers,
+            RemovedDrives = removedDrives,
+            AddedDrives = addedDrives,
+            ChangedDrives = changedDrives,
+            RemovedAdapters = removedAdapters,
+            AddedAdapters = addedAdapters,
+            ChangedAdapters = changedAdapters,
+            ChangedComPorts = changedPorts.Select(p => p.New).ToList(),
+        };
+    }
+
+    /// <summary>
+    /// Compares two lists of devices by identifier. The method uses a dictionary, so the time is linear.
+    /// </summary>
+    /// <typeparam name="T">The device record type.</typeparam>
+    /// <param name="before">The devices that the service read.</param>
+    /// <param name="after">The devices after the edit.</param>
+    /// <param name="key">Gives the identifier of a device.</param>
+    /// <returns>The removed devices, the added devices and the changed devices.</returns>
+    private static (List<T> Removed, List<T> Added, List<(T Old, T New)> Changed) Compare<T>(
+        IReadOnlyList<T> before, IReadOnlyList<T> after, Func<T, string> key)
+        where T : class
+    {
+        var old = new Dictionary<string, T>(before.Count, StringComparer.OrdinalIgnoreCase);
+        foreach (T item in before)
+        {
+            old[key(item)] = item;
+        }
+
+        var added = new List<T>();
+        var changed = new List<(T, T)>();
+        foreach (T item in after)
+        {
+            if (old.Remove(key(item), out T? previous))
+            {
+                if (!previous.Equals(item))
+                {
+                    changed.Add((previous, item));
+                }
+            }
+            else
+            {
+                added.Add(item);
+            }
+        }
+
+        // The items that are still in the dictionary are not in the new list.
+        var removed = before.Where(b => old.ContainsKey(key(b))).ToList();
+        return (removed, added, changed);
+    }
+}

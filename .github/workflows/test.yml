@@ -1,0 +1,26 @@
+name: test
+
+# The unit tests cover the platform-neutral logic in src/HyperVmware/Networking.
+# A pull request runs them only when that logic or the tests change.
+# A push to main always runs them.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - src/HyperVmware/Networking/**
+      - tests/HyperVmware.Networking.Tests/**
+      - .github/workflows/test.yml
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      # An xunit v3 test project is an executable. "dotnet run" works with each SDK; the
+      # VSTest bridge of "dotnet test" is not supported by the .NET 10 SDK on the runner.
+      - name: Test
+        run: dotnet run --project tests/HyperVmware.Networking.Tests/HyperVmware.Networking.Tests.csproj -c Release
