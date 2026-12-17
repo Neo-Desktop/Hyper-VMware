@@ -1,5 +1,6 @@
 using System.Windows;
 using HyperVmware.Consoles;
+using HyperVmware.Library;
 using HyperVmware.Services;
 using HyperVmware.ViewModels;
 
@@ -33,12 +34,18 @@ public partial class App : Application
             : c => new WmiHyperVService(c);
 
         IConsoleFactory consoles = demo ? new ThumbnailConsoleFactory() : new RdpConsoleFactory();
-        var viewModel = new MainViewModel(factory, consoleFactory: consoles);
+        // Demo mode keeps the library in memory, so that the sample folders do not go into the files of the user.
+        ILibraryStore? library = demo ? new MemoryLibraryStore() : null;
+        var viewModel = new MainViewModel(factory, consoleFactory: consoles, libraryStore: library);
         var window = new MainWindow(viewModel);
         MainWindow = window;
         window.Show();
 
-        await viewModel.ConnectAsync(new HostConnection(host));
+        bool connected = await viewModel.ConnectAsync(new HostConnection(host));
+        if (demo && connected)
+        {
+            DemoLibrary.Seed(viewModel.Library, viewModel.VirtualMachines);
+        }
     }
 
     /// <summary>

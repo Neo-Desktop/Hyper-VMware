@@ -17,7 +17,10 @@ This document is written in ASD-STE100 Simplified Technical English.
 |---|---|
 | `src/HyperVmware/Models` | Data records: `VirtualMachine` and `VmState`. |
 | `src/HyperVmware/Services` | Hypervisor access: `IHyperVService`, `WmiHyperVService`, `DemoHyperVService` and `HostConnection`. |
-| `src/HyperVmware/ViewModels` | `MainViewModel`, `VmItemViewModel`, `HomeTabViewModel` and the MVVM helpers. |
+| `src/HyperVmware/ViewModels` | `MainViewModel`, `VmItemViewModel`, `HomeTabViewModel` and the MVVM helpers. `ViewModels/Library` has the library tree view models. |
+| `src/HyperVmware/Library` | Library logic without WPF: folders, tags, search, tree layout and the JSON store. See [LIBRARY.md](LIBRARY.md). |
+| `tests/HyperVmware.Library.Tests` | Unit tests of `src/HyperVmware/Library`. They run on Linux and Windows. |
+| `tools/LibraryBenchmark` | A synthetic load test of the library logic. It is not part of CI. |
 | `src/HyperVmware/Consoles` | Live consoles: `VmConsoleBase`, `RdpVmConsole`, `ThumbnailVmConsole`, the console factories and the `.rdp` file builder. |
 | `src/HyperVmware/Views` | Dialogs and windows, for example `ConnectDialog`, `RemoteAccessDialog` and `FullScreenWindow`. |
 | `src/HyperVmware/Converters` | WPF value converters. |
@@ -89,7 +92,7 @@ The service changes WMI errors to `HyperVServiceException`. The message tells th
 
 | Part | Implementation |
 |---|---|
-| Library | A `TreeView` with one host node. The node uses a `ListCollectionView` of `VirtualMachines`, so the search filter does not change the Home list. |
+| Library | A `TreeView` bound to `LibraryViewModel.Roots`: the host node with folders and virtual machines, and a "Tags" node. `LibraryViewModel.Sync` changes the tree in place after each refresh, change or search. See [LIBRARY.md](LIBRARY.md). |
 | Tabs | A `TabControl` bound to `MainViewModel.Tabs`. Item 0 is `HomeTabViewModel`. Other items are `VmItemViewModel`. Implicit `DataTemplate` items select the content for each type. |
 | Home tab | Start tiles and a `ListView` with a `GridView`. When the list size changes, the Name column gets the width that the other columns do not use. Thus, the list does not scroll horizontally. |
 | Virtual machine tab | A summary page: actions, devices, description, console area and details. |
@@ -103,4 +106,9 @@ The service changes WMI errors to `HyperVServiceException`. The message tells th
 
 ## 8. Build check
 
-The GitHub Actions workflow `.github/workflows/build.yml` builds the solution on Windows for each push and pull request.
+| Workflow | Runs on | Function |
+|---|---|---|
+| `build.yml` | Windows | Builds the solution and uploads demo screenshots. A pull request skips it when only documentation changes. |
+| `library-tests.yml` | Linux | Runs the library unit tests. A pull request runs it only when the library logic or its tests change. |
+
+A push to main runs all workflows.

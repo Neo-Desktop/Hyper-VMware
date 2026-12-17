@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="clr-namespace:HyperVmware.ViewModels"
+        xmlns:lib="clr-namespace:HyperVmware.ViewModels.Library"
         xmlns:views="clr-namespace:HyperVmware.Views"
         Title="{Binding HostName, StringFormat={}{0} - Hyper-VMware}"
         Width="1280" Height="800" MinWidth="900" MinHeight="560"
@@ -29,6 +30,51 @@
                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
             </StackPanel>
         </DataTemplate>
+
+        <!-- Context menu of a virtual machine, in the library tree and in the Home list. -->
+        <ContextMenu x:Key="VmContextMenu">
+            <MenuItem Header="_Open" Click="OnOpenVmClick" />
+            <Separator />
+            <MenuItem Header="_Move to Folder" SubmenuOpened="OnMoveToFolderSubmenuOpened">
+                <!-- The handler puts the folders here when the submenu opens. -->
+                <MenuItem Header="(no folders)" IsEnabled="False" />
+            </MenuItem>
+            <MenuItem Header="Edit _Tags..." Click="OnEditTagsClick" />
+            <Separator />
+            <MenuItem Header="_Remote Console Access..." Click="OnRemoteAccessClick" />
+        </ContextMenu>
+
+        <!-- Context menu of the host node. -->
+        <ContextMenu x:Key="HostContextMenu">
+            <MenuItem Header="New _Folder..." Click="OnNewFolderClick" />
+        </ContextMenu>
+
+        <!-- Context menu of a folder node. -->
+        <ContextMenu x:Key="FolderContextMenu">
+            <MenuItem Header="New _Folder..." Click="OnNewFolderClick" />
+            <MenuItem Header="Re_name..." Click="OnRenameFolderClick" InputGestureText="F2" />
+            <MenuItem Header="_Delete Folder" Click="OnDeleteFolderClick" InputGestureText="Del"
+                      ToolTip="Delete the folder. Its contents move to the parent folder. The virtual machines do not change." />
+        </ContextMenu>
+
+        <!-- Tree item styles of the library: nodes bind the expanded state and get a context menu for their kind. -->
+        <Style x:Key="LibraryNodeItemStyle" TargetType="TreeViewItem">
+            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Kind}" Value="{x:Static lib:LibraryNodeKind.Host}">
+                    <Setter Property="ContextMenu" Value="{StaticResource HostContextMenu}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="{x:Static lib:LibraryNodeKind.Folder}">
+                    <Setter Property="ContextMenu" Value="{StaticResource FolderContextMenu}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="LibraryVmItemStyle" TargetType="TreeViewItem">
+            <Setter Property="ContextMenu" Value="{StaticResource VmContextMenu}" />
+        </Style>
+        <views:LibraryItemStyleSelector x:Key="LibraryItemStyles"
+                                        NodeStyle="{StaticResource LibraryNodeItemStyle}"
+                                        VmStyle="{StaticResource LibraryVmItemStyle}" />
 
         <!-- Content of the Home tab. -->
         <DataTemplate DataType="{x:Type vm:HomeTabViewModel}">
@@ -76,11 +122,13 @@
                 <!-- The virtual machine list. -->
                 <ListView Grid.Row="2" Margin="28,0,28,24" ItemsSource="{Binding VirtualMachines}"
                           SelectedItem="{Binding SelectedVm}" BorderBrush="{StaticResource BorderBrush}"
-                          SelectionMode="Single" SizeChanged="OnVmListSizeChanged">
+                          SelectionMode="Single" SizeChanged="OnVmListSizeChanged"
+                          PreviewMouseLeftButtonDown="OnDragSourceMouseDown" PreviewMouseMove="OnDragSourceMouseMove">
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem">
                             <Setter Property="Padding" Value="0,3" />
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                            <Setter Property="ContextMenu" Value="{StaticResource VmContextMenu}" />
                             <EventSetter Event="MouseDoubleClick" Handler="OnVmRowDoubleClick" />
                             <EventSetter Event="KeyDown" Handler="OnVmRowKeyDown" />
                         </Style>
@@ -99,6 +147,7 @@
                             <GridViewColumn Header="CPUs" Width="50" DisplayMemberBinding="{Binding ProcessorText}" />
                             <GridViewColumn Header="Memory" Width="105" DisplayMemberBinding="{Binding MemoryText}" />
                             <GridViewColumn Header="Uptime" Width="85" DisplayMemberBinding="{Binding UptimeText}" />
+                            <GridViewColumn Header="Tags" Width="130" DisplayMemberBinding="{Binding TagsText}" />
                         </GridView>
                     </ListView.View>
                 </ListView>
@@ -215,6 +264,12 @@
                                 <TextBlock Text="Connect from another computer..." />
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource LinkButton}" Click="OnEditTagsClick">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8EC;" Margin="0,0,8,0" />
+                                <TextBlock Text="Edit tags..." />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource LinkButton}" IsEnabled="False" ToolTip="Settings come in a later version">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" Margin="0,0,8,0" />
@@ -292,7 +347,13 @@
                                     <RowDefinition />
                                     <RowDefinition />
                                     <RowDefinition />
+                                    <RowDefinition />
+                                    <RowDefinition />
                                 </Grid.RowDefinitions>
+                                <TextBlock Grid.Row="6" Text="Folder:" Style="{StaticResource DetailLabel}" />
+                                <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding FolderText}" Style="{StaticResource DetailValue}" />
+                                <TextBlock Grid.Row="7" Text="Tags:" Style="{StaticResource DetailLabel}" />
+                                <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding TagsDetailText}" Style="{StaticResource DetailValue}" TextWrapping="Wrap" />
                                 <TextBlock Grid.Row="0" Text="State:" Style="{StaticResource DetailLabel}" />
                                 <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding StateText}" Style="{StaticResource DetailValue}" />
                                 <TextBlock Grid.Row="1" Text="Uptime:" Style="{StaticResource DetailLabel}" />
@@ -320,6 +381,7 @@
         <Menu DockPanel.Dock="Top" Background="{StaticResource FrameBrush}" Padding="2">
             <MenuItem Header="_File">
                 <MenuItem Header="_Connect to Server..." Click="OnConnectClick" />
+                <MenuItem Header="New _Folder..." Command="{Binding Library.NewFolderCommand}" />
                 <Separator />
                 <MenuItem Header="E_xit" Click="OnExitClick" />
             </MenuItem>
@@ -333,6 +395,11 @@
                 <MenuItem Header="_Full Screen" InputGestureText="Ctrl+Alt+Enter" Command="{Binding SelectedVm.Console.FullScreenCommand}" />
                 <MenuItem Header="Send _Ctrl+Alt+Del" Command="{Binding SelectedVm.Console.CtrlAltDelCommand}" />
                 <MenuItem Header="_Remote Console Access..." Click="OnRemoteAccessClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
+                <Separator />
+                <MenuItem Header="_Move to Folder" SubmenuOpened="OnMoveToFolderSubmenuOpened" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}">
+                    <MenuItem Header="(no folders)" IsEnabled="False" />
+                </MenuItem>
+                <MenuItem Header="Edit _Tags..." Command="{Binding Library.EditTagsCommand}" CommandParameter="{Binding SelectedVm}" />
                 <Separator />
                 <MenuItem Header="_Power" IsEnabled="False" />
                 <MenuItem Header="_Snapshot" IsEnabled="False" />
@@ -404,25 +471,90 @@
                             <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Padding="2" Command="{Binding ToggleLibraryCommand}" ToolTip="Close the library">
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE8BB;" FontSize="10" />
                             </Button>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Padding="2" Margin="0,0,4,0" Click="OnNewFolderClick"
+                                    ToolTip="New folder in the selected folder">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8F4;" FontSize="12" />
+                            </Button>
                             <TextBlock Text="Library" FontWeight="SemiBold" VerticalAlignment="Center" />
                         </DockPanel>
                     </Border>
                     <Border DockPanel.Dock="Top" Padding="6" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
-                        <Grid>
-                            <TextBox x:Name="LibrarySearch" TextChanged="OnLibrarySearchChanged" Padding="22,2,2,2" />
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="12" Margin="6,0,0,0"
-                                       Foreground="{StaticResource SubtleTextBrush}" IsHitTestVisible="False" />
-                        </Grid>
+                        <StackPanel>
+                            <Grid>
+                                <TextBox x:Name="LibrarySearch" Padding="22,2,22,2"
+                                         Text="{Binding Library.SearchText, UpdateSourceTrigger=PropertyChanged}">
+                                    <TextBox.InputBindings>
+                                        <KeyBinding Key="Escape" Command="{Binding Library.ClearSearchCommand}" />
+                                    </TextBox.InputBindings>
+                                    <TextBox.ToolTip>
+                                        <TextBlock>
+                                            Search the name, notes, tags and folder of each virtual machine.<LineBreak />
+                                            <LineBreak />
+                                            name:web    the name contains "web"<LineBreak />
+                                            tag:prod    a tag starts with "prod"<LineBreak />
+                                            folder:lab    the folder path contains "lab"<LineBreak />
+                                            notes:backup    the notes contain "backup"<LineBreak />
+                                            is:on, is:off, is:suspended, is:paused    the power state<LineBreak />
+                                            -term    exclude the virtual machines that agree with the term<LineBreak />
+                                            "two words"    search for the words together
+                                        </TextBlock>
+                                    </TextBox.ToolTip>
+                                </TextBox>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="12" Margin="6,0,0,0"
+                                           Foreground="{StaticResource SubtleTextBrush}" IsHitTestVisible="False" />
+                                <TextBlock Text="Type here to search" Margin="23,0,0,0" VerticalAlignment="Center"
+                                           Foreground="{StaticResource SubtleTextBrush}" IsHitTestVisible="False">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock">
+                                            <Setter Property="Visibility" Value="Collapsed" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Text, ElementName=LibrarySearch}" Value="">
+                                                    <Setter Property="Visibility" Value="Visible" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <Button Style="{StaticResource ToolButton}" Padding="3" HorizontalAlignment="Right" Margin="0,0,2,0"
+                                        Command="{Binding Library.ClearSearchCommand}" ToolTip="Clear the search (Esc)"
+                                        Visibility="{Binding Library.IsSearching, Converter={StaticResource BoolToVisibility}}">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE894;" FontSize="9" />
+                                </Button>
+                            </Grid>
+                            <TextBlock Text="{Binding Library.SearchStatus}" Foreground="{StaticResource SubtleTextBrush}" Margin="2,4,0,0"
+                                       Visibility="{Binding Library.IsSearching, Converter={StaticResource BoolToVisibility}}" />
+                        </StackPanel>
                     </Border>
-                    <TreeView x:Name="LibraryTree" BorderThickness="0" Padding="2,4" SelectedItemChanged="OnLibrarySelectionChanged">
-                        <TreeViewItem x:Name="HostNode" IsExpanded="True" ItemTemplate="{StaticResource LibraryVmTemplate}">
-                            <TreeViewItem.Header>
+                    <TreeView x:Name="LibraryTree" BorderThickness="0" Padding="2,4" ItemsSource="{Binding Library.Roots}"
+                              ItemContainerStyleSelector="{StaticResource LibraryItemStyles}"
+                              SelectedItemChanged="OnLibrarySelectionChanged" KeyDown="OnLibraryTreeKeyDown" AllowDrop="True"
+                              PreviewMouseLeftButtonDown="OnDragSourceMouseDown" PreviewMouseMove="OnDragSourceMouseMove"
+                              DragOver="OnLibraryDragOver" DragLeave="OnLibraryDragLeave" Drop="OnLibraryDrop">
+                        <TreeView.Resources>
+                            <!-- Host, folder and tag nodes. -->
+                            <HierarchicalDataTemplate DataType="{x:Type lib:LibraryNodeViewModel}" ItemsSource="{Binding Children}"
+                                                      ItemContainerStyleSelector="{StaticResource LibraryItemStyles}">
                                 <StackPanel Orientation="Horizontal" Margin="0,2">
-                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE770;" Margin="0,0,6,0" Foreground="{StaticResource AccentBrush}" />
-                                    <TextBlock Text="{Binding HostName}" FontWeight="SemiBold" />
+                                    <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Margin="0,0,6,0" Foreground="{StaticResource AccentBrush}" />
+                                    <TextBlock Text="{Binding Name}">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Kind}" Value="{x:Static lib:LibraryNodeKind.Host}">
+                                                        <Setter Property="FontWeight" Value="SemiBold" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding CountText}" Foreground="{StaticResource SubtleTextBrush}" Margin="4,0,0,0" />
                                 </StackPanel>
-                            </TreeViewItem.Header>
-                        </TreeViewItem>
+                            </HierarchicalDataTemplate>
+                            <!-- Virtual machines. -->
+                            <DataTemplate DataType="{x:Type vm:VmItemViewModel}">
+                                <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource LibraryVmTemplate}" />
+                            </DataTemplate>
+                        </TreeView.Resources>
                     </TreeView>
                 </DockPanel>
             </Border>
