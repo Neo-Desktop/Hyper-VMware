@@ -163,7 +163,16 @@ For the supported systems and the details, see [GUEST-ADDITIONS.md](GUEST-ADDITI
 
 For the full procedures, see [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
 
-### 4.14 Connect a USB device to a virtual machine
+### 4.14 Change the settings of a virtual machine
+
+1. Select the virtual machine.
+2. Click VM > Settings, or push Ctrl+D.
+3. On the Hardware tab or the Options tab, select an item and change its settings.
+4. Click OK.
+
+You can change memory, processors, hard disks, CD/DVD drives, network adapters, SCSI controllers, serial ports, firmware, secure boot, TPM, integration services, snapshots and the automatic start and stop actions. Some settings are read-only while the virtual machine is on. For all the settings, see [VM-SETTINGS.md](VM-SETTINGS.md).
+
+### 4.15 Connect a USB device to a virtual machine
 
 On the tab of the virtual machine, click **Connect USB devices...**. For the full procedure and the requirements, see [USB-PASSTHROUGH.md](USB-PASSTHROUGH.md).
 
@@ -178,7 +187,7 @@ On the tab of the virtual machine, click **Connect USB devices...**. For the ful
 ## 6. Limits of this version
 
 - Power control (power on, suspend, power off, restart) is not available.
-- Settings and snapshots are not available.
+- Snapshots are not available.
 - VNC access to the console is not available.
 - Import with copy does not copy a virtual machine that has snapshots. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 - The guest operating system name is not shown.
