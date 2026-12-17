@@ -194,6 +194,13 @@ For the full procedure and the limits, see [VNC.md](VNC.md).
 
 On the tab of the virtual machine, click **Connect USB devices...**. For the full procedure and the requirements, see [USB-PASSTHROUGH.md](USB-PASSTHROUGH.md).
 
+### 4.18 Create a new virtual machine
+
+1. Click **File > New Virtual Machine**, or push **Ctrl+N**.
+2. Complete the pages of the wizard.
+
+For the full procedure and Easy Install, see [NEW-VM-WIZARD.md](NEW-VM-WIZARD.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |

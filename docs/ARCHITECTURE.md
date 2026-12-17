@@ -41,6 +41,10 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `tests/HyperVmware.Networking.Tests` | Unit tests for `Networking`. They run on Linux and Windows without WPF. |
 | `tests/HyperVmware.GuestAdditions.Tests` | Tests for the ISO image. |
 | `tools/GuestAdditionsIso` | Command-line tool that writes the ISO image and its checksum. The release workflow uses it. |
+| `src/HyperVmware.EasyInstall` | The New Virtual Machine logic without Windows dependencies: operating system detection, answer files, the answer disc writer and the creation steps. See [EASY-INSTALL-DETAILS.md](EASY-INSTALL-DETAILS.md). |
+| `src/HyperVmware/Services/Provisioning` | `WmiVmProvisioner` and `DemoVmProvisioner`: the Hyper-V operations of the creation steps. |
+| `src/HyperVmware/ViewModels/NewVm`, `src/HyperVmware/Views/NewVm` | The New Virtual Machine wizard. |
+| `tests/HyperVmware.EasyInstall.Tests` | Tests for the Easy Install library. They run on Linux. |
 | `docs` | Documentation. |
 | `tools/Screenshot` | A tool that renders the main window in demo mode to PNG files. Run it on Windows: `dotnet run --project tools/Screenshot -- <folder>`. |
 
@@ -139,6 +143,7 @@ The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions C
 | `guest-additions.yml` | Pull requests that change the Guest Additions, and each push to main | Runs the ISO tests, the ISO tool, ShellCheck and PSScriptAnalyzer. |
 | `release.yml` | Each published release, or by hand | Writes the Guest Additions ISO and its checksum, and attaches them to the release. |
 | `test.yml` | Pull requests that change `src/HyperVmware/Networking` or its tests, and each push to main | Runs the `Networking` unit tests on Linux. |
+| `easy-install.yml` | Pull requests that change `src/HyperVmware.EasyInstall` or its tests, and each push to main | Runs the Easy Install tests on Linux. |
 | `library-tests.yml` | Pull requests that change `src/HyperVmware/Library` or its tests, and each push to main | Runs the library unit tests on Linux. |
 
 ## 11. Virtual machine settings
@@ -167,3 +172,9 @@ For the user procedures, see [VM-SETTINGS.md](VM-SETTINGS.md).
 | View model | `SecurityPageViewModel` | The Access Control page. |
 
 `WmiHyperVService` reads `Msvm_SecuritySettingData` once for each refresh, in the same way as the memory settings. A host without the class gives "Not encrypted" for all virtual machines. The HGS calls occur only when the settings dialog opens or applies. For the details, see [VM-ENCRYPTION.md](VM-ENCRYPTION.md).
+
+## 13. New Virtual Machine wizard
+
+`NewVmWizardViewModel` shows six pages. Each page derives from `WizardPageViewModel` and shows a part of `NewVmDraft`. Finish makes a `NewVmPlan` with an Easy Install answer disc, and gives it to an `IVmProvisioner`. `VmProvisionerBase` holds the order of the creation steps and the clean-up after an error. `WmiVmProvisioner` gives the Hyper-V operations through `WmiHost` and `WmiSession`. `DemoVmProvisioner` gives sample operations for demo mode. `VmProvisionerFactory` selects the provisioner.
+
+The library `HyperVmware.EasyInstall` has no Windows dependencies. It holds the detection, the answer files and the answer disc writer. For the details, see [EASY-INSTALL-DETAILS.md](EASY-INSTALL-DETAILS.md).

@@ -1,0 +1,303 @@
+using HyperVmware.EasyInstall.Answers;
+using HyperVmware.EasyInstall.GuestOs;
+
+namespace HyperVmware.EasyInstall.Provisioning;
+
+/// <summary>How the guest operating system gets installed.</summary>
+public enum InstallSource
+{
+    /// <summary>From an installer disc image (ISO file).</summary>
+    DiscImage,
+
+    /// <summary>Later. The virtual machine gets an empty disk and an empty DVD drive.</summary>
+    Later,
+}
+
+/// <summary>
+/// The data of the New Virtual Machine wizard while the user goes through the pages.
+/// Each page has a validation method. <see cref="BuildPlan"/> makes the final plan.
+/// </summary>
+/// <remarks>The class has no UI types, so that the tests can check the wizard rules on Linux.</remarks>
+public sealed class NewVmDraft
+{
+    private GuestOsProfile _profile = GuestOsCatalog.Windows11;
+
+    /// <summary>
+    /// Makes a draft with the profile defaults of Windows 11.
+    /// </summary>
+    public NewVmDraft()
+    {
+        ApplyProfileDefaults();
+    }
+
+    /// <summary>How the operating system gets installed.</summary>
+    public InstallSource Source { get; set; } = InstallSource.DiscImage;
+
+    /// <summary>The installer disc image on the host.</summary>
+    public string IsoPath { get; set; } = string.Empty;
+
+    /// <summary>The result of the detection on <see cref="IsoPath"/>. Null before the detection or for no disc.</summary>
+    public GuestOsDetection? Detection { get; set; }
+
+    /// <summary>
+    /// The guest operating system. A change applies the recommended hardware of the new profile.
+    /// </summary>
+    public GuestOsProfile Profile
+    {
+        get => _profile;
+        set
+        {
+            if (!ReferenceEquals(_profile, value))
+            {
+                _profile = value;
+                ApplyProfileDefaults();
+            }
+        }
+    }
+
+    /// <summary>True when the user wants Easy Install. <see cref="IsEasyInstall"/> tells if it applies.</summary>
+    public bool UseEasyInstall { get; set; } = true;
+
+    /// <summary>True when the wizard will do an Easy Install.</summary>
+    public bool IsEasyInstall => UseEasyInstall && Source == InstallSource.DiscImage && Profile.SupportsEasyInstall;
+
+    /// <summary>The editions to show on the Easy Install page: the editions on the disc, or the profile editions.</summary>
+    public IReadOnlyList<WindowsEdition> Editions =>
+        Detection is { } d && ReferenceEquals(d.Profile, Profile) ? d.Editions : Profile.Editions;
+
+    /// <summary>The full name of the user.</summary>
+    public string FullName { get; set; } = string.Empty;
+
+    /// <summary>The account name of the user.</summary>
+    public string UserName { get; set; } = string.Empty;
+
+    /// <summary>The password.</summary>
+    public string Password { get; set; } = string.Empty;
+
+    /// <summary>The password again, to find typing errors.</summary>
+    public string ConfirmPassword { get; set; } = string.Empty;
+
+    /// <summary>The Windows product key. Empty for none.</summary>
+    public string ProductKey { get; set; } = string.Empty;
+
+    /// <summary>The Windows edition. Null to use the first edition.</summary>
+    public WindowsEdition? Edition { get; set; }
+
+    /// <summary>True to log on to Windows automatically one time.</summary>
+    public bool AutoLogon { get; set; } = true;
+
+    /// <summary>The language, keyboard and time zone of the guest.</summary>
+    public GuestLocale Locale { get; set; } = GuestLocale.Default;
+
+    /// <summary>The virtual machine name.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>The parent folder on the host.</summary>
+    public string Location { get; set; } = string.Empty;
+
+    /// <summary>The size of the virtual hard disk in gigabytes.</summary>
+    public int DiskGB { get; set; }
+
+    /// <summary>The startup memory in megabytes.</summary>
+    public int MemoryMB { get; set; }
+
+    /// <summary>True to use dynamic memory.</summary>
+    public bool DynamicMemory { get; set; }
+
+    /// <summary>The number of virtual processors.</summary>
+    public int Processors { get; set; }
+
+    /// <summary>The maximum number of processors, from the host.</summary>
+    public int MaxProcessors { get; set; } = 64;
+
+    /// <summary>The switch for the network adapter. Null for no network.</summary>
+    public string? SwitchName { get; set; }
+
+    /// <summary>The generation: 1 or 2.</summary>
+    public int Generation { get; set; }
+
+    /// <summary>The Secure Boot template (generation 2).</summary>
+    public SecureBootTemplate SecureBoot { get; set; }
+
+    /// <summary>True to start the virtual machine after the creation.</summary>
+    public bool StartAfterCreate { get; set; } = true;
+
+    /// <summary>
+    /// The computer name for the guest: made from the virtual machine name with the rules of the family.
+    /// </summary>
+    public string ComputerName => NameRules.MakeComputerName(
+        Name,
+        Profile.Family == GuestOsFamily.Windows ? NameRules.MaxWindowsComputerName : NameRules.MaxLinuxHostName);
+
+    /// <summary>
+    /// Sets the hardware to the recommended values of <see cref="Profile"/>.
+    /// </summary>
+    public void ApplyProfileDefaults()
+    {
+        MemoryMB = Profile.MemoryMB;
+        Processors = Math.Min(Profile.Processors, Math.Max(1, MaxProcessors));
+        DiskGB = Profile.DiskGB;
+        Generation = Profile.Generation;
+        SecureBoot = Profile.SecureBoot;
+        Edition = null;
+    }
+
+    /// <summary>
+    /// Checks the "Guest Operating System Installation" page.
+    /// </summary>
+    /// <returns>The error text, or null when the page is good.</returns>
+    public string? ValidateInstallSource()
+    {
+        if (Source == InstallSource.DiscImage && !HostPath.IsFullPath(IsoPath.Trim()))
+        {
+            return "Select an installer disc image (ISO file), or select \"I will install the operating system later\".";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Checks the "Easy Install Information" page. The page shows only for an Easy Install.
+    /// </summary>
+    /// <returns>The error text, or null when the page is good.</returns>
+    public string? ValidateEasyInstall()
+    {
+        if (!IsEasyInstall)
+        {
+            return null;
+        }
+
+        if (Password != ConfirmPassword)
+        {
+            return "The passwords are not the same.";
+        }
+
+        AnswerFileGenerator generator = AnswerFileGenerator.For(Profile.Family)!;
+        // The computer name comes from the virtual machine name on a later page. It is always valid.
+        IReadOnlyList<string> errors = generator.Validate(MakeAnswerContext("GUEST"));
+        return errors.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Checks the "Name the Virtual Machine" page. With Easy Install, the name must also make a valid computer name.
+    /// </summary>
+    /// <returns>The error text, or null when the page is good.</returns>
+    public string? ValidateName()
+    {
+        if (!HostPath.IsValidName(Name))
+        {
+            return "Type a virtual machine name with 1 to 100 characters, without \\ / : * ? \" < > |.";
+        }
+
+        if (!HostPath.IsFullPath(Location.Trim()))
+        {
+            return "Type a full folder path on the host, for example D:\\Virtual Machines.";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Checks the "Specify Disk Capacity" page.
+    /// </summary>
+    /// <returns>The error text, or null when the page is good.</returns>
+    public string? ValidateDisk() =>
+        DiskGB is < 1 or > 65536 ? "Type a disk size from 1 GB to 65536 GB." : null;
+
+    /// <summary>
+    /// Checks the "Hardware" page.
+    /// </summary>
+    /// <returns>The error text, or null when the page is good.</returns>
+    public string? ValidateHardware()
+    {
+        if (MemoryMB is < 32 or > 1048576 || MemoryMB % 2 != 0)
+        {
+            return "Type an even memory size from 32 MB to 1048576 MB.";
+        }
+
+        if (Processors < 1 || Processors > MaxProcessors)
+        {
+            return $"Type a number of processors from 1 to {MaxProcessors}.";
+        }
+
+        if (Generation is not (1 or 2))
+        {
+            return "Select generation 1 or generation 2.";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Makes the plan of the new virtual machine, with the answer disc for an Easy Install.
+    /// </summary>
+    /// <param name="passwordSalt">The salt for the Linux password hash. Null for a random salt.</param>
+    /// <returns>The plan.</returns>
+    /// <exception cref="ArgumentException">A page has an error. The message tells the error.</exception>
+    public NewVmPlan BuildPlan(string? passwordSalt = null)
+    {
+        string? error = ValidateInstallSource() ?? ValidateEasyInstall() ?? ValidateName() ?? ValidateDisk() ?? ValidateHardware();
+        if (error is not null)
+        {
+            throw new ArgumentException(error);
+        }
+
+        AnswerMedia? answer = null;
+        if (IsEasyInstall)
+        {
+            AnswerContext context = MakeAnswerContext(ComputerName) with { PasswordSalt = passwordSalt };
+            answer = AnswerFileGenerator.For(Profile.Family)!.Generate(context);
+        }
+
+        bool disc = Source == InstallSource.DiscImage;
+        return new NewVmPlan
+        {
+            Name = Name.Trim(),
+            Location = Location.Trim(),
+            Generation = Generation,
+            MemoryMB = MemoryMB,
+            DynamicMemory = DynamicMemory,
+            Processors = Processors,
+            DiskGB = DiskGB,
+            SwitchName = SwitchName,
+            InstallerIsoPath = disc ? IsoPath.Trim() : null,
+            SecureBoot = Generation == 2 ? SecureBoot : SecureBootTemplate.Off,
+            StartAfterCreate = StartAfterCreate && disc,
+            Answer = answer,
+            Notes = MakeNotes(),
+        };
+    }
+
+    /// <summary>
+    /// Makes the data for the answer file generator.
+    /// </summary>
+    /// <param name="computerName">The computer name to use.</param>
+    /// <returns>The context.</returns>
+    private AnswerContext MakeAnswerContext(string computerName)
+    {
+        var settings = new EasyInstallSettings
+        {
+            FullName = FullName,
+            UserName = UserName.Trim(),
+            Password = Password,
+            ComputerName = computerName,
+            ProductKey = ProductKey,
+            Edition = Profile.Family == GuestOsFamily.Windows ? Edition ?? Editions.FirstOrDefault() : null,
+            AutoLogon = AutoLogon,
+            Locale = Locale,
+        };
+        return new AnswerContext(Profile, settings, Generation);
+    }
+
+    /// <summary>
+    /// Makes the notes of the new virtual machine, as VMware Workstation does for Easy Install.
+    /// </summary>
+    /// <returns>The notes text.</returns>
+    private string MakeNotes()
+    {
+        string os = Detection?.VersionText ?? Profile.DisplayName;
+        return IsEasyInstall
+            ? $"{os}. Installed with Hyper-VMware Easy Install for user \"{UserName.Trim()}\"."
+            : Source == InstallSource.DiscImage ? os + "." : string.Empty;
+    }
+}
