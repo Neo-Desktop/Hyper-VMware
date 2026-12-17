@@ -16,14 +16,25 @@ This document is written in ASD-STE100 Simplified Technical English.
 | Folder | Contents |
 |---|---|
 | `src/HyperVmware/Models` | Data records: `VirtualMachine` and `VmState`. |
-| `src/HyperVmware/Services` | Hypervisor access: `IHyperVService`, `WmiHyperVService`, `DemoHyperVService` and `HostConnection`. |
+| `src/HyperVmware/Services` | Hypervisor access: `IHyperVService`, `WmiHyperVService`, `DemoHyperVService`, `HostConnection` and `WmiHost` (shared WMI connection, query and job functions). Guest Additions: `IGuestAdditionsService`, `GuestAdditionsServiceBase`, `WmiGuestAdditionsService` and `DemoGuestAdditionsService`. |
 | `src/HyperVmware/ViewModels` | `MainViewModel`, `VmItemViewModel`, `HomeTabViewModel` and the MVVM helpers. |
 | `src/HyperVmware/Consoles` | Live consoles: `VmConsoleBase`, `RdpVmConsole`, `ThumbnailVmConsole`, the console factories and the `.rdp` file builder. |
 | `src/HyperVmware/Vnc` | The VNC (RFB) server: `VncServer`, `RfbClientSession`, `VmFrameSource`, `VncAuth`, `RfbPixelFormat`, `KeysymMap`, `VncSettingsStore` and `VncManager`. |
 | `tests/HyperVmware.Tests` | xUnit tests. The VNC tests start a real server on the loopback address with the demo services. |
 | `src/HyperVmware/Views` | Dialogs and windows, for example `ConnectDialog`, `RemoteAccessDialog` and `FullScreenWindow`. |
 | `src/HyperVmware/Converters` | WPF value converters. |
+| `src/HyperVmware/Models/Settings` | The settings records of the settings dialog: `VmHardwareSettings` and its parts, for example `SecuritySettings`. |
+| `src/HyperVmware/Services/Settings` | `IVmSettingsService`, `WmiVmSettingsService`, `DemoVmSettingsService` and `VmSettingsChangePlan`. |
+| `src/HyperVmware/ViewModels/Settings` | The settings dialog view model, the editor and one view model for each page. |
+| `src/HyperVmware/Views/Settings` | `VmSettingsDialog` and the page templates. |
 | `src/HyperVmware/Themes` | `Workstation.xaml`: colors and styles. |
+| `src/HyperVmware/Networking` | Virtual network model and logic without WPF or WMI. See [NETWORK-EDITOR.md](NETWORK-EDITOR.md). |
+| `src/HyperVmware.GuestAdditions` | `GuestAdditionsImage`: writes the Guest Additions ISO image. This library does not need Windows. |
+| `guest-additions` | The guest installers. They go into the ISO image. |
+| `tests/HyperVmware.Tests` | Unit tests (xUnit) for the application. |
+| `tests/HyperVmware.Networking.Tests` | Unit tests for `Networking`. They run on Linux and Windows without WPF. |
+| `tests/HyperVmware.GuestAdditions.Tests` | Tests for the ISO image. |
+| `tools/GuestAdditionsIso` | Command-line tool that writes the ISO image and its checksum. The release workflow uses it. |
 | `docs` | Documentation. |
 | `tools/Screenshot` | A tool that renders the main window in demo mode to PNG files. Run it on Windows: `dotnet run --project tools/Screenshot -- <folder>`. |
 
@@ -79,20 +90,7 @@ The application calls the scriptable members of the ActiveX control through `dyn
 
 ## 4.3 VNC server
 
-| Class | Function |
-|---|---|
-| `VncManager` | Starts the saved VNC servers when a host connects, and applies new settings from the Remote Console Access dialog. |
-| `VncSettingsStore` | Keeps the settings in `%LOCALAPPDATA%\HyperVmware\vnc.json`. The passwords are encrypted with DPAPI for the current user. |
-| `VncServer` | Listens on one TCP port for one virtual machine. It runs one `RfbClientSession` for each client. |
-| `VmFrameSource` | Reads the display with `GetVirtualSystemThumbnailImage` at the real resolution (from `Msvm_VideoHead`), at most each 150 ms, only while clients are connected. It changes RGB 565 to 32-bit pixels with a 65536-entry lookup table. It publishes a frame only when the pixels change. All clients share the frames. |
-| `RfbClientSession` | RFB 3.3, 3.7 and 3.8 (RFC 6143). Security: VNC authentication (`VncAuth`, DES), or none when the server listens on the loopback address only and has no password. Encodings: Raw and Zlib (one zlib stream for each session), and the DesktopSize pseudo-encoding. An incremental request waits for a new frame, and the session sends only the 64 × 64 tiles that changed. Tiles that touch in a row become one rectangle. |
-| `IVmInputService` / `WmiVmInputService` | Sends input through `Msvm_Keyboard.PressKey` and `ReleaseKey` (virtual-key codes), and `Msvm_SyntheticMouse` (or `Msvm_Ps2Mouse`) `SetAbsolutePosition`, `SetButtonState` and `SetScrollPosition`. It keeps the device objects of each virtual machine. Input calls run one at a time, in order. |
-| `KeysymMap` | Changes X11 keysyms to virtual-key codes. Characters that are not letters or digits use the keyboard layout of the host (`VkKeyScanW`). |
-
-Each session queues the input events. When a pointer move follows another move with the same buttons, the session drops the first move. Thus, a slow host does not fall behind the client.
-
-`WmiHyperVService.GetThumbnailAsync` keeps the management service object and the settings path of each virtual machine, so that each frame needs one WMI call.
-
+The `Vnc` folder holds a VNC (RFB 3.3, 3.7 and 3.8) server. `VncManager` runs one `VncServer` for each virtual machine with VNC access. The server reads the display with `GetVirtualSystemThumbnailImage` and sends input through `Msvm_Keyboard` and `Msvm_SyntheticMouse`. For the classes and the protocol details, see [VNC.md](VNC.md).
 ## 5. Connection
 
 `WmiHyperVService.ConnectAsync` uses these WMI options:
@@ -119,6 +117,46 @@ The service changes WMI errors to `HyperVServiceException`. The message tells th
 3. Add a command to `MainViewModel` or `VmItemViewModel`.
 4. Bind the command in `MainWindow.xaml`.
 
-## 8. Build check
+## 8. Export and import
 
-The GitHub Actions workflow `.github/workflows/build.yml` builds the solution and runs the tests on Windows for each push and pull request.
+Export and import use a separate service, `IVmTransferService`, with a WMI and a demo implementation. For the design and the WMI calls, see [EXPORT-IMPORT.md](EXPORT-IMPORT.md#5-design).
+
+## 9. Guest Additions
+
+The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions CD into the DVD drive of a virtual machine. `GuestAdditionsViewModel` holds the command. `App` gives it the service factory and a `MessageBoxPrompt` (`IUserPrompt`). For the details, see [GUEST-ADDITIONS.md](GUEST-ADDITIONS.md).
+
+## 10. Build check
+
+| Workflow | Runs | Work |
+|---|---|---|
+| `build.yml` | Each push and pull request | Builds the solution and runs the `HyperVmware.Tests` unit tests on Windows. |
+| `guest-additions.yml` | Pull requests that change the Guest Additions, and each push to main | Runs the ISO tests, the ISO tool, ShellCheck and PSScriptAnalyzer. |
+| `release.yml` | Each published release, or by hand | Writes the Guest Additions ISO and its checksum, and attaches them to the release. |
+| `test.yml` | Pull requests that change `src/HyperVmware/Networking` or its tests, and each push to main | Runs the `Networking` unit tests on Linux. |
+
+## 11. Virtual machine settings
+
+The settings dialog has four layers:
+
+| Layer | Class | Function |
+|---|---|---|
+| Model | `VmHardwareSettings` | Immutable records for all the settings. A device that exists has its WMI path as identifier. A new device has an identifier that starts with `new:`. |
+| Plan | `VmSettingsChangePlan` | Compares the read copy and the edited copy. It finds changed sections and added, removed and changed devices by identifier, in linear time. |
+| Service | `IVmSettingsService` | `WmiVmSettingsService` reads with one association query (`Msvm_VirtualSystemSettingDataComponent`) and sends only the changes of the plan. `DemoVmSettingsService` keeps the changes in memory. `VmSettingsServiceFactory` selects the service for the connected host. |
+| View model | `VmSettingsEditor` and the pages | Each page derives from `SettingsPageViewModel` (or `DevicePageViewModel`, `DrivePageViewModel`). A page validates its values and adds them to a `VmSettingsBuilder`. |
+
+The WMI service uses the WMI connection of `WmiHyperVService`. The service calls the methods of `Msvm_VirtualSystemManagementService` (`ModifySystemSettings`, `ModifyResourceSettings`, `AddResourceSettings`, `RemoveResourceSettings`, `AddFeatureSettings`, `ModifyFeatureSettings`, `RemoveFeatureSettings`), `Msvm_SecurityService.ModifySecuritySettings` and `Msvm_ImageManagementService` (`CreateVirtualHardDisk`, `ResizeVirtualHardDisk`, `GetVirtualHardDiskSettingData`). It waits for each `Msvm_ConcreteJob`. The network adapter port features (VLAN, bandwidth, security, offload) use one table of `PortFeature` entries, so one code path adds, changes and removes all of them.
+
+For the user procedures, see [VM-SETTINGS.md](VM-SETTINGS.md).
+
+## 12. Encryption and shielding
+
+| Part | Class | Function |
+|---|---|---|
+| Model | `SecuritySettings`, `KeyProtectorInfo`, `HostGuardianInfo` | The security values of one virtual machine, its key protector and the Host Guardian Service (HGS) client state of the host. `CreateLocalKeyProtector` asks the service for a new key protector. |
+| Model | `VmProtection`, `VmProtectionRules` | One rule for the protection level ("Not encrypted", "Encrypted", "Encrypted, restricted (shielded)"). The VM list and the dialog use it. |
+| WMI | `WmiHostGuardian` | Uses the HGS client namespace `root\Microsoft\Windows\Hgs`: `MSFT_HgsClientConfiguration.Get`, `MSFT_HgsKeyProtector.ConvertToByRawBytes` and `NewByGuardians`, `MSFT_HgsGuardian.NewByGenerateCertificates`. |
+| WMI | `WmiVmSettingsService` | Reads `Msvm_SecuritySettingData` and `Msvm_SecurityService.GetKeyProtector`. Writes with `SetKeyProtector`, then `ModifySecuritySettings`. |
+| View model | `SecurityPageViewModel` | The Access Control page. |
+
+`WmiHyperVService` reads `Msvm_SecuritySettingData` once for each refresh, in the same way as the memory settings. A host without the class gives "Not encrypted" for all virtual machines. The HGS calls occur only when the settings dialog opens or applies. For the details, see [VM-ENCRYPTION.md](VM-ENCRYPTION.md).

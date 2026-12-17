@@ -1,0 +1,53 @@
+name: guest-additions
+
+# Pull requests run this workflow only when the Guest Additions change.
+# A push to main always runs it, as part of the full test suite.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - guest-additions/**
+      - src/HyperVmware.GuestAdditions/**
+      - tests/HyperVmware.GuestAdditions.Tests/**
+      - tools/GuestAdditionsIso/**
+      - .github/workflows/release.yml
+      - .github/legacy-windows.env
+      - .github/linters/PSScriptAnalyzerSettings.psd1
+      - .github/workflows/guest-additions.yml
+
+jobs:
+  image:
+    name: ISO builder tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Test
+        run: dotnet test tests/HyperVmware.GuestAdditions.Tests -c Release
+      - name: Build ISO with the release tool
+        run: dotnet run --project tools/GuestAdditionsIso -c Release -- --output artifacts
+      - name: Build ISO with the legacy Windows files
+        # Makes sure that the vmguest.iso URL still gives a usable image.
+        run: |
+          . .github/legacy-windows.env
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/vmguest.iso" "$VMGUEST_ISO_URL"
+          sha256sum "$RUNNER_TEMP/vmguest.iso"
+          dotnet run --project tools/GuestAdditionsIso -c Release -- --output artifacts-legacy --legacy "$RUNNER_TEMP/vmguest.iso"
+
+  scripts:
+    name: Installer script checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: ShellCheck
+        run: shellcheck -s sh -e SC1091 guest-additions/install.sh guest-additions/common.sh guest-additions/*/install.sh
+      - name: PSScriptAnalyzer
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
+          $results = Invoke-ScriptAnalyzer -Path guest-additions -Recurse -Settings .github/linters/PSScriptAnalyzerSettings.psd1
+          $results | Format-Table -AutoSize
+          if ($results) { exit 1 }

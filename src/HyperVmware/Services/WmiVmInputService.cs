@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using System.Management;
 using System.Runtime.Versioning;
-using static HyperVmware.Services.WmiHelper;
+using static HyperVmware.Services.WmiHost;
 
 namespace HyperVmware.Services;
 
@@ -172,15 +172,15 @@ public sealed class WmiVmInputService : IVmInputService
         /// Finds the devices of a virtual machine.
         /// </summary>
         /// <param name="scope">The connected WMI scope.</param>
-        /// <param name="id">The virtual machine GUID, checked with <see cref="WmiHelper.SafeGuid"/>.</param>
+        /// <param name="id">The virtual machine GUID, checked with <see cref="WmiHost.SafeGuid"/>.</param>
         /// <returns>The devices.</returns>
         public static Devices Find(ManagementScope scope, string id)
         {
             string where = $"WHERE SystemName = '{id}'";
             return new Devices(
-                First(scope, $"SELECT * FROM Msvm_Keyboard {where}"),
-                First(scope, $"SELECT * FROM Msvm_SyntheticMouse {where}") ?? First(scope, $"SELECT * FROM Msvm_Ps2Mouse {where}"),
-                First(scope, $"SELECT * FROM Msvm_VideoHead {where}"));
+                WmiSession.First(scope, $"SELECT * FROM Msvm_Keyboard {where}"),
+                WmiSession.First(scope, $"SELECT * FROM Msvm_SyntheticMouse {where}") ?? WmiSession.First(scope, $"SELECT * FROM Msvm_Ps2Mouse {where}"),
+                WmiSession.First(scope, $"SELECT * FROM Msvm_VideoHead {where}"));
         }
 
         /// <summary>

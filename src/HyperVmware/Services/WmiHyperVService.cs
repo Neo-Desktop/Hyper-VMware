@@ -1,7 +1,7 @@
 using System.Management;
 using System.Runtime.Versioning;
 using HyperVmware.Models;
-using static HyperVmware.Services.WmiHelper;
+using static HyperVmware.Services.WmiHost;
 
 namespace HyperVmware.Services;
 
@@ -29,17 +29,19 @@ public sealed class WmiHyperVService : IHyperVService
         _connection = connection;
     }
 
+    /// <summary>The host and the credentials of this service.</summary>
+    public HostConnection Connection => _connection;
+
+    /// <summary>The connected WMI scope. Null until <see cref="ConnectAsync"/> completes. Other services of the same host use it.</summary>
+    internal ManagementScope? Scope => _scope;
+
     /// <inheritdoc />
     public string HostDisplayName => _connection.IsLocal ? Environment.MachineName : _connection.Host;
 
     /// <inheritdoc />
     public Task ConnectAsync(CancellationToken cancellationToken = default)
     {
-        return Task.Run(() =>
-        {
-            ManagementScope scope = WmiHelper.Connect(_connection, HostDisplayName);
-            _scope = scope;
-        }, cancellationToken);
+        return Task.Run(() => { _scope = WmiHost.Connect(_connection, HostDisplayName); }, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -55,6 +57,7 @@ public sealed class WmiHyperVService : IHyperVService
                 var settings = ReadSystemSettings(scope);
                 var memory = ReadResourceSettings(scope, "Msvm_MemorySettingData");
                 var processors = ReadResourceSettings(scope, "Msvm_ProcessorSettingData");
+                var security = ReadOptionalSettings(scope, "Msvm_SecuritySettingData");
 
                 var result = new List<VirtualMachine>();
                 foreach (ManagementObject system in Query(scope, "SELECT * FROM Msvm_ComputerSystem"))
@@ -70,7 +73,7 @@ public sealed class WmiHyperVService : IHyperVService
                             continue;
                         }
 
-                        result.Add(BuildVirtualMachine(id, system, settings, memory, processors));
+                        result.Add(BuildVirtualMachine(id, system, settings, memory, processors, security));
                     }
                 }
 
@@ -103,7 +106,7 @@ public sealed class WmiHyperVService : IHyperVService
             {
                 // The VNC server asks for many pictures each second. Keep the management service and the
                 // settings path of each virtual machine, so that each picture needs one WMI call only.
-                ManagementObject? service = _managementService ??= First(scope, "SELECT * FROM Msvm_VirtualSystemManagementService");
+                ManagementObject? service = _managementService ??= WmiSession.First(scope, "SELECT * FROM Msvm_VirtualSystemManagementService");
                 if (service is null)
                 {
                     return null;
@@ -111,7 +114,7 @@ public sealed class WmiHyperVService : IHyperVService
 
                 if (!_settingsPaths.TryGetValue(id, out string? settingsPath))
                 {
-                    using ManagementObject? settings = First(scope,
+                    using ManagementObject? settings = WmiSession.First(scope,
                         "SELECT * FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemType = "
                         + $"'{RealizedSystemType}' AND VirtualSystemIdentifier = '{id}'");
                     if (settings is null)
@@ -155,19 +158,22 @@ public sealed class WmiHyperVService : IHyperVService
     /// <param name="settings">The realized system settings, keyed by virtual machine GUID.</param>
     /// <param name="memory">The memory settings, keyed by virtual machine GUID.</param>
     /// <param name="processors">The processor settings, keyed by virtual machine GUID.</param>
+    /// <param name="security">The security settings, keyed by virtual machine GUID. Empty on hosts without them.</param>
     /// <returns>The virtual machine data.</returns>
     private static VirtualMachine BuildVirtualMachine(
         string id,
         ManagementBaseObject system,
         IReadOnlyDictionary<string, SystemSettings> settings,
         IReadOnlyDictionary<string, ManagementBaseObject> memory,
-        IReadOnlyDictionary<string, ManagementBaseObject> processors)
+        IReadOnlyDictionary<string, ManagementBaseObject> processors,
+        IReadOnlyDictionary<string, ManagementBaseObject> security)
     {
         settings.TryGetValue(id, out SystemSettings? vssd);
         memory.TryGetValue(id, out ManagementBaseObject? mem);
         processors.TryGetValue(id, out ManagementBaseObject? cpu);
+        security.TryGetValue(id, out ManagementBaseObject? sec);
 
-        var state = (VmState)ToUInt16(system["EnabledState"]);
+        var state = (VmState)WmiSession.ToUInt16(system["EnabledState"]);
         ulong onTimeMs = ToUInt64(system["OnTimeInMilliseconds"]);
 
         return new VirtualMachine
@@ -182,7 +188,11 @@ public sealed class WmiHyperVService : IHyperVService
             Generation = vssd?.Generation ?? 0,
             ConfigurationVersion = vssd?.Version ?? string.Empty,
             Notes = vssd?.Notes ?? string.Empty,
-            Health = HealthText(ToUInt16(system["HealthState"])),
+            Health = HealthText(WmiSession.ToUInt16(system["HealthState"])),
+            Protection = VmProtectionRules.From(
+                sec?["TpmEnabled"] is true,
+                sec?["EncryptStateAndVmMigrationTraffic"] is true,
+                ReadOptional(sec, "ShieldingRequested") is true),
         };
     }
 
@@ -243,6 +253,48 @@ public sealed class WmiHyperVService : IHyperVService
         }
 
         return map;
+    }
+
+    /// <summary>
+    /// Reads a class of setting data like <see cref="ReadResourceSettings"/>, but gives an empty map when the host
+    /// does not have the class (for example, an older host or a host without the security service).
+    /// </summary>
+    /// <param name="scope">The connected WMI scope.</param>
+    /// <param name="className">The WMI class name, for example Msvm_SecuritySettingData.</param>
+    /// <returns>The settings, keyed by virtual machine GUID.</returns>
+    private static Dictionary<string, ManagementBaseObject> ReadOptionalSettings(ManagementScope scope, string className)
+    {
+        try
+        {
+            return ReadResourceSettings(scope, className);
+        }
+        catch (ManagementException ex) when (ex.ErrorCode is ManagementStatus.InvalidClass or ManagementStatus.NotFound)
+        {
+            return new Dictionary<string, ManagementBaseObject>(StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>
+    /// Reads a property that older hosts do not have.
+    /// </summary>
+    /// <param name="item">The WMI object, or null.</param>
+    /// <param name="name">The property name.</param>
+    /// <returns>The value, or null when the object or the property does not exist.</returns>
+    private static object? ReadOptional(ManagementBaseObject? item, string name)
+    {
+        if (item is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return item[name];
+        }
+        catch (ManagementException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

@@ -38,4 +38,7 @@ public sealed record VirtualMachine
 
     /// <summary>The health text that Hyper-V gives, for example "OK".</summary>
     public string Health { get; init; } = string.Empty;
+
+    /// <summary>The encryption and shielding level.</summary>
+    public VmProtection Protection { get; init; }
 }

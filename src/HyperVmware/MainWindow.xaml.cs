@@ -3,8 +3,12 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
+using HyperVmware.Services.Settings;
 using HyperVmware.ViewModels;
+using HyperVmware.ViewModels.Network;
+using HyperVmware.ViewModels.Settings;
 using HyperVmware.Views;
+using HyperVmware.Views.Settings;
 
 namespace HyperVmware;
 
@@ -35,6 +39,37 @@ public partial class MainWindow : Window
 
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         Closing += (_, _) => viewModel.Shutdown();
+
+        // Ctrl+D opens the settings, as in VMware Workstation.
+        InputBindings.Add(new KeyBinding(new RelayCommand(_ => OpenVmSettings()), Key.D, ModifierKeys.Control));
+    }
+
+    /// <summary>
+    /// Opens the "Virtual Machine Settings" dialog for the selected virtual machine.
+    /// </summary>
+    /// <param name="sender">The menu item.</param>
+    /// <param name="e">Not used.</param>
+    private void OnVmSettingsClick(object sender, RoutedEventArgs e) => OpenVmSettings();
+
+    /// <summary>
+    /// Opens the "Virtual Machine Settings" dialog for the virtual machine of the open tab, or else for the selected virtual machine.
+    /// After the dialog closes with OK, the list refreshes.
+    /// </summary>
+    private void OpenVmSettings()
+    {
+        VmItemViewModel? vm = _viewModel.SelectedTab as VmItemViewModel ?? _viewModel.SelectedVm;
+        IVmSettingsService? service = VmSettingsServiceFactory.Create(_viewModel.Service);
+        if (vm is null || service is null)
+        {
+            MessageBox.Show(this, "Connect to a host and select a virtual machine first.", "Virtual Machine Settings", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        var dialog = new VmSettingsDialog(new VmSettingsDialogViewModel(service, vm.Id, vm.Name)) { Owner = this };
+        if (dialog.ShowDialog() == true)
+        {
+            _viewModel.RefreshCommand.Execute(null);
+        }
     }
 
     /// <summary>
@@ -152,6 +187,22 @@ public partial class MainWindow : Window
     {
         var dialog = new ConnectDialog(_viewModel) { Owner = this };
         dialog.ShowDialog();
+    }
+
+    /// <summary>
+    /// Opens the Virtual Network Editor for the connected host.
+    /// </summary>
+    /// <param name="sender">The menu item.</param>
+    /// <param name="e">Not used.</param>
+    private void OnNetworkEditorClick(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.Connection is not { } connection)
+        {
+            return;
+        }
+
+        var editor = new NetworkEditorViewModel(App.NetworkServiceFactory(connection));
+        new NetworkEditorWindow(editor) { Owner = this }.ShowDialog();
     }
 
     /// <summary>

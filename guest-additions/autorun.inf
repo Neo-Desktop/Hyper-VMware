@@ -1,0 +1,5 @@
+[autorun]
+open=setup.cmd
+icon=setup.cmd,0
+label=Hyper-VMware Guest Additions
+action=Install Hyper-VMware Guest Additions

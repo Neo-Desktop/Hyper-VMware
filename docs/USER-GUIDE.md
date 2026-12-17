@@ -33,7 +33,7 @@ The main window has these parts:
 
 | Part | Function |
 |---|---|
-| Menu bar | Gives the commands File, View, VM and Help. |
+| Menu bar | Gives the commands File, View, VM and Help. VM > Install Guest Additions puts the Guest Additions CD into the virtual machine. |
 | Toolbar | Gives the power buttons, the library button and the refresh button. The power buttons are not available in this version. |
 | Library | Shows the host and its virtual machines in a tree. A colored dot shows the power state. |
 | Tabs | Shows the Home tab and one tab for each virtual machine that you open. |
@@ -112,41 +112,19 @@ The console uses the same connection as the Hyper-V Virtual Machine Connection t
 
 Sign in with an account that has Hyper-V permissions on the host. The host firewall must let TCP port 2179 through.
 
-### 4.6 Connect to a console with VNC
-
-Hyper-VMware has a VNC server for each virtual machine, as the VMware "Remote Display" setting. Any VNC client (for example TigerVNC, RealVNC or TightVNC) can show the console and send the keyboard and the mouse.
-
-1. Select the virtual machine.
-2. Click VM > Remote Console Access.
-3. Under VNC, select "Enable VNC access to this virtual machine".
-4. Type the port. The first port is 5900. Each virtual machine needs a different port.
-5. Type a password. VNC uses the first 8 characters only.
-6. To use an SSH tunnel only, select "Listen on this computer only".
-7. Click Apply. The status shows the port and the number of connected clients.
-
-On the other computer, connect the VNC client to `<host>:<port>`.
-
-Read these limits:
-
-- The VNC server runs in Hyper-VMware. It stops when you close Hyper-VMware, and it starts again when you open Hyper-VMware and connect to the same host.
-- The display updates about 6 times each second. It is slower than the live console.
-- The clipboard is not available through VNC.
-- VNC passwords are weak. Use VNC on a trusted network only, or through a VPN or an SSH tunnel.
-- The Windows firewall must let the port through.
-
-### 4.7 Close a virtual machine tab
+### 4.6 Close a virtual machine tab
 
 1. Click the X on the tab.
 
 You cannot close the Home tab.
 
-### 4.8 Find a virtual machine in the library
+### 4.7 Find a virtual machine in the library
 
 1. Type part of the name in the search box at the top of the library.
 
 The library shows only the virtual machines with names that contain the text. The Home list does not change.
 
-### 4.9 Connect to a remote host
+### 4.8 Connect to a remote host
 
 1. Click File > Connect to Server. You can also click the "Connect to a Remote Server" tile on the Home tab.
 2. Type the server name.
@@ -155,13 +133,62 @@ The library shows only the virtual machines with names that contain the text. Th
 
 If the connection is good, the dialog closes and the application shows the virtual machines of the new host. If the connection fails, the dialog shows the error. The old connection stays.
 
-### 4.10 Refresh the list
+### 4.9 Refresh the list
 
 1. Push F5, or click the refresh button on the toolbar.
 
-### 4.11 Show or hide the library
+### 4.10 Show or hide the library
 
 1. Push F9, or click View > Library.
+
+### 4.11 Export or import a virtual machine
+
+- To export, select a virtual machine, then click File > Export Virtual Machine.
+- To import, click File > Import Virtual Machine, or the "Import a Virtual Machine" tile on the Home tab.
+
+For the procedures, the import types and the limits, see [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
+
+### 4.12 Install the Guest Additions
+
+1. Select the virtual machine, or open its tab.
+2. Click VM > Install Guest Additions.
+3. If the DVD drive contains a different disc, click Yes to replace it.
+4. In the guest, run `setup.cmd` (Windows) or `sudo sh install.sh` (Linux, FreeBSD, Solaris) from the CD.
+
+For the supported systems and the details, see [GUEST-ADDITIONS.md](GUEST-ADDITIONS.md).
+
+### 4.13 Edit the virtual networks
+
+1. Click Edit > Virtual Network Editor.
+
+For the full procedures, see [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
+
+### 4.14 Change the settings of a virtual machine
+
+1. Select the virtual machine.
+2. Click VM > Settings, or push Ctrl+D.
+3. On the Hardware tab or the Options tab, select an item and change its settings.
+4. Click OK.
+
+You can change memory, processors, hard disks, CD/DVD drives, network adapters, SCSI controllers, serial ports, firmware, secure boot, TPM, integration services, snapshots and the automatic start and stop actions. Some settings are read-only while the virtual machine is on. For all the settings, see [VM-SETTINGS.md](VM-SETTINGS.md).
+
+### 4.15 Encrypt or shield a virtual machine
+
+1. Shut down the virtual machine. It must be generation 2.
+2. Click VM > Settings, then the Options tab, then Access Control.
+3. Click Encrypt. To block the console and other host access too, select "Enable restrictions (shielded virtual machine)".
+4. Click OK.
+
+The library shows a lock on the icon of an encrypted virtual machine. The Home list and the Virtual Machine Details show the encryption state. For the details, see [VM-ENCRYPTION.md](VM-ENCRYPTION.md).
+
+### 4.16 Connect to a console with VNC
+
+1. Select the virtual machine.
+2. Click VM > Remote Console Access.
+3. Under VNC, select "Enable VNC access to this virtual machine", type a port and a password, then click Apply.
+4. On the other computer, connect a VNC client to `<host>:<port>`.
+
+For the full procedure and the limits, see [VNC.md](VNC.md).
 
 ## 5. Troubleshooting
 
@@ -174,5 +201,6 @@ If the connection is good, the dialog closes and the application shows the virtu
 ## 6. Limits of this version
 
 - Power control (power on, suspend, power off, restart) is not available.
-- Settings and snapshots are not available.
+- Snapshots are not available.
+- Import with copy does not copy a virtual machine that has snapshots. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 - The guest operating system name is not shown.
