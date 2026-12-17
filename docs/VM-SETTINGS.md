@@ -14,7 +14,7 @@ The "Virtual Machine Settings" dialog shows and changes the hardware and the opt
 | Part | Function |
 |---|---|
 | Hardware tab | Shows the devices: memory, processors, hard disks, CD/DVD drives, network adapters, SCSI controllers and serial ports. |
-| Options tab | Shows the options: general, automatic start/stop, snapshots, integration services, firmware and security. |
+| Options tab | Shows the options: general, start/stop, snapshots, integration services, firmware and security. |
 | Add... | Adds a hard disk (new or existing file), a CD/DVD drive, a network adapter or a SCSI controller. |
 | Remove | Removes the selected device. |
 | Right pane | Shows the settings of the selected item. A red text shows a value that is not correct. |
@@ -58,7 +58,7 @@ You cannot make a disk smaller in this dialog.
 | Item | Settings | Can change while the virtual machine runs |
 |---|---|---|
 | General | Name, notes and smart paging file location. It also shows the firmware type, the configuration version, the configuration folder and the ID. | Name and notes. |
-| Automatic Start/Stop | Action when the host starts, start delay, and action when the host shuts down. | Yes. |
+| Start/Stop | Action when the host starts, start delay, and action when the host shuts down. | Yes. |
 | Snapshots | Snapshot (checkpoint) type, automatic snapshots and the snapshot folder. | Type and automatic snapshots. |
 | Integration Services | Operating system shutdown, time synchronization, data exchange, heartbeat, backup and guest services. | Yes. |
 | Firmware | Boot order. Secure boot and its template (generation 2). Num Lock (generation 1). | No. |

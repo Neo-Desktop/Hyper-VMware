@@ -131,7 +131,7 @@ public sealed class AutomaticActionsPageViewModel : SettingsPageViewModel
     };
 
     /// <inheritdoc />
-    public override string Title => "Automatic Start/Stop";
+    public override string Title => "Start/Stop";
 
     /// <inheritdoc />
     public override string Glyph => "\uE7E8";
