@@ -1,4 +1,5 @@
 using System.Windows;
+using HyperVmware.Services;
 using HyperVmware.ViewModels;
 using HyperVmware.Views;
 
@@ -20,12 +21,14 @@ public partial class MainWindow
         VmItemViewModel? vm = (sender as FrameworkElement)?.DataContext as VmItemViewModel
             ?? _viewModel.SelectedTab as VmItemViewModel
             ?? _viewModel.SelectedVm;
-        if (RequireConnection() is not { } connection)
+        if (RequireConnection() is null)
         {
             return;
         }
 
-        if (vm is null)
+        // Clone on the host of the virtual machine, which can be different from the current host.
+        HostConnection? connection = _viewModel.ConnectionFor(vm);
+        if (vm is null || connection is null)
         {
             MessageBox.Show(this, "Select a virtual machine to clone.", "Clone", MessageBoxButton.OK, MessageBoxImage.Information);
             return;

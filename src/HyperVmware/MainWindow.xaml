@@ -59,6 +59,12 @@
         <!-- Context menu of the host node. -->
         <ContextMenu x:Key="HostContextMenu">
             <MenuItem Header="New _Folder..." Click="OnNewFolderClick" />
+            <Separator />
+            <MenuItem Header="_Connect" Click="OnHostConnectClick" />
+            <MenuItem Header="Connect _As..." Click="OnConnectAsClick" />
+            <MenuItem Header="_Disconnect" Click="OnHostDisconnectClick" />
+            <Separator />
+            <MenuItem Header="_Remove from Library..." Click="OnHostRemoveClick" />
         </ContextMenu>
 
         <!-- Context menu of a folder node. -->
@@ -154,6 +160,7 @@
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
+                            <GridViewColumn Header="Host" Width="120" DisplayMemberBinding="{Binding HostName}" />
                             <GridViewColumn Header="State" Width="115" DisplayMemberBinding="{Binding StateText}" />
                             <GridViewColumn Header="Generation" Width="130" DisplayMemberBinding="{Binding GenerationText}" />
                             <GridViewColumn Header="Encryption" Width="120" DisplayMemberBinding="{Binding ProtectionText}" />
@@ -484,6 +491,8 @@
                 <Separator />
                 <MenuItem Header="_Connect to Server..." Click="OnConnectClick" />
                 <MenuItem Header="New _Folder..." Command="{Binding Library.NewFolderCommand}" />
+                <MenuItem Header="_Disconnect from Server" Command="{Binding DisconnectHostCommand}" />
+                <MenuItem Header="_Remove Server from Library..." Click="OnHostRemoveClick" />
                 <Separator />
                 <MenuItem Header="_Import Virtual Machine..." Click="OnImportClick" />
                 <MenuItem Header="_Export Virtual Machine..." Click="OnExportClick" />
@@ -592,6 +601,7 @@
                 Padding="10,6" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Connect to Server..." Click="OnConnectClick" Margin="12,0,0,0" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Try again" Command="{Binding RefreshCommand}" Margin="12,0,0,0" />
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" Foreground="{StaticResource ErrorBrush}" Margin="0,0,8,0" />
                 <TextBlock Text="{Binding ErrorText}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
             </DockPanel>
@@ -676,8 +686,19 @@
                             <!-- Host, folder and tag nodes. -->
                             <HierarchicalDataTemplate DataType="{x:Type lib:LibraryNodeViewModel}" ItemsSource="{Binding Children}"
                                                       ItemContainerStyleSelector="{StaticResource LibraryItemStyles}">
-                                <StackPanel Orientation="Horizontal" Margin="0,2">
-                                    <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Margin="0,0,6,0" Foreground="{StaticResource AccentBrush}" />
+                                <StackPanel Orientation="Horizontal" Margin="0,2" Background="Transparent" ToolTip="{Binding ToolTipText}">
+                                    <TextBlock Text="{Binding Glyph}" Margin="0,0,6,0">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsWarning}" Value="True">
+                                                        <Setter Property="Foreground" Value="{StaticResource ErrorBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                     <TextBlock Text="{Binding Name}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">

@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using HyperVmware.Services;
 using HyperVmware.ViewModels;
 
@@ -6,7 +7,8 @@ namespace HyperVmware.Views;
 
 /// <summary>
 /// The "Connect to Server" dialog. It gets a host name and optional credentials,
-/// then connects through the main view model. The dialog closes when the connection is good.
+/// then connects through the main view model. A new host is added to the library.
+/// A host that is in the library connects again with the new credentials. The dialog closes when the connection is good.
 /// </summary>
 public partial class ConnectDialog : Window
 {
@@ -16,10 +18,17 @@ public partial class ConnectDialog : Window
     /// Makes the dialog.
     /// </summary>
     /// <param name="viewModel">The main view model that does the connection.</param>
-    public ConnectDialog(MainViewModel viewModel)
+    /// <param name="host">A host to show in the fields, for example to connect again with other credentials. Null for an empty dialog.</param>
+    public ConnectDialog(MainViewModel viewModel, HostConnection? host = null)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        if (host is not null)
+        {
+            HostBox.Text = host.Host;
+            UserBox.Text = host.UserName ?? string.Empty;
+            FocusManager.SetFocusedElement(this, host.UserName is null ? UserBox : PasswordBox);
+        }
     }
 
     /// <summary>
@@ -46,14 +55,15 @@ public partial class ConnectDialog : Window
 
         try
         {
-            bool ok = await _viewModel.ConnectAsync(new HostConnection(host, user, password));
+            bool remember = RememberBox.IsChecked == true;
+            bool ok = await _viewModel.ConnectAsync(new HostConnection(host, user, password), remember);
             if (ok)
             {
                 DialogResult = true;
                 return;
             }
 
-            ShowError(_viewModel.ErrorText ?? "The connection failed.");
+            ShowError(_viewModel.LastConnectError ?? "The connection failed.");
         }
         finally
         {

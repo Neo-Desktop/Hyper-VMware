@@ -10,7 +10,7 @@
         <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
             <TextBlock Style="{StaticResource Icon}" Text="&#xE703;" FontSize="28" Foreground="{StaticResource AccentBrush}" Margin="0,0,12,0" />
             <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Width="340"
-                       Text="Type the name of the Hyper-V host. Leave the user name empty to use your current Windows account." />
+                       Text="Type the name of a Hyper-V host to add it to the library. Leave the user name empty to use your current Windows account." />
         </StackPanel>
 
         <Grid>
@@ -22,6 +22,7 @@
                 <RowDefinition />
                 <RowDefinition />
                 <RowDefinition />
+                <RowDefinition />
             </Grid.RowDefinitions>
             <Label Grid.Row="0" Content="_Server name:" Target="{Binding ElementName=HostBox}" />
             <TextBox Grid.Row="0" Grid.Column="1" x:Name="HostBox" Text="localhost" Margin="0,3" Padding="2" />
@@ -29,6 +30,8 @@
             <TextBox Grid.Row="1" Grid.Column="1" x:Name="UserBox" Margin="0,3" Padding="2" ToolTip="For example DOMAIN\user. Not used for this computer." />
             <Label Grid.Row="2" Content="_Password:" Target="{Binding ElementName=PasswordBox}" />
             <PasswordBox Grid.Row="2" Grid.Column="1" x:Name="PasswordBox" Margin="0,3" Padding="2" />
+            <CheckBox Grid.Row="3" Grid.Column="1" x:Name="RememberBox" Content="_Remember the password" Margin="0,6,0,0"
+                      ToolTip="Keep the password in the Windows Credential Manager, so that the host connects at the next start." />
         </Grid>
 
         <TextBlock x:Name="ErrorLabel" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" Margin="0,10,0,0" Visibility="Collapsed" />

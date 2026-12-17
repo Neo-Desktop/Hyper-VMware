@@ -117,7 +117,7 @@ public sealed class SharingViewModel : ObservableObject
     /// <returns>A task that completes when the dialog is closed and the changes are applied.</returns>
     public async Task EditSharedFoldersAsync(VmItemViewModel? vm)
     {
-        HostConnection? connection = _main.Connection;
+        HostConnection? connection = _main.ConnectionFor(vm);
         if (vm is null || connection is null || IsBusy)
         {
             return;
@@ -158,7 +158,7 @@ public sealed class SharingViewModel : ObservableObject
     /// <returns>A task that completes when the copy is done.</returns>
     public async Task CopyToGuestAsync(VmItemViewModel vm, IReadOnlyList<string> paths, bool fromDrop)
     {
-        HostConnection? connection = _main.Connection;
+        HostConnection? connection = _main.ConnectionFor(vm);
         if (connection is null || paths.Count == 0)
         {
             return;
@@ -285,7 +285,8 @@ public sealed class SharingViewModel : ObservableObject
     {
         if (e.PropertyName == nameof(MainViewModel.IsConnected))
         {
-            HostConnection? connection = _main.Connection;
+            // The guest agents connect only to this computer, so the broker uses the local host when it is connected.
+            HostConnection? connection = _main.Hosts.FirstOrDefault(h => h.IsLocal && h.IsConnected)?.Connection;
             _broker.SetSharedFolders(connection is { IsLocal: true } ? _sharedFolders.Get(connection) : null);
         }
     }

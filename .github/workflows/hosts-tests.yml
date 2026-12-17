@@ -1,0 +1,28 @@
+name: hosts-tests
+
+# The unit tests cover the platform-neutral multi-host logic: host names, the saved host list,
+# the credential store keys, the retry back-off and the list merge.
+# A pull request runs them only when that logic or the tests change. A push to main always runs them.
+on:
+  # all-tests.yml calls this workflow for nightly builds and releases.
+  workflow_call:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - src/HyperVmware/Services/HostConnection.cs
+      - src/HyperVmware/Services/Hosts/**
+      - src/HyperVmware/ViewModels/CollectionMerger.cs
+      - tests/HyperVmware.Hosts.Tests/**
+      - .github/workflows/hosts-tests.yml
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Test
+        run: dotnet test tests/HyperVmware.Hosts.Tests -c Release

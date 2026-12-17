@@ -24,9 +24,11 @@ public sealed class VmItemViewModel : ObservableObject, ILibrarySearchable
     /// Makes a view model for one virtual machine.
     /// </summary>
     /// <param name="model">The first data for the virtual machine.</param>
-    public VmItemViewModel(VirtualMachine model)
+    /// <param name="host">The host of the virtual machine. Null when the virtual machine has no host view model.</param>
+    public VmItemViewModel(VirtualMachine model, HostViewModel? host = null)
     {
         _model = model;
+        Host = host;
         ShowSummaryCommand = new RelayCommand(_ => ShowSummary = true);
         ShowConsoleCommand = new RelayCommand(_ => ShowSummary = false, _ => _console is not null);
     }
@@ -95,6 +97,12 @@ public sealed class VmItemViewModel : ObservableObject, ILibrarySearchable
 
     /// <summary>Shows the console in place of the summary page.</summary>
     public RelayCommand ShowConsoleCommand { get; }
+
+    /// <summary>The host of the virtual machine. Null when the virtual machine has no host view model.</summary>
+    public HostViewModel? Host { get; }
+
+    /// <summary>The display name of the host, for the Home list. A dash when there is no host.</summary>
+    public string HostName => Host?.DisplayName ?? "-";
 
     /// <summary>The state of the Hyper-VMware guest agent, for the details list.</summary>
     public string GuestAgentText

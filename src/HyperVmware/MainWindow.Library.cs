@@ -45,23 +45,27 @@ public partial class MainWindow
     {
         if (TargetVm(sender) is { } vm)
         {
-            _viewModel.Library.EditTags(vm);
+            _viewModel.Library.For(vm)?.EditTags(vm);
         }
     }
 
     /// <summary>
     /// Makes a folder in the folder of a context menu. From the library header, the method uses the selected
-    /// folder, or the folder of the selected virtual machine, or the top level.
+    /// folder, or the folder of the selected virtual machine, or the top level of the current host.
     /// </summary>
     /// <param name="sender">The menu item or the button.</param>
     /// <param name="e">Not used.</param>
     private void OnNewFolderClick(object sender, RoutedEventArgs e)
     {
-        LibraryViewModel library = _viewModel.Library;
-        ContainerNodeViewModel parent = (sender as FrameworkElement)?.DataContext as ContainerNodeViewModel
+        ContainerNodeViewModel? parent = (sender as FrameworkElement)?.DataContext as ContainerNodeViewModel
             ?? LibraryTree.SelectedItem as ContainerNodeViewModel
             ?? ContainerOf(LibraryTree.SelectedItem as VmItemViewModel)
-            ?? library.HostNode;
+            ?? _viewModel.CurrentHost?.Library.HostNode;
+        LibraryViewModel? library = parent is null ? null : _viewModel.Library.For(parent);
+        if (parent is null || library is not { IsLoaded: true })
+        {
+            return;
+        }
 
         if (library.NewFolder(parent) is { } folder)
         {
@@ -78,7 +82,7 @@ public partial class MainWindow
     {
         if ((sender as FrameworkElement)?.DataContext is FolderNodeViewModel folder)
         {
-            _viewModel.Library.RenameFolder(folder);
+            _viewModel.Library.For(folder)?.RenameFolder(folder);
         }
     }
 
@@ -91,7 +95,7 @@ public partial class MainWindow
     {
         if ((sender as FrameworkElement)?.DataContext is FolderNodeViewModel folder)
         {
-            _viewModel.Library.DeleteFolder(folder);
+            _viewModel.Library.For(folder)?.DeleteFolder(folder);
         }
     }
 
@@ -102,7 +106,7 @@ public partial class MainWindow
     /// <param name="e">The key data.</param>
     private void OnLibraryTreeKeyDown(object sender, KeyEventArgs e)
     {
-        if (LibraryTree.SelectedItem is not FolderNodeViewModel folder)
+        if (LibraryTree.SelectedItem is not FolderNodeViewModel folder || _viewModel.Library.For(folder) is not { } library)
         {
             return;
         }
@@ -110,30 +114,30 @@ public partial class MainWindow
         switch (e.Key)
         {
             case Key.F2:
-                _viewModel.Library.RenameFolder(folder);
+                library.RenameFolder(folder);
                 e.Handled = true;
                 break;
             case Key.Delete:
-                _viewModel.Library.DeleteFolder(folder);
+                library.DeleteFolder(folder);
                 e.Handled = true;
                 break;
         }
     }
 
     /// <summary>
-    /// Fills the "Move to Folder" submenu when it opens: the host (top level), then each folder with an indent.
+    /// Fills the "Move to Folder" submenu when it opens: the host of the virtual machine (top level), then each of its folders with an indent.
     /// The folder of the virtual machine has a check mark.
     /// </summary>
     /// <param name="sender">The "Move to Folder" menu item.</param>
     /// <param name="e">The event data.</param>
     private void OnMoveToFolderSubmenuOpened(object sender, RoutedEventArgs e)
     {
-        if (sender is not MenuItem menu || e.OriginalSource != menu || TargetVm(sender) is not { } vm)
+        if (sender is not MenuItem menu || e.OriginalSource != menu || TargetVm(sender) is not { } vm
+            || _viewModel.Library.For(vm) is not { } library)
         {
             return;
         }
 
-        LibraryViewModel library = _viewModel.Library;
         string? current = library.Library.GetFolderId(vm.Id);
         menu.Items.Clear();
         foreach ((string? folderId, string name, int depth) in library.GetFolderChoices())
@@ -166,13 +170,13 @@ public partial class MainWindow
     /// <returns>The container node, or null.</returns>
     private ContainerNodeViewModel? ContainerOf(VmItemViewModel? vm)
     {
-        if (vm is null)
+        if (vm is null || _viewModel.Library.For(vm) is not { } library)
         {
             return null;
         }
 
-        string? folderId = _viewModel.Library.Library.GetFolderId(vm.Id);
-        return FindNode(_viewModel.Library.HostNode, n => n is ContainerNodeViewModel c && c.FolderId == folderId) as ContainerNodeViewModel;
+        string? folderId = library.Library.GetFolderId(vm.Id);
+        return FindNode(library.HostNode, n => n is ContainerNodeViewModel c && c.FolderId == folderId) as ContainerNodeViewModel;
     }
 
     /// <summary>

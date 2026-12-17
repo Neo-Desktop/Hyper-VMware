@@ -50,6 +50,12 @@ public abstract class LibraryNodeViewModel : ObservableObject
     /// <summary>A short text after the name, for example the number of virtual machines. Null for no text.</summary>
     public virtual string? CountText => null;
 
+    /// <summary>The tool tip of the node. Null for no tool tip.</summary>
+    public virtual string? ToolTipText => null;
+
+    /// <summary>True when the node shows a problem, for example a host that is not available. The glyph is red.</summary>
+    public virtual bool IsWarning => false;
+
     /// <summary>The child nodes and virtual machines, in display order.</summary>
     public ObservableCollection<object> Children { get; } = new();
 
@@ -79,12 +85,29 @@ public abstract class LibraryNodeViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Sends a change event for the name and the count text, after the data changes.
+    /// Gives true when a library owns this node.
+    /// </summary>
+    /// <param name="library">The library.</param>
+    /// <returns>True when the node is in the tree of the library.</returns>
+    public bool IsOwnedBy(LibraryViewModel library) => Owner == library;
+
+    /// <summary>
+    /// Gives true when a virtual machine belongs to the host of this node. A virtual machine cannot go into the library of another host.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    /// <returns>True when the virtual machine has no host, or the same host as the node.</returns>
+    protected bool IsSameHost(VmItemViewModel vm) => vm.Host is null || vm.Host.Library == Owner;
+
+    /// <summary>
+    /// Sends a change event for the name, the count text, the glyph, the tool tip and the warning, after the data changes.
     /// </summary>
     public void RefreshText()
     {
         OnPropertyChanged(nameof(Name));
         OnPropertyChanged(nameof(CountText));
+        OnPropertyChanged(nameof(Glyph));
+        OnPropertyChanged(nameof(ToolTipText));
+        OnPropertyChanged(nameof(IsWarning));
     }
 }
 
@@ -109,8 +132,9 @@ public abstract class ContainerNodeViewModel : LibraryNodeViewModel
     /// <inheritdoc />
     public override bool CanDrop(object item) => item switch
     {
-        VmItemViewModel vm => Owner.Library.GetFolderId(vm.Id) != FolderId,
+        VmItemViewModel vm => IsSameHost(vm) && Owner.Library.GetFolderId(vm.Id) != FolderId,
         FolderNodeViewModel folder => folder != this
+            && folder.Owner == Owner
             && Owner.Library.FindFolder(folder.FolderId)?.ParentId != FolderId
             && Owner.Library.CanMoveFolder(folder.FolderId, FolderId),
         _ => false,
@@ -151,8 +175,22 @@ public sealed class HostNodeViewModel : ContainerNodeViewModel
     /// <inheritdoc />
     public override string Name => Owner.HostName;
 
+    /// <summary>The host of the node. Null when the library has no host view model.</summary>
+    public HostViewModel? Host => Owner.Host;
+
     /// <inheritdoc />
-    public override string Glyph => "\uE770";
+    /// <remarks>The glyph shows the connection state of the host.</remarks>
+    public override string Glyph => Owner.Host?.StateGlyph ?? "\uE770";
+
+    /// <inheritdoc />
+    /// <remarks>The state text, for example "(Not available)", when the host is not connected.</remarks>
+    public override string? CountText => Owner.Host is { IsConnected: false } host ? $"({host.StateText})" : null;
+
+    /// <inheritdoc />
+    public override string? ToolTipText => Owner.Host?.ToolTipText;
+
+    /// <inheritdoc />
+    public override bool IsWarning => Owner.Host?.HasError == true;
 
     /// <inheritdoc />
     public override string? FolderId => null;
@@ -208,7 +246,7 @@ public sealed class TagGroupNodeViewModel : LibraryNodeViewModel
     public override LibraryNodeKind Kind => LibraryNodeKind.TagGroup;
 
     /// <inheritdoc />
-    public override string Name => "Tags";
+    public override string Name => Owner.ShowHostInTagGroup ? $"Tags ({Owner.HostName})" : "Tags";
 
     /// <inheritdoc />
     public override string Glyph => "\uE8EC";
@@ -250,7 +288,7 @@ public sealed class TagNodeViewModel : LibraryNodeViewModel
 
     /// <inheritdoc />
     public override bool CanDrop(object item) =>
-        item is VmItemViewModel vm && !vm.Tags.Contains(_tag, StringComparer.OrdinalIgnoreCase);
+        item is VmItemViewModel vm && IsSameHost(vm) && !vm.Tags.Contains(_tag, StringComparer.OrdinalIgnoreCase);
 
     /// <inheritdoc />
     public override void Drop(object item)

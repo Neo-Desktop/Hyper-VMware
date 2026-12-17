@@ -60,7 +60,8 @@ public sealed class GuestAdditionsViewModel : ObservableObject
     /// <returns>A task that completes when the operation and the messages are done.</returns>
     public async Task InstallAsync(VmItemViewModel? vm)
     {
-        HostConnection? connection = _main.Connection;
+        // Use the host of the virtual machine, so that the command works for each host in the library.
+        HostConnection? connection = _main.ConnectionFor(vm);
         if (vm is null || connection is null || IsBusy)
         {
             return;

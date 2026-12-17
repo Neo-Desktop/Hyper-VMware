@@ -28,7 +28,11 @@ public static class Program
         var app = new App();
         app.InitializeComponent();
 
-        var vm = new MainViewModel(_ => new DemoHyperVService(), libraryStore: new MemoryLibraryStore());
+        // Without Application.Run there is no synchronization context, so "await" would continue on a pool thread
+        // and change the bound collections there. Install the dispatcher context, as Application.Run does.
+        SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
+
+        var vm = new MainViewModel(c => new DemoHyperVService(c), libraryStore: new MemoryLibraryStore());
         var window = new MainWindow(vm)
         {
             WindowStartupLocation = WindowStartupLocation.Manual,
@@ -40,8 +44,12 @@ public static class Program
             ShowActivated = false,
         };
         window.Show();
-        vm.ConnectAsync(HostConnection.Local).GetAwaiter().GetResult();
-        DemoLibrary.Seed(vm.Library, vm.VirtualMachines);
+        Wait(vm.LoadHostsAsync());
+        HostViewModel local = vm.Hosts[0];
+        DemoLibrary.Seed(local.Library, local.VirtualMachines);
+        Wait(vm.ConnectAsync(new HostConnection("hv-lab-02")));
+        Wait(vm.LoadHostsAsync("offline-03"));
+        vm.GoHomeCommand.Execute(null);
         Pump();
 
         vm.SelectedVm = vm.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu"));
@@ -59,7 +67,7 @@ public static class Program
 
         // The library with the tag group open, then a search.
         vm.GoHomeCommand.Execute(null);
-        vm.Library.TagGroup.IsExpanded = true;
+        local.Library.TagGroup.IsExpanded = true;
         Pump();
         Render(window, Path.Combine(outDir, "library-tags.png"));
 
@@ -68,6 +76,22 @@ public static class Program
         Render(window, Path.Combine(outDir, "library-search.png"));
 
         window.Close();
+    }
+
+    /// <summary>
+    /// Runs the dispatcher until a task completes. The task continues on the dispatcher, so a plain wait would block it.
+    /// </summary>
+    /// <param name="task">The task.</param>
+    private static void Wait(Task task)
+    {
+        while (!task.IsCompleted)
+        {
+            var frame = new DispatcherFrame();
+            task.ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
+            Dispatcher.PushFrame(frame);
+        }
+
+        task.GetAwaiter().GetResult();
     }
 
     /// <summary>

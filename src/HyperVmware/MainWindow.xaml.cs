@@ -102,11 +102,15 @@ public partial class MainWindow : Window
     {
         if (e.NewValue is VmItemViewModel vm)
         {
+            _viewModel.SelectedHost = null;
             _viewModel.SelectedVm = vm;
             _viewModel.OpenVmCommand.Execute(vm);
         }
-        else if (e.NewValue is HostNodeViewModel)
+        else if (e.NewValue is HostNodeViewModel { Host: { } host })
         {
+            // A host node is selected. The host commands now use this host.
+            _viewModel.SelectedVm = null;
+            _viewModel.SelectedHost = host;
             _viewModel.GoHomeCommand.Execute(null);
         }
     }
@@ -172,6 +176,69 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Shows the "Connect to Server" dialog with the name and the user of a host node, so that the user can
+    /// connect to the host with other credentials.
+    /// </summary>
+    /// <param name="sender">The menu item of the host node.</param>
+    /// <param name="e">Not used.</param>
+    private void OnConnectAsClick(object sender, RoutedEventArgs e)
+    {
+        HostViewModel? host = HostOf(sender) ?? _viewModel.CurrentHost;
+        new ConnectDialog(_viewModel, host?.Connection) { Owner = this }.ShowDialog();
+    }
+
+    /// <summary>
+    /// Connects again to the host of a host node, with its saved credentials.
+    /// </summary>
+    /// <param name="sender">The menu item of the host node.</param>
+    /// <param name="e">Not used.</param>
+    private void OnHostConnectClick(object sender, RoutedEventArgs e) => _viewModel.ReconnectHostCommand.Execute(HostOf(sender));
+
+    /// <summary>
+    /// Disconnects the host of a host node. The host stays in the library.
+    /// </summary>
+    /// <param name="sender">The menu item of the host node.</param>
+    /// <param name="e">Not used.</param>
+    private void OnHostDisconnectClick(object sender, RoutedEventArgs e) => _viewModel.DisconnectHostCommand.Execute(HostOf(sender));
+
+    /// <summary>
+    /// Removes the host of a host node from the library, after the user agrees.
+    /// </summary>
+    /// <param name="sender">The menu item of the host node, or the File menu item.</param>
+    /// <param name="e">Not used.</param>
+    private void OnHostRemoveClick(object sender, RoutedEventArgs e)
+    {
+        HostViewModel? host = HostOf(sender) ?? _viewModel.CurrentHost;
+        if (host is null)
+        {
+            return;
+        }
+
+        MessageBoxResult answer = MessageBox.Show(
+            this,
+            $"Remove \"{host.DisplayName}\" from the library?\n\nThe virtual machines on the host do not change. The saved password of the host is deleted.",
+            "Remove Server",
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Question);
+        if (answer == MessageBoxResult.OK)
+        {
+            _viewModel.RemoveHostCommand.Execute(host);
+        }
+    }
+
+    /// <summary>
+    /// Gives the host of the data of a menu item: a host node or a host.
+    /// </summary>
+    /// <param name="sender">The menu item.</param>
+    /// <returns>The host, or null when the menu item has no host.</returns>
+    private static HostViewModel? HostOf(object sender) => (sender as FrameworkElement)?.DataContext switch
+    {
+        HostNodeViewModel node => node.Host,
+        HostViewModel host => host,
+        _ => null,
+    };
+
+    /// <summary>
     /// Opens the Virtual Network Editor for the connected host.
     /// </summary>
     /// <param name="sender">The menu item.</param>
@@ -196,12 +263,12 @@ public partial class MainWindow : Window
     private void OnRemoteAccessClick(object sender, RoutedEventArgs e)
     {
         VmItemViewModel? vm = (sender as FrameworkElement)?.DataContext as VmItemViewModel ?? _viewModel.SelectedVm;
-        if (vm is null || _viewModel.Connection is null)
+        if (vm?.Host is not { } host)
         {
             return;
         }
 
-        new RemoteAccessDialog(vm, _viewModel.Connection, _viewModel.Vnc) { Owner = this }.ShowDialog();
+        new RemoteAccessDialog(vm, host.Connection, host.Vnc) { Owner = this }.ShowDialog();
     }
 
     /// <summary>
@@ -212,12 +279,12 @@ public partial class MainWindow : Window
     private void OnUsbDevicesClick(object sender, RoutedEventArgs e)
     {
         VmItemViewModel? vm = (sender as FrameworkElement)?.DataContext as VmItemViewModel ?? _viewModel.SelectedVm;
-        if (vm is null || _viewModel.Connection is null || App.Usb is not { } usb)
+        if (vm is null || _viewModel.ConnectionFor(vm) is not { } connection || App.Usb is not { } usb)
         {
             return;
         }
 
-        var viewModel = new ViewModels.Usb.UsbDevicesViewModel(vm, usb, _viewModel.Connection);
+        var viewModel = new ViewModels.Usb.UsbDevicesViewModel(vm, usb, connection);
         new UsbDevicesDialog(viewModel) { Owner = this }.ShowDialog();
     }
 

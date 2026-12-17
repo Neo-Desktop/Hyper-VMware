@@ -4,8 +4,9 @@ using HyperVmware.Library;
 namespace HyperVmware.ViewModels.Library;
 
 /// <summary>
-/// The view model of the library pane: the host node with its folders and virtual machines,
-/// the "Tags" node, and the search box. It keeps the folders and tags of each host in an <see cref="ILibraryStore"/>.
+/// The library of one host: the host node with its folders and virtual machines, the "Tags" node, and the search.
+/// It keeps the folders and tags of the host in an <see cref="ILibraryStore"/>.
+/// <see cref="LibraryPaneViewModel"/> shows the libraries of all the hosts in one tree.
 /// </summary>
 public sealed class LibraryViewModel : ObservableObject
 {
@@ -22,6 +23,8 @@ public sealed class LibraryViewModel : ObservableObject
     private string _host = string.Empty;
     private string _searchText = string.Empty;
     private string _searchStatus = string.Empty;
+    private int _matchCount;
+    private bool _showHostInTagGroup;
 
     /// <summary>
     /// Makes the library view model.
@@ -37,7 +40,7 @@ public sealed class LibraryViewModel : ObservableObject
         Roots.Add(HostNode);
         _library.Changed += OnLibraryChanged;
 
-        NewFolderCommand = new RelayCommand(p => NewFolder(p as ContainerNodeViewModel ?? HostNode), _ => HostName.Length > 0);
+        NewFolderCommand = new RelayCommand(p => NewFolder(p as ContainerNodeViewModel ?? HostNode), _ => IsLoaded);
         RenameFolderCommand = new RelayCommand(p => RenameFolder((FolderNodeViewModel)p!), p => p is FolderNodeViewModel);
         DeleteFolderCommand = new RelayCommand(p => DeleteFolder((FolderNodeViewModel)p!), p => p is FolderNodeViewModel);
         EditTagsCommand = new RelayCommand(p => EditTags((VmItemViewModel)p!), p => p is VmItemViewModel);
@@ -56,8 +59,35 @@ public sealed class LibraryViewModel : ObservableObject
     /// <summary>The library data of the connected host.</summary>
     public VmLibrary Library => _library;
 
-    /// <summary>The host name. An empty string before the first connection.</summary>
-    public string HostName => _host;
+    /// <summary>The host name: the name of the loaded library, else the name of <see cref="Host"/>, else an empty string.</summary>
+    public string HostName => _host.Length > 0 ? _host : Host?.DisplayName ?? string.Empty;
+
+    /// <summary>True after <see cref="Load"/>: the folders and tags of the host are known and can change.</summary>
+    public bool IsLoaded => _host.Length > 0;
+
+    /// <summary>The host of the library. The host node shows its connection state. Null when the library has no host view model.</summary>
+    public HostViewModel? Host { get; set; }
+
+    /// <summary>
+    /// True to put the host name in the name of the "Tags" node. The library pane sets it when the tree has more than one host.
+    /// </summary>
+    public bool ShowHostInTagGroup
+    {
+        get => _showHostInTagGroup;
+        set
+        {
+            if (SetProperty(ref _showHostInTagGroup, value))
+            {
+                TagGroup.RefreshText();
+            }
+        }
+    }
+
+    /// <summary>The number of virtual machines that agree with the search. All the virtual machines when there is no search.</summary>
+    public int MatchCount => _matchCount;
+
+    /// <summary>The number of virtual machines of the host.</summary>
+    public int TotalCount => _vms.Count;
 
     /// <summary>The dialogs for names, tags and errors. Null shows no dialogs: the commands that need text do nothing.</summary>
     public ILibraryDialogs? Dialogs { get; set; }
@@ -113,6 +143,13 @@ public sealed class LibraryViewModel : ObservableObject
     public RelayCommand ClearSearchCommand { get; }
 
     /// <summary>
+    /// Gives true when a tree node belongs to this library.
+    /// </summary>
+    /// <param name="node">The node.</param>
+    /// <returns>True for the host node, the "Tags" node and their child nodes of this library.</returns>
+    public bool Owns(LibraryNodeViewModel node) => node.IsOwnedBy(this);
+
+    /// <summary>
     /// Reads the library of a host from the store, and shows it. Call this after each new connection.
     /// </summary>
     /// <param name="host">The host name.</param>
@@ -154,6 +191,7 @@ public sealed class LibraryViewModel : ObservableObject
         SyncTags(layout);
 
         int total = _vms.Count;
+        _matchCount = _query.IsEmpty ? total : layout.MatchCount;
         SearchStatus = _query.IsEmpty
             ? string.Empty
             : layout.MatchCount == 0
@@ -245,7 +283,7 @@ public sealed class LibraryViewModel : ObservableObject
     /// <returns>Each target with its folder identifier (null for the top level), its display name and its depth.</returns>
     public IReadOnlyList<(string? FolderId, string Name, int Depth)> GetFolderChoices()
     {
-        var result = new List<(string?, string, int)> { (null, string.IsNullOrEmpty(_host) ? "Top level" : _host, 0) };
+        var result = new List<(string?, string, int)> { (null, HostName.Length == 0 ? "Top level" : HostName, 0) };
         result.AddRange(_library.GetFolderTree().Select(t => ((string?)t.Folder.Id, t.Folder.Name, t.Depth + 1)));
         return result;
     }

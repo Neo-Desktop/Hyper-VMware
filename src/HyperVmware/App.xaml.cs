@@ -2,6 +2,7 @@ using System.Windows;
 using HyperVmware.Consoles;
 using HyperVmware.Library;
 using HyperVmware.Services;
+using HyperVmware.Services.Hosts;
 using HyperVmware.Usb;
 using HyperVmware.ViewModels;
 using HyperVmware.Views;
@@ -9,13 +10,13 @@ using HyperVmware.Views;
 namespace HyperVmware;
 
 /// <summary>
-/// The application entry point. It reads the command line, makes the main window and connects to the host.
+/// The application entry point. It reads the command line, makes the main window and connects to the hosts.
 /// </summary>
 /// <remarks>
 /// Command line options:
 /// <list type="bullet">
 /// <item><c>--demo</c>: use sample data. Hyper-V is not necessary.</item>
-/// <item><c>--host NAME</c>: connect to the host NAME. The default is this computer.</item>
+/// <item><c>--host NAME</c>: add the host NAME to the library, if it is not there. The library also has the saved hosts.</item>
 /// <item><c>--provision-sharing FILE</c>: internal. The elevated helper for shared folders. It runs without a window.</item>
 /// </list>
 /// </remarks>
@@ -34,7 +35,7 @@ public partial class App : Application
         _ => new DemoNetworkService();
 
     /// <summary>
-    /// Makes the main window, shows it and starts the first connection.
+    /// Makes the main window, shows it and connects to the saved hosts. Demo mode does not read or write the saved host list.
     /// </summary>
     /// <param name="e">The startup data, with the command line arguments.</param>
     protected override async void OnStartup(StartupEventArgs e)
@@ -48,10 +49,10 @@ public partial class App : Application
         }
 
         bool demo = e.Args.Any(a => a.Equals("--demo", StringComparison.OrdinalIgnoreCase));
-        string host = ReadOption(e.Args, "--host") ?? HostConnection.Local.Host;
+        string? host = ReadOption(e.Args, "--host");
 
         Func<HostConnection, IHyperVService> factory = demo
-            ? _ => new DemoHyperVService()
+            ? c => new DemoHyperVService(c)
             : c => new WmiHyperVService(c);
         NetworkServiceFactory = demo
             ? _ => new DemoNetworkService()
@@ -80,7 +81,13 @@ public partial class App : Application
         // Demo mode keeps the library in memory, so that the sample folders do not go into the files of the user.
         ILibraryStore? library = demo ? new MemoryLibraryStore() : null;
         var prompt = new MessageBoxPrompt(() => MainWindow);
-        var viewModel = new MainViewModel(factory, consoleFactory: consoles, inputFactory: inputs, libraryStore: library);
+        var viewModel = new MainViewModel(
+            factory,
+            consoleFactory: consoles,
+            inputFactory: inputs,
+            libraryStore: library,
+            hostStore: demo ? null : new HostListStore(),
+            credentials: demo ? new MemoryCredentialStore() : new WindowsCredentialStore());
         viewModel.GuestAdditions = new GuestAdditionsViewModel(viewModel, guestAdditionsFactory, prompt);
         viewModel.Sharing = new SharingViewModel(
             viewModel, sharedFoldersFactory, fileCopyFactory, broker, listenerProblem, prompt, new SharingDialogs(() => MainWindow));
@@ -88,10 +95,10 @@ public partial class App : Application
         MainWindow = window;
         window.Show();
 
-        bool connected = await viewModel.ConnectAsync(new HostConnection(host));
-        if (demo && connected)
+        await viewModel.LoadHostsAsync(host);
+        if (demo && viewModel.FindHost(HostConnection.Local.Host) is { IsConnected: true } local)
         {
-            DemoLibrary.Seed(viewModel.Library, viewModel.VirtualMachines);
+            DemoLibrary.Seed(local.Library, local.VirtualMachines);
         }
     }
 

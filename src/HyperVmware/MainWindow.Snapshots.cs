@@ -117,7 +117,7 @@ public partial class MainWindow
     /// <returns>The view model, or null when there is no connection or no virtual machine.</returns>
     private SnapshotManagerViewModel? CreateSnapshotManager()
     {
-        if (_viewModel.Connection is not { } connection || SnapshotTarget() is not { } vm)
+        if (SnapshotTarget() is not { } vm || _viewModel.ConnectionFor(vm) is not { } connection)
         {
             return null;
         }

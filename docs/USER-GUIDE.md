@@ -16,14 +16,14 @@ To use the demo mode, Hyper-V is not necessary.
 2. Type `dotnet build HyperVmware.sln`.
 3. Type `dotnet run --project src/HyperVmware`.
 
-The application connects to this computer when it starts.
+When the application starts, it connects to all the hosts in the library at the same time. At the first start, the library has only this computer.
 
 ### 2.1 Command line options
 
 | Option | Function |
 |---|---|
 | `--demo` | Shows sample virtual machines. The application does not connect to Hyper-V. |
-| `--host NAME` | Connects to the host NAME when the application starts. |
+| `--host NAME` | Adds the host NAME to the library, if it is not there, and connects to it. |
 
 With `dotnet run`, put `--` before the options. Example: `dotnet run --project src/HyperVmware -- --demo`.
 
@@ -35,9 +35,9 @@ The main window has these parts:
 |---|---|
 | Menu bar | Gives the commands File, View, VM and Help. VM > Install Guest Additions puts the Guest Additions CD into the virtual machine. VM > Shared Folders and Drag and Drop, VM > Copy Files to Guest and VM > Open Files from Guest are the file functions. |
 | Toolbar | Gives the power buttons, the library button and the refresh button. The power buttons are not available in this version. |
-| Library | Shows the host, its folders and its virtual machines in a tree, and a "Tags" node. A colored dot shows the power state. |
+| Library | Shows each host with its folders and virtual machines in a tree, and a "Tags" node for each host that has tags. A colored dot shows the power state. |
 | Tabs | Shows the Home tab and one tab for each virtual machine that you open. |
-| Status bar | Shows the connection, the time of the last update and the number of virtual machines. |
+| Status bar | Shows the number of connected hosts, the time of the last update and the number of virtual machines. |
 
 ### 3.1 State colors
 
@@ -56,7 +56,7 @@ The main window has these parts:
 1. Click the Home tab.
 2. Read the list under "Virtual Machines".
 
-The list shows the name, state, generation (with the firmware type: BIOS for generation 1, UEFI for generation 2), processors, memory and uptime. The tab of each virtual machine shows the health and the configuration version. The list refreshes automatically each 5 seconds.
+The list shows the virtual machines of all connected hosts. It shows the name, host, state, generation (with the firmware type: BIOS for generation 1, UEFI for generation 2), processors, memory and uptime. The tab of each virtual machine shows the health and the configuration version. The list refreshes automatically each 5 seconds.
 
 ### 4.2 Open a virtual machine
 
@@ -140,13 +140,18 @@ For the procedures, see [LIBRARY.md](LIBRARY.md).
 1. Click File > Connect to Server. You can also click the "Connect to a Remote Server" tile on the Home tab.
 2. Type the server name.
 3. If the host needs other credentials, type the user name (for example `DOMAIN\user`) and the password.
-4. Click Connect.
+4. To connect automatically at the next start, select "Remember the password".
+5. Click Connect.
 
-If the connection is good, the dialog closes and the application shows the virtual machines of the new host. If the connection fails, the dialog shows the error. The old connection stays.
+If the connection is good, the dialog closes and the library shows the new host with its virtual machines. The other hosts stay connected. If the connection fails, the dialog shows the error and the library does not change.
+
+To manage more than one host, do this procedure for each host. For the host menu, the error states and the saved data, see [REMOTE-HOSTS.md](REMOTE-HOSTS.md).
 
 ### 4.9 Refresh the list
 
 1. Push F5, or click the refresh button on the toolbar.
+
+The application reads all the hosts again. A host with an error tries to connect again immediately.
 
 ### 4.10 Show or hide the library
 
@@ -238,6 +243,7 @@ A linked clone is fast and small, but it needs the source and its snapshot. A fu
 |---|---|---|
 | "Hyper-V is not installed on ..." | The host does not have the WMI namespace `root\virtualization\v2`. | Install the Hyper-V role on the host, or connect to a different host. |
 | "Access to Hyper-V on ... is denied." | Your account does not have Hyper-V permissions. | Start the application as administrator, or add your account to the "Hyper-V Administrators" group. Then sign out and sign in again. |
+| "... The next try is in ..." | A host that was connected is not available now. | The application tries again automatically. The wait doubles after each failure, to a maximum of 5 minutes. Push F5 to try immediately. |
 | "Cannot connect to Hyper-V on ..." | The network, the firewall or the credentials are not correct. | Make sure that the host is on. Make sure that the firewall lets WMI (DCOM) through. Make sure that the user name and password are correct. |
 
 ## 6. Limits of this version
