@@ -1,6 +1,7 @@
 name: build
 
-# A push to main always builds everything. A pull request skips the build when only documentation changed.
+# A push to main always builds and tests everything.
+# Other pushes and pull requests skip the run when only documentation changed.
 on:
   push:
     branches: [main]
@@ -19,6 +20,10 @@ jobs:
           dotnet-version: 8.0.x
       - name: Build
         run: dotnet build HyperVmware.sln -c Release
+      - name: Test
+        run: |
+          dotnet test tests/HyperVmware.Tests -c Release --no-build
+          dotnet test tests/HyperVmware.Settings.Tests -c Release --no-build
       # Render the main window in demo mode, so that reviewers can see UI changes without Hyper-V.
       - name: Screenshots
         run: dotnet run --project tools/Screenshot -c Release -- shots
