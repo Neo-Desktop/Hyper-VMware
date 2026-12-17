@@ -30,36 +30,18 @@ public interface IGuestAddressSource
 /// </remarks>
 public sealed class WmiGuestAddressSource : IGuestAddressSource
 {
-    private const string NamespacePath = @"root\virtualization\v2";
-
     /// <inheritdoc />
     public Task<IReadOnlyList<IPAddress>> GetAddressesAsync(HostConnection connection, string vmId, CancellationToken cancellationToken = default)
     {
         return Task.Run<IReadOnlyList<IPAddress>>(() =>
         {
-            var options = new ConnectionOptions
-            {
-                Impersonation = ImpersonationLevel.Impersonate,
-                Authentication = AuthenticationLevel.PacketPrivacy,
-            };
-
-            // WMI does not accept credentials for a local connection.
-            if (!connection.IsLocal && !string.IsNullOrEmpty(connection.UserName))
-            {
-                options.Username = connection.UserName;
-                options.Password = connection.Password;
-            }
-
-            string server = connection.IsLocal ? "." : connection.Host;
-            var scope = new ManagementScope($@"\\{server}\{NamespacePath}", options);
             string prefix = $@"Microsoft:GuestNetwork\{vmId}\";
             var result = new List<IPAddress>();
 
             try
             {
-                scope.Connect();
-                using var searcher = new ManagementObjectSearcher(scope, new ObjectQuery("SELECT InstanceID, IPAddresses FROM Msvm_GuestNetworkAdapterConfiguration"));
-                using ManagementObjectCollection items = searcher.Get();
+                ManagementScope scope = WmiHost.Connect(connection, connection.Host);
+                using ManagementObjectCollection items = WmiHost.Query(scope, "SELECT InstanceID, IPAddresses FROM Msvm_GuestNetworkAdapterConfiguration");
                 foreach (ManagementBaseObject item in items)
                 {
                     using (item)
@@ -81,7 +63,8 @@ public sealed class WmiGuestAddressSource : IGuestAddressSource
                     }
                 }
             }
-            catch (Exception ex) when (ex is ManagementException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+            catch (Exception ex) when (ex is HyperVServiceException or ManagementException or UnauthorizedAccessException
+                or System.Runtime.InteropServices.COMException)
             {
                 // The addresses only improve the defaults. Without them, the user selects the host address.
                 return Array.Empty<IPAddress>();

@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
 using HyperVmware.ViewModels;
+using HyperVmware.ViewModels.Network;
 using HyperVmware.Views;
 
 namespace HyperVmware;
@@ -155,6 +156,22 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Opens the Virtual Network Editor for the connected host.
+    /// </summary>
+    /// <param name="sender">The menu item.</param>
+    /// <param name="e">Not used.</param>
+    private void OnNetworkEditorClick(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.Connection is not { } connection)
+        {
+            return;
+        }
+
+        var editor = new NetworkEditorViewModel(App.NetworkServiceFactory(connection));
+        new NetworkEditorWindow(editor) { Owner = this }.ShowDialog();
+    }
+
+    /// <summary>
     /// Shows the "Remote Console Access" dialog for a virtual machine: the one of the clicked link,
     /// or else the selected one.
     /// </summary>
@@ -179,7 +196,7 @@ public partial class MainWindow : Window
     private void OnUsbDevicesClick(object sender, RoutedEventArgs e)
     {
         VmItemViewModel? vm = (sender as FrameworkElement)?.DataContext as VmItemViewModel ?? _viewModel.SelectedVm;
-        if (vm is null || _viewModel.Connection is null || ((App)Application.Current).Usb is not { } usb)
+        if (vm is null || _viewModel.Connection is null || App.Usb is not { } usb)
         {
             return;
         }

@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\HyperVmware.Usb\HyperVmware.Usb.csproj" />
+    <ProjectReference Include="..\HyperVmware.GuestAdditions\HyperVmware.GuestAdditions.csproj" />
   </ItemGroup>
 
 </Project>

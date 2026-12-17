@@ -33,7 +33,7 @@ The main window has these parts:
 
 | Part | Function |
 |---|---|
-| Menu bar | Gives the commands File, View, VM and Help. |
+| Menu bar | Gives the commands File, View, VM and Help. VM > Install Guest Additions puts the Guest Additions CD into the virtual machine. |
 | Toolbar | Gives the power buttons, the library button and the refresh button. The power buttons are not available in this version. |
 | Library | Shows the host and its virtual machines in a tree. A colored dot shows the power state. |
 | Tabs | Shows the Home tab and one tab for each virtual machine that you open. |
@@ -141,7 +141,29 @@ If the connection is good, the dialog closes and the application shows the virtu
 
 1. Push F9, or click View > Library.
 
-### 4.11 Connect a USB device to a virtual machine
+### 4.11 Export or import a virtual machine
+
+- To export, select a virtual machine, then click File > Export Virtual Machine.
+- To import, click File > Import Virtual Machine, or the "Import a Virtual Machine" tile on the Home tab.
+
+For the procedures, the import types and the limits, see [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
+
+### 4.12 Install the Guest Additions
+
+1. Select the virtual machine, or open its tab.
+2. Click VM > Install Guest Additions.
+3. If the DVD drive contains a different disc, click Yes to replace it.
+4. In the guest, run `setup.cmd` (Windows) or `sudo sh install.sh` (Linux, FreeBSD, Solaris) from the CD.
+
+For the supported systems and the details, see [GUEST-ADDITIONS.md](GUEST-ADDITIONS.md).
+
+### 4.13 Edit the virtual networks
+
+1. Click Edit > Virtual Network Editor.
+
+For the full procedures, see [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
+
+### 4.14 Connect a USB device to a virtual machine
 
 On the tab of the virtual machine, click **Connect USB devices...**. For the full procedure and the requirements, see [USB-PASSTHROUGH.md](USB-PASSTHROUGH.md).
 
@@ -158,4 +180,5 @@ On the tab of the virtual machine, click **Connect USB devices...**. For the ful
 - Power control (power on, suspend, power off, restart) is not available.
 - Settings and snapshots are not available.
 - VNC access to the console is not available.
+- Import with copy does not copy a virtual machine that has snapshots. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 - The guest operating system name is not shown.
