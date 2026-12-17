@@ -21,6 +21,7 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `src/HyperVmware/Views` | Dialogs, for example `ConnectDialog`. |
 | `src/HyperVmware/Converters` | WPF value converters. |
 | `src/HyperVmware/Themes` | `Workstation.xaml`: colors and styles. |
+| `tests/HyperVmware.Tests` | Unit tests (xUnit). |
 | `docs` | Documentation. |
 
 ## 3. Data flow
@@ -70,6 +71,10 @@ The service changes WMI errors to `HyperVServiceException`. The message tells th
 3. Add a command to `MainViewModel` or `VmItemViewModel`.
 4. Bind the command in `MainWindow.xaml`.
 
-## 8. Build check
+## 8. Export and import
 
-The GitHub Actions workflow `.github/workflows/build.yml` builds the solution on Windows for each push and pull request.
+Export and import use a separate service, `IVmTransferService`, with a WMI and a demo implementation. For the design and the WMI calls, see [EXPORT-IMPORT.md](EXPORT-IMPORT.md#5-design).
+
+## 9. Build check
+
+The GitHub Actions workflow `.github/workflows/build.yml` builds the solution and runs the unit tests on Windows for each push and pull request.

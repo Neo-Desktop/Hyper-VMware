@@ -97,6 +97,13 @@ If the connection is good, the dialog closes and the application shows the virtu
 
 1. Push F9, or click View > Library.
 
+### 4.8 Export or import a virtual machine
+
+- To export, select a virtual machine, then click File > Export Virtual Machine.
+- To import, click File > Import Virtual Machine, or the "Import a Virtual Machine" tile on the Home tab.
+
+For the procedures, the import types and the limits, see [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |
@@ -109,4 +116,5 @@ If the connection is good, the dialog closes and the application shows the virtu
 
 - Power control (power on, suspend, power off, restart) is not available.
 - Settings, snapshots and the virtual machine console are not available.
+- Import with copy does not copy a virtual machine that has snapshots. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 - The guest operating system name is not shown.

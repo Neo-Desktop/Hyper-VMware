@@ -81,6 +81,9 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>True when a host is connected.</summary>
     public bool IsConnected => _service is not null;
 
+    /// <summary>The connection of the connected host. Null when there is no connection.</summary>
+    public HostConnection? Connection { get; private set; }
+
     /// <summary>The status bar text.</summary>
     public string StatusText
     {
@@ -164,6 +167,7 @@ public sealed class MainViewModel : ObservableObject
 
             _timer.Stop();
             _service = service;
+            Connection = connection;
             CloseAllVmTabs();
             VirtualMachines.Clear();
             ApplyList(list);
