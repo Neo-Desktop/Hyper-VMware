@@ -1,37 +1,27 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!--
-    Unit tests for the parts of the application that do not need WPF or Hyper-V:
-    the settings models, the change plan, the demo settings service and the settings view models.
-    The project compiles those source files directly (it does not reference the WPF project),
-    so the tests run on Windows and on Linux.
-  -->
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
-    <RootNamespace>HyperVmware.Tests</RootNamespace>
-  </PropertyGroup>
-
-  <PropertyGroup>
-    <AppSource>..\..\src\HyperVmware\</AppSource>
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="$(AppSource)Models\**\*.cs" LinkBase="App\Models" />
-    <Compile Include="$(AppSource)Services\IHyperVService.cs" LinkBase="App\Services" />
-    <Compile Include="$(AppSource)Services\Settings\*.cs" LinkBase="App\Services\Settings"
-             Exclude="$(AppSource)Services\Settings\Wmi*.cs;$(AppSource)Services\Settings\VmSettingsServiceFactory.cs" />
-    <Compile Include="$(AppSource)ViewModels\ObservableObject.cs" LinkBase="App\ViewModels" />
-    <Compile Include="$(AppSource)ViewModels\Settings\*.cs" LinkBase="App\ViewModels\Settings" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.12.0" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
-    <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+    <ProjectReference Include="..\..\src\HyperVmware\HyperVmware.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
   </ItemGroup>
 
 </Project>

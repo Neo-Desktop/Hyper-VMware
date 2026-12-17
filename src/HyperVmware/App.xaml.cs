@@ -1,6 +1,8 @@
 using System.Windows;
+using HyperVmware.Consoles;
 using HyperVmware.Services;
 using HyperVmware.ViewModels;
+using HyperVmware.Views;
 
 namespace HyperVmware;
 
@@ -17,6 +19,13 @@ namespace HyperVmware;
 public partial class App : Application
 {
     /// <summary>
+    /// Makes the network service for a host connection. The Virtual Network Editor uses it.
+    /// The value is set at startup: the demo service with --demo, otherwise the WMI service.
+    /// </summary>
+    public static Func<HostConnection, INetworkService> NetworkServiceFactory { get; private set; } =
+        _ => new DemoNetworkService();
+
+    /// <summary>
     /// Makes the main window, shows it and starts the first connection.
     /// </summary>
     /// <param name="e">The startup data, with the command line arguments.</param>
@@ -30,8 +39,18 @@ public partial class App : Application
         Func<HostConnection, IHyperVService> factory = demo
             ? _ => new DemoHyperVService()
             : c => new WmiHyperVService(c);
+        NetworkServiceFactory = demo
+            ? _ => new DemoNetworkService()
+            : c => new WmiNetworkService(c);
 
-        var viewModel = new MainViewModel(factory);
+        Func<HostConnection, IGuestAdditionsService> guestAdditionsFactory = demo
+            ? _ => new DemoGuestAdditionsService()
+            : c => new WmiGuestAdditionsService(c);
+
+        IConsoleFactory consoles = demo ? new ThumbnailConsoleFactory() : new RdpConsoleFactory();
+        var viewModel = new MainViewModel(factory, consoleFactory: consoles);
+        viewModel.GuestAdditions = new GuestAdditionsViewModel(
+            viewModel, guestAdditionsFactory, new MessageBoxPrompt(() => MainWindow));
         var window = new MainWindow(viewModel);
         MainWindow = window;
         window.Show();
