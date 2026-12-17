@@ -1,0 +1,138 @@
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+
+namespace HyperVmware.Consoles;
+
+/// <summary>
+/// The non-scriptable interface of the Remote Desktop ActiveX control (mstscax.dll).
+/// The slot order is the same as the type library, from IMsTscNonScriptable to IMsRdpClientNonScriptable3.
+/// Only the members that this application calls have correct parameter types. The other members are placeholders
+/// that keep the slot order. Do not call them.
+/// </summary>
+[ComImport]
+[Guid("B3378D90-0728-45C7-8ED7-B6159FB92219")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+[SupportedOSPlatform("windows")]
+internal interface IMsRdpClientNonScriptable3
+{
+    // IMsTscNonScriptable
+
+    /// <summary>Sets the password for the connection, as clear text.</summary>
+    /// <param name="password">The password.</param>
+    void SetClearTextPassword([MarshalAs(UnmanagedType.BStr)] string password);
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot02();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot03();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot04();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot05();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot06();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot07();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot08();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot09();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot10();
+
+    // IMsRdpClientNonScriptable
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot11();
+
+    /// <summary>
+    /// Sends keys to the remote session.
+    /// </summary>
+    /// <param name="numKeys">The number of keys.</param>
+    /// <param name="keyUp">For each key: VARIANT_BOOL true (-1) for key up, false (0) for key down.</param>
+    /// <param name="keyData">For each key: the scan code.</param>
+    void SendKeys(
+        int numKeys,
+        [In, MarshalAs(UnmanagedType.LPArray)] short[] keyUp,
+        [In, MarshalAs(UnmanagedType.LPArray)] int[] keyData);
+
+    // IMsRdpClientNonScriptable2
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot13();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot14();
+
+    // IMsRdpClientNonScriptable3
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot15();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot16();
+
+    /// <summary>Sets whether the control asks the user for credentials.</summary>
+    /// <param name="value">True to ask.</param>
+    void SetPromptForCredentials([MarshalAs(UnmanagedType.VariantBool)] bool value);
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot18();
+
+    /// <summary>Sets whether the control negotiates the security layer.</summary>
+    /// <param name="value">False for the Hyper-V console.</param>
+    void SetNegotiateSecurityLayer([MarshalAs(UnmanagedType.VariantBool)] bool value);
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot20();
+
+    /// <summary>Sets whether CredSSP (Network Level Authentication) is on.</summary>
+    /// <param name="value">True for the Hyper-V console.</param>
+    void SetEnableCredSspSupport([MarshalAs(UnmanagedType.VariantBool)] bool value);
+}
+
+/// <summary>
+/// The extended settings interface of the Remote Desktop ActiveX control. It sets named properties.
+/// </summary>
+[ComImport]
+[Guid("302D8188-0052-4807-806A-362B628F9AC5")]
+[InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+[SupportedOSPlatform("windows")]
+internal interface IMsRdpExtendedSettings
+{
+    /// <summary>
+    /// Sets a named property.
+    /// </summary>
+    /// <param name="name">The property name, for example "DisableCredentialsDelegation".</param>
+    /// <param name="value">The value.</param>
+    void SetProperty([MarshalAs(UnmanagedType.BStr)] string name, [In] ref object value);
+}
+
+/// <summary>
+/// A Windows Forms host for the Remote Desktop ActiveX control, version 9 (MsRdpClient9NotSafeForScripting).
+/// Version 9 is on Windows 8.1, Windows Server 2012 R2 and later.
+/// </summary>
+[SupportedOSPlatform("windows")]
+internal sealed class RdpAxHost : System.Windows.Forms.AxHost
+{
+    private const string MsRdpClient9NotSafeForScriptingClsid = "8b918b82-7985-4c24-89df-c33ad2bbfbcd";
+
+    /// <summary>
+    /// Makes the host. The ActiveX control is made when the host gets a window handle.
+    /// </summary>
+    public RdpAxHost()
+        : base(MsRdpClient9NotSafeForScriptingClsid)
+    {
+    }
+
+    /// <summary>The ActiveX control object, or null before the host has a window handle.</summary>
+    public object? Ocx => GetOcx();
+}

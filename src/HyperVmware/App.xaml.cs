@@ -1,4 +1,5 @@
 using System.Windows;
+using HyperVmware.Consoles;
 using HyperVmware.Services;
 using HyperVmware.ViewModels;
 using HyperVmware.Views;
@@ -36,7 +37,8 @@ public partial class App : Application
             ? _ => new DemoGuestAdditionsService()
             : c => new WmiGuestAdditionsService(c);
 
-        var viewModel = new MainViewModel(factory);
+        IConsoleFactory consoles = demo ? new ThumbnailConsoleFactory() : new RdpConsoleFactory();
+        var viewModel = new MainViewModel(factory, consoleFactory: consoles);
         viewModel.GuestAdditions = new GuestAdditionsViewModel(
             viewModel, guestAdditionsFactory, new MessageBoxPrompt(() => MainWindow));
         var window = new MainWindow(viewModel);
