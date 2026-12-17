@@ -26,6 +26,9 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `src/HyperVmware/ViewModels/Settings` | The settings dialog view model, the editor and one view model for each page. |
 | `src/HyperVmware/Views/Settings` | `VmSettingsDialog` and the page templates. |
 | `src/HyperVmware/Themes` | `Workstation.xaml`: colors and styles. |
+| `src/HyperVmware.Usb` | USB passthrough over USB/IP, without WPF. See [USB-PASSTHROUGH-DESIGN.md](USB-PASSTHROUGH-DESIGN.md). |
+| `src/HyperVmware/Usb`, `ViewModels/Usb` | The USB services of the application and the Removable Devices window. |
+| `tests/HyperVmware.Usb.Tests` | Unit tests of `src/HyperVmware.Usb`. Run them with `dotnet run --project tests/HyperVmware.Usb.Tests`. |
 | `src/HyperVmware/Networking` | Virtual network model and logic without WPF or WMI. See [NETWORK-EDITOR.md](NETWORK-EDITOR.md). |
 | `src/HyperVmware.GuestAdditions` | `GuestAdditionsImage`: writes the Guest Additions ISO image. This library does not need Windows. |
 | `guest-additions` | The guest installers. They go into the ISO image. |

@@ -1,6 +1,7 @@
 using System.Windows;
 using HyperVmware.Consoles;
 using HyperVmware.Services;
+using HyperVmware.Usb;
 using HyperVmware.ViewModels;
 using HyperVmware.Views;
 
@@ -18,6 +19,9 @@ namespace HyperVmware;
 /// </remarks>
 public partial class App : Application
 {
+    /// <summary>The USB passthrough services. Set at startup, before the main window opens.</summary>
+    public static UsbContext? Usb { get; private set; }
+
     /// <summary>
     /// Makes the network service for a host connection. The Virtual Network Editor uses it.
     /// The value is set at startup: the demo service with --demo, otherwise the WMI service.
@@ -47,6 +51,7 @@ public partial class App : Application
             ? _ => new DemoGuestAdditionsService()
             : c => new WmiGuestAdditionsService(c);
 
+        Usb = demo ? UsbContext.CreateDemo() : UsbContext.CreateDefault();
         IConsoleFactory consoles = demo ? new ThumbnailConsoleFactory() : new RdpConsoleFactory();
         var viewModel = new MainViewModel(factory, consoleFactory: consoles);
         viewModel.GuestAdditions = new GuestAdditionsViewModel(
