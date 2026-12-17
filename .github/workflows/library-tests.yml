@@ -1,0 +1,24 @@
+name: library-tests
+
+# The unit tests cover the platform-neutral library logic in src/HyperVmware/Library (folders, tags and search).
+# A pull request runs them only when that logic or the tests change. A push to main always runs them.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - src/HyperVmware/Library/**
+      - tests/HyperVmware.Library.Tests/**
+      - .github/workflows/library-tests.yml
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      # An xunit v3 test project is an executable. "dotnet run" works with each SDK.
+      - name: Test
+        run: dotnet run --project tests/HyperVmware.Library.Tests/HyperVmware.Library.Tests.csproj -c Release

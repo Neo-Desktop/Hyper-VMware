@@ -11,6 +11,9 @@
       4. Enables each integration service that is disabled in the guest.
     The script works with Windows PowerShell 2.0 and later.
 
+    5. On Windows 10, Windows Server 2016 and later: installs the Hyper-VMware agent. The agent maps
+       the shared folders as network drives and adds "Hyper-VMware Host" to the Send To menu.
+
 .PARAMETER CheckOnly
     Shows the status only. The script does not change the guest.
 
@@ -196,6 +199,48 @@ function Invoke-IntegrationServiceCheck {
     return $problems
 }
 
+<#
+.SYNOPSIS
+    Installs the Hyper-VMware agent in Program Files and registers the scheduled task that starts it at each sign-in.
+    Shows the agent state in check mode. Gives true when the agent is installed.
+#>
+function Invoke-AgentInstall {
+    param([Version]$Version, [bool]$Apply)
+
+    if ($Version.Major -lt 10) {
+        Write-Status 'INFO' 'The Hyper-VMware agent needs Windows 10 or Windows Server 2016. Shared folders are not available.'
+        return $false
+    }
+
+    $taskName = 'Hyper-VMware Agent'
+    $target = Join-Path $env:ProgramFiles 'Hyper-VMware\Agent'
+    if (-not $Apply) {
+        if (Get-ScheduledTask -TaskName $taskName -ErrorAction SilentlyContinue) {
+            Write-Status 'OK' 'The Hyper-VMware agent is installed (shared folders, Send To > Hyper-VMware Host).'
+            return $true
+        }
+        Write-Status 'WARN' 'The Hyper-VMware agent is not installed.'
+        return $false
+    }
+
+    if (-not (Test-Path $target)) { New-Item -ItemType Directory -Path $target | Out-Null }
+    Copy-Item -Path (Join-Path $ScriptDir 'agent\*') -Destination $target -Force
+
+    $users = (New-Object Security.Principal.SecurityIdentifier 'S-1-5-32-545').Translate([Security.Principal.NTAccount]).Value
+    $action = New-ScheduledTaskAction -Execute (Join-Path $env:SystemRoot 'System32\wscript.exe') `
+        -Argument ('"{0}" -Run' -f (Join-Path $target 'HyperVmwareAgent.vbs'))
+    $trigger = New-ScheduledTaskTrigger -AtLogOn
+    $principal = New-ScheduledTaskPrincipal -GroupId $users -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
+        -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
+    Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal `
+        -Settings $settings -Description 'Maps the Hyper-VMware shared folders and adds Send To > Hyper-VMware Host.' -Force | Out-Null
+    Start-ScheduledTask -TaskName $taskName
+    Write-Status 'OK' "The Hyper-VMware agent is installed in $target."
+    Write-Status 'INFO' 'Shared folders appear as network drives from Z: down. Sign out and in again if they do not appear.'
+    return $true
+}
+
 if (-not $CheckOnly -and -not (Test-Administrator)) {
     Write-Host 'Administrator rights are necessary. Starting the script again as administrator...'
     $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$($MyInvocation.MyCommand.Path)`"", '-Elevated')
@@ -237,6 +282,7 @@ if (-not (Test-WindowsVersion ([Version]$os.Version))) {
 }
 
 $problems = Invoke-IntegrationServiceCheck (-not $CheckOnly)
+Invoke-AgentInstall ([Version]$os.Version) (-not $CheckOnly) | Out-Null
 
 Write-Host ''
 if ($problems -eq 0) {

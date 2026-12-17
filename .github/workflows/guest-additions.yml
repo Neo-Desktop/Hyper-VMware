@@ -43,7 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: ShellCheck
-        run: shellcheck -s sh -e SC1091 guest-additions/install.sh guest-additions/common.sh guest-additions/*/install.sh
+        run: shellcheck -s sh -e SC1091 guest-additions/install.sh guest-additions/common.sh guest-additions/*/install.sh guest-additions/linux/agent/*.sh
       - name: PSScriptAnalyzer
         shell: pwsh
         run: |

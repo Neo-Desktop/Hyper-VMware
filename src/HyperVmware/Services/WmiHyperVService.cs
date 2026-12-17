@@ -2,6 +2,7 @@ using System.Management;
 using System.Runtime.Versioning;
 using HyperVmware.Models;
 using HyperVmware.Services.Wmi;
+using static HyperVmware.Services.WmiHost;
 
 namespace HyperVmware.Services;
 
@@ -15,7 +16,9 @@ public sealed class WmiHyperVService : IHyperVService
     private const string RealizedSystemType = "Microsoft:Hyper-V:System:Realized";
 
     private readonly HostConnection _connection;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _settingsPaths = new(StringComparer.OrdinalIgnoreCase);
     private ManagementScope? _scope;
+    private ManagementObject? _managementService;
 
     /// <summary>
     /// Makes a new service for one host. The service does not connect until
@@ -55,6 +58,7 @@ public sealed class WmiHyperVService : IHyperVService
                 var settings = ReadSystemSettings(scope);
                 var memory = ReadResourceSettings(scope, "Msvm_MemorySettingData");
                 var processors = ReadResourceSettings(scope, "Msvm_ProcessorSettingData");
+                var security = ReadOptionalSettings(scope, "Msvm_SecuritySettingData");
 
                 var result = new List<VirtualMachine>();
                 foreach (ManagementObject system in Query(scope, "SELECT * FROM Msvm_ComputerSystem"))
@@ -70,7 +74,7 @@ public sealed class WmiHyperVService : IHyperVService
                             continue;
                         }
 
-                        result.Add(BuildVirtualMachine(id, system, settings, memory, processors));
+                        result.Add(BuildVirtualMachine(id, system, settings, memory, processors, security));
                     }
                 }
 
@@ -93,17 +97,57 @@ public sealed class WmiHyperVService : IHyperVService
                 ?? throw new HyperVServiceException("The service is not connected. Call ConnectAsync first.");
 
             // The identifier goes into a WQL query. Accept only a GUID, so that the query text is safe.
-            if (!Guid.TryParse(vmId, out Guid guid))
+            string? id = SafeGuid(vmId);
+            if (id is null)
             {
                 return null;
             }
 
-            return WmiThumbnails.Read(
-                scope,
-                "SELECT * FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemType = "
-                + $"'{RealizedSystemType}' AND VirtualSystemIdentifier = '{guid.ToString().ToUpperInvariant()}'",
-                width,
-                height);
+            try
+            {
+                // The VNC server asks for many pictures each second. Keep the management service and the
+                // settings path of each virtual machine, so that each picture needs one WMI call only.
+                ManagementObject? service = _managementService ??= WmiSession.First(scope, "SELECT * FROM Msvm_VirtualSystemManagementService");
+                if (service is null)
+                {
+                    return null;
+                }
+
+                if (!_settingsPaths.TryGetValue(id, out string? settingsPath))
+                {
+                    using ManagementObject? settings = WmiSession.First(scope,
+                        "SELECT * FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemType = "
+                        + $"'{RealizedSystemType}' AND VirtualSystemIdentifier = '{id}'");
+                    if (settings is null)
+                    {
+                        return null;
+                    }
+
+                    settingsPath = settings.Path.Path;
+                    _settingsPaths[id] = settingsPath;
+                }
+
+                using ManagementBaseObject input = service.GetMethodParameters("GetVirtualSystemThumbnailImage");
+                input["TargetSystem"] = settingsPath;
+                input["WidthPixels"] = (ushort)width;
+                input["HeightPixels"] = (ushort)height;
+
+                using ManagementBaseObject output = service.InvokeMethod("GetVirtualSystemThumbnailImage", input, null);
+                uint code = Convert.ToUInt32(output["ReturnValue"]);
+                if (code != 0 || output["ImageData"] is not byte[] data || data.Length < width * height * 2)
+                {
+                    return null;
+                }
+
+                return new VmThumbnail(width, height, data);
+            }
+            catch (Exception ex) when (ex is ManagementException or System.Runtime.InteropServices.COMException)
+            {
+                // The host gives no picture in some states (for example, off). This is not an error for the user.
+                // Forget the cached path, because the settings can change (for example, after an import).
+                _settingsPaths.TryRemove(id, out _);
+                return null;
+            }
         }, cancellationToken);
     }
 
@@ -115,19 +159,22 @@ public sealed class WmiHyperVService : IHyperVService
     /// <param name="settings">The realized system settings, keyed by virtual machine GUID.</param>
     /// <param name="memory">The memory settings, keyed by virtual machine GUID.</param>
     /// <param name="processors">The processor settings, keyed by virtual machine GUID.</param>
+    /// <param name="security">The security settings, keyed by virtual machine GUID. Empty on hosts without them.</param>
     /// <returns>The virtual machine data.</returns>
     private static VirtualMachine BuildVirtualMachine(
         string id,
         ManagementBaseObject system,
         IReadOnlyDictionary<string, SystemSettings> settings,
         IReadOnlyDictionary<string, ManagementBaseObject> memory,
-        IReadOnlyDictionary<string, ManagementBaseObject> processors)
+        IReadOnlyDictionary<string, ManagementBaseObject> processors,
+        IReadOnlyDictionary<string, ManagementBaseObject> security)
     {
         settings.TryGetValue(id, out SystemSettings? vssd);
         memory.TryGetValue(id, out ManagementBaseObject? mem);
         processors.TryGetValue(id, out ManagementBaseObject? cpu);
+        security.TryGetValue(id, out ManagementBaseObject? sec);
 
-        var state = (VmState)ToUInt16(system["EnabledState"]);
+        var state = (VmState)WmiSession.ToUInt16(system["EnabledState"]);
         ulong onTimeMs = ToUInt64(system["OnTimeInMilliseconds"]);
 
         return new VirtualMachine
@@ -142,7 +189,11 @@ public sealed class WmiHyperVService : IHyperVService
             Generation = vssd?.Generation ?? 0,
             ConfigurationVersion = vssd?.Version ?? string.Empty,
             Notes = vssd?.Notes ?? string.Empty,
-            Health = HealthText(ToUInt16(system["HealthState"])),
+            Health = HealthText(WmiSession.ToUInt16(system["HealthState"])),
+            Protection = VmProtectionRules.From(
+                sec?["TpmEnabled"] is true,
+                sec?["EncryptStateAndVmMigrationTraffic"] is true,
+                ReadOptional(sec, "ShieldingRequested") is true),
         };
     }
 
@@ -206,6 +257,48 @@ public sealed class WmiHyperVService : IHyperVService
     }
 
     /// <summary>
+    /// Reads a class of setting data like <see cref="ReadResourceSettings"/>, but gives an empty map when the host
+    /// does not have the class (for example, an older host or a host without the security service).
+    /// </summary>
+    /// <param name="scope">The connected WMI scope.</param>
+    /// <param name="className">The WMI class name, for example Msvm_SecuritySettingData.</param>
+    /// <returns>The settings, keyed by virtual machine GUID.</returns>
+    private static Dictionary<string, ManagementBaseObject> ReadOptionalSettings(ManagementScope scope, string className)
+    {
+        try
+        {
+            return ReadResourceSettings(scope, className);
+        }
+        catch (ManagementException ex) when (ex.ErrorCode is ManagementStatus.InvalidClass or ManagementStatus.NotFound)
+        {
+            return new Dictionary<string, ManagementBaseObject>(StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>
+    /// Reads a property that older hosts do not have.
+    /// </summary>
+    /// <param name="item">The WMI object, or null.</param>
+    /// <param name="name">The property name.</param>
+    /// <returns>The value, or null when the object or the property does not exist.</returns>
+    private static object? ReadOptional(ManagementBaseObject? item, string name)
+    {
+        if (item is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return item[name];
+        }
+        catch (ManagementException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Gets the owner GUID from a setting InstanceID of the form "Microsoft:&lt;GUID&gt;\...".
     /// </summary>
     /// <param name="instanceId">The InstanceID value.</param>
@@ -225,14 +318,6 @@ public sealed class WmiHyperVService : IHyperVService
     }
 
     /// <summary>
-    /// Runs a WQL query and gives the results.
-    /// </summary>
-    /// <param name="scope">The connected WMI scope.</param>
-    /// <param name="wql">The WQL query text.</param>
-    /// <returns>The results of the query.</returns>
-    private static ManagementObjectCollection Query(ManagementScope scope, string wql) => WmiHost.Query(scope, wql);
-
-    /// <summary>
     /// Changes a CIM HealthState value to a short text.
     /// </summary>
     /// <param name="healthState">The HealthState value.</param>
@@ -244,20 +329,6 @@ public sealed class WmiHyperVService : IHyperVService
         25 => "Critical failure",
         _ => "Unknown",
     };
-
-    /// <summary>
-    /// Changes a WMI value to <see cref="ushort"/>. Gives zero when the value is null.
-    /// </summary>
-    /// <param name="value">The WMI value.</param>
-    /// <returns>The number.</returns>
-    private static ushort ToUInt16(object? value) => value is null ? (ushort)0 : Convert.ToUInt16(value);
-
-    /// <summary>
-    /// Changes a WMI value to <see cref="ulong"/>. Gives zero when the value is null.
-    /// </summary>
-    /// <param name="value">The WMI value.</param>
-    /// <returns>The number.</returns>
-    private static ulong ToUInt64(object? value) => value is null ? 0UL : Convert.ToUInt64(value);
 
     /// <summary>
     /// The values from Msvm_VirtualSystemSettingData that the UI uses.

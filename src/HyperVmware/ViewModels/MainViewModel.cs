@@ -2,8 +2,11 @@ using System.Collections.ObjectModel;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using HyperVmware.Consoles;
+using HyperVmware.Library;
 using HyperVmware.Models;
 using HyperVmware.Services;
+using HyperVmware.Vnc;
+using HyperVmware.ViewModels.Library;
 
 namespace HyperVmware.ViewModels;
 
@@ -20,6 +23,10 @@ public sealed class MainViewModel : ObservableObject
 
     private readonly ScreenshotStore _screenshots;
     private readonly IConsoleFactory _consoleFactory;
+    private readonly Func<HostConnection, IVmInputService> _inputFactory;
+    private readonly VncSettingsStore _vncSettings;
+    private IVmInputService? _input;
+    private VncManager? _vnc;
     private HostConnection? _connection;
     private readonly Dictionary<string, (BitmapSource Frame, DateTime Time)> _lastFrames = new(StringComparer.OrdinalIgnoreCase);
 
@@ -40,14 +47,23 @@ public sealed class MainViewModel : ObservableObject
     /// <param name="serviceFactory">Makes a service for a host connection.</param>
     /// <param name="screenshots">The disk store for suspend screenshots. Null to use the default folder.</param>
     /// <param name="consoleFactory">Makes the live consoles. Null to use snapshot consoles.</param>
+    /// <param name="inputFactory">Makes the input service for the VNC servers. Null to use the demo input service.</param>
+    /// <param name="vncSettings">The VNC settings store. Null to use the default file.</param>
+    /// <param name="libraryStore">The store for the library folders and tags. Null to use the JSON files of the current user.</param>
     public MainViewModel(
         Func<HostConnection, IHyperVService> serviceFactory,
         ScreenshotStore? screenshots = null,
-        IConsoleFactory? consoleFactory = null)
+        IConsoleFactory? consoleFactory = null,
+        Func<HostConnection, IVmInputService>? inputFactory = null,
+        VncSettingsStore? vncSettings = null,
+        ILibraryStore? libraryStore = null)
     {
+        _inputFactory = inputFactory ?? (_ => new DemoVmInputService());
+        _vncSettings = vncSettings ?? new VncSettingsStore();
         _serviceFactory = serviceFactory;
         _screenshots = screenshots ?? new ScreenshotStore();
         _consoleFactory = consoleFactory ?? new ThumbnailConsoleFactory();
+        Library = new LibraryViewModel(VirtualMachines, libraryStore ?? new JsonLibraryStore());
 
         Home = new HomeTabViewModel(this);
         Tabs.Add(Home);
@@ -68,6 +84,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>All virtual machines on the connected host.</summary>
     public ObservableCollection<VmItemViewModel> VirtualMachines { get; } = new();
+
+    /// <summary>The library pane: folders, tags and search.</summary>
+    public LibraryViewModel Library { get; }
 
     /// <summary>The open tabs: the Home tab first, then one tab for each open virtual machine.</summary>
     public ObservableCollection<object> Tabs { get; } = new();
@@ -98,6 +117,8 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>The connection of the connected host. Null when there is no connection.</summary>
     public HostConnection? Connection => _connection;
 
+    /// <summary>The VNC servers of the connected host. Null when there is no connection.</summary>
+    public VncManager? Vnc => _vnc;
     /// <summary>The service of the connected host. Null when there is no connection.</summary>
     public IHyperVService? Service => _service;
 
@@ -106,6 +127,21 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>The Guest Additions command. The application sets it at startup.</summary>
     public GuestAdditionsViewModel? GuestAdditions { get; set; }
+
+    /// <summary>The shared folders, drag and drop and file copy commands. The application sets it at startup.</summary>
+    public SharingViewModel? Sharing { get; set; }
+
+    /// <summary>Occurs when the user drops files on a live console. The target of the request is the virtual machine.</summary>
+    public event EventHandler<FileDropRequest>? ConsoleFilesDropped;
+
+    /// <summary>
+    /// Finds the virtual machine for a menu command: the command parameter, then the open virtual machine tab,
+    /// then the selected virtual machine.
+    /// </summary>
+    /// <param name="parameter">The command parameter.</param>
+    /// <returns>The virtual machine, or null when there is none.</returns>
+    public VmItemViewModel? ResolveTarget(object? parameter) =>
+        parameter as VmItemViewModel ?? SelectedTab as VmItemViewModel ?? SelectedVm;
 
     /// <summary>The status bar text.</summary>
     public string StatusText
@@ -196,9 +232,11 @@ public sealed class MainViewModel : ObservableObject
             _lastFrames.Clear();
             OnPropertyChanged(nameof(HostName));
             OnPropertyChanged(nameof(IsConnected));
+            Library.Load(HostName);
 
             var changes = ApplyList(list);
             ErrorText = null;
+            StartVnc(service, connection);
             await UpdateScreenshotsAsync(changes);
             UpdateConsoles();
             _timer.Start();
@@ -252,10 +290,36 @@ public sealed class MainViewModel : ObservableObject
     public void Shutdown()
     {
         _timer.Stop();
+        StopVnc();
         foreach (VmItemViewModel vm in VirtualMachines)
         {
             CloseConsole(vm);
         }
+    }
+
+    /// <summary>
+    /// Stops the VNC servers of the old host, then starts the saved VNC servers of the new host.
+    /// </summary>
+    /// <param name="service">The connected service of the new host.</param>
+    /// <param name="connection">The connection of the new host.</param>
+    private void StartVnc(IHyperVService service, HostConnection connection)
+    {
+        StopVnc();
+        _input = _inputFactory(connection);
+        _vnc = new VncManager(service, _input, _vncSettings, service.HostDisplayName);
+        _vnc.StartSaved(VirtualMachines.ToDictionary(v => v.Id, v => v.Name, StringComparer.OrdinalIgnoreCase));
+        OnPropertyChanged(nameof(Vnc));
+    }
+
+    /// <summary>
+    /// Stops all VNC servers and releases the input service.
+    /// </summary>
+    private void StopVnc()
+    {
+        _vnc?.Dispose();
+        _vnc = null;
+        _input?.Dispose();
+        _input = null;
     }
 
     /// <summary>
@@ -266,7 +330,8 @@ public sealed class MainViewModel : ObservableObject
     {
         foreach (VmItemViewModel vm in VirtualMachines)
         {
-            bool wanted = vm.IsRunning && Tabs.Contains(vm);
+            // A shielded virtual machine blocks the console connection, so the tab shows the summary.
+            bool wanted = vm.IsRunning && !vm.IsShielded && Tabs.Contains(vm);
             if (wanted && vm.Console is null)
             {
                 OpenConsole(vm);
@@ -295,6 +360,7 @@ public sealed class MainViewModel : ObservableObject
         }
 
         VmConsoleBase console = _consoleFactory.Create(_service, _connection, vm.Id, vm.Name);
+        console.FilesDropped += (_, paths) => ConsoleFilesDropped?.Invoke(this, new FileDropRequest(vm, paths));
         vm.ShowSummary = false;
         vm.Console = console;
         console.Connect();
@@ -363,6 +429,7 @@ public sealed class MainViewModel : ObservableObject
             }
         }
 
+        Library.Sync();
         _lastRefresh = DateTime.Now;
         StatusText = $"Connected to {HostName}. Updated {_lastRefresh:T}.";
         OnPropertyChanged(nameof(SummaryText));

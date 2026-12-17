@@ -1,5 +1,6 @@
 using System.Windows.Media;
 using HyperVmware.Consoles;
+using HyperVmware.Library;
 using HyperVmware.Models;
 
 namespace HyperVmware.ViewModels;
@@ -8,12 +9,15 @@ namespace HyperVmware.ViewModels;
 /// The view model of one virtual machine. The same instance stays in the list
 /// when the data refreshes, so the selection and the open tabs stay the same.
 /// </summary>
-public sealed class VmItemViewModel : ObservableObject
+public sealed class VmItemViewModel : ObservableObject, ILibrarySearchable
 {
     private VirtualMachine _model;
+    private IReadOnlyList<string> _tags = Array.Empty<string>();
+    private string _folderPath = string.Empty;
     private ImageSource? _screenshot;
     private VmConsoleBase? _console;
     private bool _showSummary;
+    private string _guestAgentText = "Not connected";
 
     /// <summary>
     /// Makes a view model for one virtual machine.
@@ -70,6 +74,13 @@ public sealed class VmItemViewModel : ObservableObject
 
     /// <summary>Shows the console in place of the summary page.</summary>
     public RelayCommand ShowConsoleCommand { get; }
+
+    /// <summary>The state of the Hyper-VMware guest agent, for the details list.</summary>
+    public string GuestAgentText
+    {
+        get => _guestAgentText;
+        set => SetProperty(ref _guestAgentText, value);
+    }
 
     /// <summary>The Hyper-V identifier of the virtual machine.</summary>
     public string Id => _model.Id;
@@ -171,6 +182,15 @@ public sealed class VmItemViewModel : ObservableObject
         }
     }
 
+    /// <summary>The encryption state as text, for example "Encrypted". VMware shows the same text in the VM details.</summary>
+    public string ProtectionText => VmProtectionRules.Text(_model.Protection);
+
+    /// <summary>True when the virtual machine is encrypted or shielded. The library shows a lock on its icon.</summary>
+    public bool IsProtected => _model.Protection != VmProtection.None;
+
+    /// <summary>True when the virtual machine is shielded. The host blocks its console.</summary>
+    public bool IsShielded => _model.Protection == VmProtection.Shielded;
+
     /// <summary>The health text.</summary>
     public string Health => string.IsNullOrEmpty(_model.Health) ? "-" : _model.Health;
 
@@ -181,6 +201,38 @@ public sealed class VmItemViewModel : ObservableObject
 
     /// <summary>True when the virtual machine has notes.</summary>
     public bool HasNotes => !string.IsNullOrWhiteSpace(_model.Notes);
+
+    /// <summary>The notes text. An empty string when there are no notes.</summary>
+    public string Notes => _model.Notes;
+
+    /// <summary>The power state group for the library search.</summary>
+    public LibraryStateKind StateKind => _model.State switch
+    {
+        VmState.Running => LibraryStateKind.On,
+        VmState.Off => LibraryStateKind.Off,
+        VmState.Saved => LibraryStateKind.Suspended,
+        VmState.Paused => LibraryStateKind.Paused,
+        VmState.Unknown or VmState.Other => LibraryStateKind.None,
+        _ => LibraryStateKind.Busy,
+    };
+
+    /// <summary>The library tags, in sort order. The library sets them.</summary>
+    public IReadOnlyList<string> Tags => _tags;
+
+    /// <summary>The library tags as text, for example "prod, web". An empty string when there are no tags.</summary>
+    public string TagsText => LibraryTags.Format(_tags);
+
+    /// <summary>The library tags for the summary page. A dash when there are no tags.</summary>
+    public string TagsDetailText => _tags.Count == 0 ? "-" : TagsText;
+
+    /// <summary>True when the virtual machine has library tags.</summary>
+    public bool HasTags => _tags.Count > 0;
+
+    /// <summary>The library folder path, for example "Lab / Web". An empty string for the top level.</summary>
+    public string FolderPath => _folderPath;
+
+    /// <summary>The library folder path for the summary page. "Top level" when the virtual machine is not in a folder.</summary>
+    public string FolderText => _folderPath.Length == 0 ? "Top level" : _folderPath;
 
     /// <summary>
     /// The picture of the desktop that was saved when the virtual machine was suspended or paused.
@@ -203,6 +255,28 @@ public sealed class VmItemViewModel : ObservableObject
 
     /// <summary>True when the state is suspended (saved) or paused. In these states the console shows the screenshot.</summary>
     public bool IsSuspended => _model.State is VmState.Saved or VmState.Paused;
+
+    /// <summary>
+    /// Puts the library data of the virtual machine in this view model. The method sends change events only when the data changes.
+    /// </summary>
+    /// <param name="tags">The tags, in sort order.</param>
+    /// <param name="folderPath">The folder path. An empty string for the top level.</param>
+    public void SetLibraryInfo(IReadOnlyList<string> tags, string folderPath)
+    {
+        if (!_tags.SequenceEqual(tags, StringComparer.Ordinal))
+        {
+            _tags = tags.ToArray();
+            OnPropertyChanged(nameof(Tags));
+            OnPropertyChanged(nameof(TagsText));
+            OnPropertyChanged(nameof(TagsDetailText));
+            OnPropertyChanged(nameof(HasTags));
+        }
+
+        if (SetProperty(ref _folderPath, folderPath, nameof(FolderPath)))
+        {
+            OnPropertyChanged(nameof(FolderText));
+        }
+    }
 
     /// <summary>
     /// Puts new data in this view model and sends change events for all properties.

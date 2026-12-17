@@ -17,7 +17,6 @@ namespace HyperVmware.Services;
 [SupportedOSPlatform("windows")]
 public sealed class WmiGuestAdditionsService : GuestAdditionsServiceBase
 {
-    private const string RealizedSystemType = "Microsoft:Hyper-V:System:Realized";
     private const string DvdDriveType = "Microsoft:Hyper-V:Synthetic DVD Drive";
     private const string DvdDiskType = "Microsoft:Hyper-V:Virtual CD/DVD Disk";
     private const string IdeControllerType = "Microsoft:Hyper-V:Emulated IDE Controller";
@@ -26,9 +25,7 @@ public sealed class WmiGuestAdditionsService : GuestAdditionsServiceBase
     /// <summary>The image folder on a remote host, as a local path of that host.</summary>
     private const string RemoteHostDirectory = @"C:\ProgramData\Hyper-VMware\GuestAdditions";
 
-    private readonly HostConnection _connection;
-    private readonly object _scopeLock = new();
-    private ManagementScope? _scope;
+    private readonly WmiVmContext _context;
 
     /// <summary>
     /// Makes a service for one host. The service connects at the first operation.
@@ -36,23 +33,14 @@ public sealed class WmiGuestAdditionsService : GuestAdditionsServiceBase
     /// <param name="connection">The host and the credentials to use.</param>
     public WmiGuestAdditionsService(HostConnection connection)
     {
-        _connection = connection;
+        _context = new WmiVmContext(connection);
     }
 
     /// <summary>The host name for messages.</summary>
-    private string HostDisplayName => _connection.IsLocal ? Environment.MachineName : _connection.Host;
+    private string HostDisplayName => _context.HostDisplayName;
 
-    /// <summary>The connected WMI scope. The property connects at the first use.</summary>
-    private ManagementScope Scope
-    {
-        get
-        {
-            lock (_scopeLock)
-            {
-                return _scope ??= WmiHost.Connect(_connection, HostDisplayName);
-            }
-        }
-    }
+    /// <summary>The connected WMI scope.</summary>
+    private ManagementScope Scope => _context.Scope;
 
     /// <inheritdoc />
     protected override IEnumerable<string> GetLegacyIsoCandidates()
@@ -62,15 +50,15 @@ public sealed class WmiGuestAdditionsService : GuestAdditionsServiceBase
             yield return candidate;
         }
 
-        yield return _connection.IsLocal
+        yield return _context.Connection.IsLocal
             ? Path.Combine(Environment.SystemDirectory, "vmguest.iso")
-            : $@"\\{_connection.Host}\ADMIN$\System32\vmguest.iso";
+            : $@"\\{_context.Connection.Host}\ADMIN$\System32\vmguest.iso";
     }
 
     /// <inheritdoc />
     protected override string StageImage()
     {
-        if (_connection.IsLocal)
+        if (_context.Connection.IsLocal)
         {
             string shared = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "Hyper-VMware", "GuestAdditions");
@@ -79,18 +67,10 @@ public sealed class WmiGuestAdditionsService : GuestAdditionsServiceBase
 
         string local = BuildImage(LocalCacheDirectory);
         string hostPath = Path.Combine(RemoteHostDirectory, Image.FileName);
-        string uncDirectory = $@"\\{_connection.Host}\{RemoteHostDirectory.Replace(":", "$", StringComparison.Ordinal)}";
-        string uncPath = Path.Combine(uncDirectory, Image.FileName);
 
         try
         {
-            if (!File.Exists(uncPath))
-            {
-                Directory.CreateDirectory(uncDirectory);
-                string temporary = uncPath + ".tmp";
-                File.Copy(local, temporary, overwrite: true);
-                File.Move(temporary, uncPath, overwrite: true);
-            }
+            _context.CopyToHost(local, hostPath, overwrite: false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -105,10 +85,10 @@ public sealed class WmiGuestAdditionsService : GuestAdditionsServiceBase
     /// <inheritdoc />
     protected override string? ReadInsertedMedia(string vmId)
     {
-        return Run("Read the DVD drive", () =>
+        return _context.Run("Read the DVD drive", () =>
         {
-            using ManagementObject settings = GetSystemSettings(vmId);
-            foreach (ManagementObject disk in GetResources(settings, "Msvm_StorageAllocationSettingData", DvdDiskType))
+            using ManagementObject settings = _context.GetSystemSettings(vmId);
+            foreach (ManagementObject disk in WmiVmContext.GetResources(settings, "Msvm_StorageAllocationSettingData", DvdDiskType))
             {
                 if (disk["HostResource"] is string[] { Length: > 0 } paths && !string.IsNullOrEmpty(paths[0]))
                 {
@@ -123,15 +103,15 @@ public sealed class WmiGuestAdditionsService : GuestAdditionsServiceBase
     /// <inheritdoc />
     protected override bool InsertDisc(string vmId, string hostIsoPath)
     {
-        return Run("Insert the Guest Additions CD", () =>
+        return _context.Run("Insert the Guest Additions CD", () =>
         {
             ManagementScope scope = Scope;
-            using ManagementObject settings = GetSystemSettings(vmId);
+            using ManagementObject settings = _context.GetSystemSettings(vmId);
             using ManagementObject service = WmiHost.GetManagementService(scope);
 
-            List<ManagementObject> resources = GetResources(settings, "Msvm_ResourceAllocationSettingData", null);
-            List<ManagementObject> disks = GetResources(settings, "Msvm_StorageAllocationSettingData", DvdDiskType);
-            var drives = resources.Where(r => IsSubType(r, DvdDriveType)).ToList();
+            List<ManagementObject> resources = WmiVmContext.GetResources(settings, "Msvm_ResourceAllocationSettingData", null);
+            List<ManagementObject> disks = WmiVmContext.GetResources(settings, "Msvm_StorageAllocationSettingData", DvdDiskType);
+            var drives = resources.Where(r => WmiVmContext.IsSubType(r, DvdDriveType)).ToList();
 
             bool added = false;
             ManagementObject? drive = ChooseDrive(drives, disks);
@@ -142,7 +122,7 @@ public sealed class WmiGuestAdditionsService : GuestAdditionsServiceBase
             }
 
             string driveKey = WmiHost.PathKey(drive.Path.Path);
-            ManagementObject? disk = disks.FirstOrDefault(d => ParentKey(d) == driveKey);
+            ManagementObject? disk = disks.FirstOrDefault(d => WmiVmContext.ParentKey(d) == driveKey);
 
             if (disk is not null)
             {
@@ -186,7 +166,7 @@ public sealed class WmiGuestAdditionsService : GuestAdditionsServiceBase
         var media = new Dictionary<string, string?>(StringComparer.Ordinal);
         foreach (ManagementObject disk in disks)
         {
-            media[ParentKey(disk)] = (disk["HostResource"] as string[])?.FirstOrDefault();
+            media[WmiVmContext.ParentKey(disk)] = (disk["HostResource"] as string[])?.FirstOrDefault();
         }
 
         string? MediaOf(ManagementObject drive) => media.GetValueOrDefault(WmiHost.PathKey(drive.Path.Path));
@@ -215,10 +195,10 @@ public sealed class WmiGuestAdditionsService : GuestAdditionsServiceBase
 
         var used = resources
             .Where(r => r["Parent"] is string)
-            .Select(r => (Parent: ParentKey(r), Address: r["AddressOnParent"] as string ?? string.Empty))
+            .Select(r => (Parent: WmiVmContext.ParentKey(r), Address: r["AddressOnParent"] as string ?? string.Empty))
             .ToHashSet();
 
-        foreach (ManagementObject controller in resources.Where(r => IsSubType(r, controllerType)))
+        foreach (ManagementObject controller in resources.Where(r => WmiVmContext.IsSubType(r, controllerType)))
         {
             string controllerKey = WmiHost.PathKey(controller.Path.Path);
             for (int slot = 0; slot < slots; slot++)
@@ -255,74 +235,5 @@ public sealed class WmiGuestAdditionsService : GuestAdditionsServiceBase
         string bus = generation2 ? "SCSI" : "IDE";
         throw new HyperVServiceException(
             $"The virtual machine has no DVD drive and no free {bus} slot for a new one. Add a DVD drive in the settings, then try again.");
-    }
-
-    /// <summary>
-    /// Gets the realized settings of a virtual machine.
-    /// </summary>
-    /// <param name="vmId">The virtual machine GUID, in uppercase.</param>
-    /// <returns>The Msvm_VirtualSystemSettingData instance.</returns>
-    /// <exception cref="HyperVServiceException">The virtual machine does not exist.</exception>
-    private ManagementObject GetSystemSettings(string vmId)
-    {
-        string wql = "SELECT * FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemType = "
-            + $"'{RealizedSystemType}' AND VirtualSystemIdentifier = '{vmId}'";
-        foreach (ManagementObject settings in WmiHost.Query(Scope, wql))
-        {
-            return settings;
-        }
-
-        throw new HyperVServiceException($"The virtual machine {vmId} does not exist on {HostDisplayName}.");
-    }
-
-    /// <summary>
-    /// Gets the resource settings of a virtual machine, of one class and optionally one subtype.
-    /// </summary>
-    /// <param name="settings">The settings of the virtual machine.</param>
-    /// <param name="className">The resource class, for example Msvm_StorageAllocationSettingData.</param>
-    /// <param name="subType">The ResourceSubType to keep, or null to keep all.</param>
-    /// <returns>The resource settings.</returns>
-    private static List<ManagementObject> GetResources(ManagementObject settings, string className, string? subType)
-    {
-        return settings.GetRelated(className)
-            .Cast<ManagementObject>()
-            .Where(r => subType is null || IsSubType(r, subType))
-            .ToList();
-    }
-
-    /// <summary>
-    /// Gives true when a resource has a ResourceSubType.
-    /// </summary>
-    /// <param name="resource">The resource settings.</param>
-    /// <param name="subType">The subtype to compare.</param>
-    /// <returns>True when the subtypes are equal.</returns>
-    private static bool IsSubType(ManagementBaseObject resource, string subType) =>
-        string.Equals(resource["ResourceSubType"] as string, subType, StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// Gives the comparison key of the parent of a resource.
-    /// </summary>
-    /// <param name="resource">The resource settings.</param>
-    /// <returns>The key, or an empty string when the resource has no parent.</returns>
-    private static string ParentKey(ManagementBaseObject resource) =>
-        resource["Parent"] is string parent && parent.Length > 0 ? WmiHost.PathKey(parent) : string.Empty;
-
-    /// <summary>
-    /// Runs a WMI operation and changes WMI errors to <see cref="HyperVServiceException"/>.
-    /// </summary>
-    /// <typeparam name="T">The result type.</typeparam>
-    /// <param name="action">A short text for error messages.</param>
-    /// <param name="operation">The operation.</param>
-    /// <returns>The result of the operation.</returns>
-    private T Run<T>(string action, Func<T> operation)
-    {
-        try
-        {
-            return operation();
-        }
-        catch (Exception ex) when (ex is ManagementException or System.Runtime.InteropServices.COMException)
-        {
-            throw new HyperVServiceException($"{action} failed on {HostDisplayName}: {ex.Message}", ex);
-        }
     }
 }
