@@ -33,7 +33,7 @@ The main window has these parts:
 
 | Part | Function |
 |---|---|
-| Menu bar | Gives the commands File, View, VM and Help. VM > Install Guest Additions puts the Guest Additions CD into the virtual machine. |
+| Menu bar | Gives the commands File, View, VM and Help. VM > Install Guest Additions puts the Guest Additions CD into the virtual machine. VM > Shared Folders and Drag and Drop, VM > Copy Files to Guest and VM > Open Files from Guest are the file functions. |
 | Toolbar | Gives the power buttons, the library button and the refresh button. The power buttons are not available in this version. |
 | Library | Shows the host and its virtual machines in a tree. A colored dot shows the power state. |
 | Tabs | Shows the Home tab and one tab for each virtual machine that you open. |
@@ -180,6 +180,10 @@ You can change memory, processors, hard disks, CD/DVD drives, network adapters, 
 4. Click OK.
 
 The library shows a lock on the icon of an encrypted virtual machine. The Home list and the Virtual Machine Details show the encryption state. For the details, see [VM-ENCRYPTION.md](VM-ENCRYPTION.md).
+
+### 4.16 Share folders and copy files
+
+You can share host folders with a virtual machine, drop files on its console or tab, and send files from the guest to the host. For the procedures, see [SHARING.md](SHARING.md).
 
 ## 5. Troubleshooting
 

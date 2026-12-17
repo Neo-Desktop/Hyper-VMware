@@ -16,7 +16,7 @@ This document is written in ASD-STE100 Simplified Technical English.
 | Folder | Contents |
 |---|---|
 | `src/HyperVmware/Models` | Data records: `VirtualMachine` and `VmState`. |
-| `src/HyperVmware/Services` | Hypervisor access: `IHyperVService`, `WmiHyperVService`, `DemoHyperVService`, `HostConnection` and `WmiHost` (shared WMI connection, query and job functions). Guest Additions: `IGuestAdditionsService`, `GuestAdditionsServiceBase`, `WmiGuestAdditionsService` and `DemoGuestAdditionsService`. |
+| `src/HyperVmware/Services` | Sharing: `ISharedFoldersService`, `IGuestFileCopyService`, `GuestAgentListener`, `GuestAgentBroker`, `ShareProvisioner` and `WmiVmContext` (WMI code that the virtual machine services share). Hypervisor access: `IHyperVService`, `WmiHyperVService`, `DemoHyperVService`, `HostConnection` and `WmiHost` (shared WMI connection, query and job functions). Guest Additions: `IGuestAdditionsService`, `GuestAdditionsServiceBase`, `WmiGuestAdditionsService` and `DemoGuestAdditionsService`. |
 | `src/HyperVmware/ViewModels` | `MainViewModel`, `VmItemViewModel`, `HomeTabViewModel` and the MVVM helpers. |
 | `src/HyperVmware/Consoles` | Live consoles: `VmConsoleBase`, `RdpVmConsole`, `ThumbnailVmConsole`, the console factories and the `.rdp` file builder. |
 | `src/HyperVmware/Views` | Dialogs and windows, for example `ConnectDialog`, `RemoteAccessDialog` and `FullScreenWindow`. |
@@ -27,11 +27,14 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `src/HyperVmware/Views/Settings` | `VmSettingsDialog` and the page templates. |
 | `src/HyperVmware/Themes` | `Workstation.xaml`: colors and styles. |
 | `src/HyperVmware/Networking` | Virtual network model and logic without WPF or WMI. See [NETWORK-EDITOR.md](NETWORK-EDITOR.md). |
+| `src/HyperVmware.Sharing` | Shared folders and file copy: settings, the Hyper-V socket address, the guest agent protocol, the received-file writer and the drop planner. This library does not need Windows. |
 | `src/HyperVmware.GuestAdditions` | `GuestAdditionsImage`: writes the Guest Additions ISO image. This library does not need Windows. |
 | `guest-additions` | The guest installers. They go into the ISO image. |
 | `tests/HyperVmware.Tests` | Unit tests (xUnit) for the application. |
 | `tests/HyperVmware.Networking.Tests` | Unit tests for `Networking`. They run on Linux and Windows without WPF. |
 | `tests/HyperVmware.GuestAdditions.Tests` | Tests for the ISO image. |
+| `tests/HyperVmware.Sharing.Tests` | Tests for the sharing library and the guest agents. |
+| `tools/SharingBenchmark` | Synthetic benchmarks for the transfer path. |
 | `tools/GuestAdditionsIso` | Command-line tool that writes the ISO image and its checksum. The release workflow uses it. |
 | `docs` | Documentation. |
 | `tools/Screenshot` | A tool that renders the main window in demo mode to PNG files. Run it on Windows: `dotnet run --project tools/Screenshot -- <folder>`. |
@@ -125,6 +128,7 @@ The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions C
 | Workflow | Runs | Work |
 |---|---|---|
 | `build.yml` | Each push and pull request | Builds the solution and runs the `HyperVmware.Tests` unit tests on Windows. |
+| `sharing.yml` | Pull requests that change the sharing library or the guest agents, and each push to main | Runs the sharing tests on Linux (with the Python agent) and Windows (with the PowerShell agent). |
 | `guest-additions.yml` | Pull requests that change the Guest Additions, and each push to main | Runs the ISO tests, the ISO tool, ShellCheck and PSScriptAnalyzer. |
 | `release.yml` | Each published release, or by hand | Writes the Guest Additions ISO and its checksum, and attaches them to the release. |
 | `test.yml` | Pull requests that change `src/HyperVmware/Networking` or its tests, and each push to main | Runs the `Networking` unit tests on Linux. |
@@ -155,3 +159,7 @@ For the user procedures, see [VM-SETTINGS.md](VM-SETTINGS.md).
 | View model | `SecurityPageViewModel` | The Access Control page. |
 
 `WmiHyperVService` reads `Msvm_SecuritySettingData` once for each refresh, in the same way as the memory settings. A host without the class gives "Not encrypted" for all virtual machines. The HGS calls occur only when the settings dialog opens or applies. For the details, see [VM-ENCRYPTION.md](VM-ENCRYPTION.md).
+
+## 13. Shared folders, drag and drop and file copy
+
+`SharingViewModel` holds the commands VM > Shared Folders and Drag and Drop, VM > Copy Files to Guest and VM > Open Files from Guest, and the drop handler. Files dropped on a WPF part of a tab go through the `FileDrop` behavior. Files dropped on the Remote Desktop console go through `VmConsoleBase.FilesDropped`, because WPF does not get drag events over a Windows Forms control. `App` starts `GuestAgentListener` for the Hyper-V socket connections of the guest agents. For the details, see [SHARING.md](SHARING.md).

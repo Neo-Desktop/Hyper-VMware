@@ -14,9 +14,9 @@ The CD covers the families of VMware Tools that Hyper-V can run.
 
 | Family | Entry point | What the installer does |
 |---|---|---|
-| Windows 7 / Server 2008 R2 and later | `setup.cmd` | Makes sure that the computer is a Hyper-V guest. Shows the integration services version and the host name. For Windows 6.1 to 6.3, tells you if update KB3063109 is missing. Enables each integration service that is disabled in the guest. |
+| Windows 7 / Server 2008 R2 and later | `setup.cmd` | Makes sure that the computer is a Hyper-V guest. Shows the integration services version and the host name. For Windows 6.1 to 6.3, tells you if update KB3063109 is missing. Enables each integration service that is disabled in the guest. On Windows 10 and later, installs the Hyper-VMware agent for shared folders and Send To > Hyper-VMware Host (see [SHARING.md](SHARING.md)). |
 | Windows XP, Server 2003, Vista, Server 2008 | `setup.cmd` | Runs the Microsoft integration services setup from `windows\legacy` (x86 or amd64). On Windows without PowerShell, `setup.cmd` starts it directly. If the CD does not have these files, it tells you to use `vmguest.iso` from a Windows Server 2012 R2 host. See section 2.2. |
-| Linux | `install.sh` | Installs the Hyper-V daemons (KVP, VSS, file copy) from the distribution packages. Enables and starts the daemon services (systemd or OpenRC). Shows the kernel drivers. |
+| Linux | `install.sh` | Installs the Hyper-V daemons (KVP, VSS, file copy) from the distribution packages. Enables and starts the daemon services (systemd or OpenRC). Shows the kernel drivers. Installs the Hyper-VMware agent (shared folders at `/mnt/hgfs`, `hvm-send`) with `cifs-utils` and Python 3. |
 | FreeBSD 10.0 and later | `install.sh` | Makes sure that `devd` runs, because `devd` starts the KVP and VSS daemons. Starts a daemon that does not run. Shows the VMBus driver and the synthetic network adapters. |
 | Solaris, illumos | `install.sh` | Shows the Hyper-V drivers that the kernel has. Microsoft does not supply integration services for these systems. |
 | OpenBSD, NetBSD, DragonFly BSD | `install.sh` | Tells you that the drivers are in the kernel. |

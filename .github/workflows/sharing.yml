@@ -1,0 +1,35 @@
+name: sharing
+
+# Pull requests run this workflow only when the sharing library, its tests or the guest agents change.
+# A push to main always runs it, as part of the full test suite.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - src/HyperVmware.Sharing/**
+      - tests/HyperVmware.Sharing.Tests/**
+      - tools/SharingBenchmark/**
+      - guest-additions/linux/agent/**
+      - guest-additions/windows/agent/**
+      - .github/workflows/sharing.yml
+
+jobs:
+  test:
+    name: Sharing tests (${{ matrix.os }})
+    # Linux runs the Python agent against the host session. Windows runs the PowerShell agent.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Test
+        run: dotnet test tests/HyperVmware.Sharing.Tests -c Release
+      - name: Check the Python agent
+        if: runner.os == 'Linux'
+        run: python3 -m py_compile guest-additions/linux/agent/hyper-vmware-agent.py

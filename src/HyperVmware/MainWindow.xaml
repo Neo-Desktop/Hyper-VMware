@@ -111,7 +111,8 @@
 
         <!-- Content of a virtual machine tab: the VMware-style summary page. -->
         <DataTemplate DataType="{x:Type vm:VmItemViewModel}">
-            <Grid>
+            <!-- Files dropped on the tab go to the guest. The live Remote Desktop console takes its own drops. -->
+            <Grid views:FileDrop.Command="{Binding DataContext.Sharing.DropCommand, RelativeSource={RelativeSource AncestorType=Window}}">
             <!-- The live console. The tab shows it when the virtual machine runs, as VMware Workstation does. -->
             <DockPanel Visibility="{Binding IsConsoleVisible, Converter={StaticResource BoolToVisibility}}" Background="{StaticResource ConsoleBrush}">
                 <Border DockPanel.Dock="Top" Background="{StaticResource FrameBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="6,3">
@@ -219,6 +220,20 @@
                                 <TextBlock Text="Connect from another computer..." />
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource LinkButton}" CommandParameter="{Binding}"
+                                Command="{Binding DataContext.Sharing.SharedFoldersCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8F7;" Margin="0,0,8,0" />
+                                <TextBlock Text="Shared folders and drag and drop..." />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource LinkButton}" CommandParameter="{Binding}"
+                                Command="{Binding DataContext.Sharing.CopyFilesToGuestCommand, RelativeSource={RelativeSource AncestorType=Window}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8C8;" Margin="0,0,8,0" />
+                                <TextBlock Text="Copy files to the guest..." />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource LinkButton}" Click="OnVmSettingsClick" ToolTip="Edit the hardware and options (Ctrl+D)">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" Margin="0,0,8,0" />
@@ -316,6 +331,8 @@
                                 <TextBlock Grid.Row="6" Text="ID:" Style="{StaticResource DetailLabel}" />
                                 <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding Id, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
                                          BorderThickness="0" Background="Transparent" Margin="0,2" />
+                                <TextBlock Grid.Row="7" Text="Guest agent:" Style="{StaticResource DetailLabel}" />
+                                <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding GuestAgentText}" Style="{StaticResource DetailValue}" />
                             </Grid>
                         </Border>
                     </StackPanel>
@@ -355,6 +372,9 @@
                 <MenuItem Header="S_ettings..." Click="OnVmSettingsClick" InputGestureText="Ctrl+D" />
                 <Separator />
                 <MenuItem Header="_Install Guest Additions..." Command="{Binding GuestAdditions.InstallCommand}" />
+                <MenuItem Header="Shared Folders and _Drag and Drop..." Command="{Binding Sharing.SharedFoldersCommand}" />
+                <MenuItem Header="C_opy Files to Guest..." Command="{Binding Sharing.CopyFilesToGuestCommand}" />
+                <MenuItem Header="Open Files from _Guest" Command="{Binding Sharing.OpenReceivedFilesCommand}" />
             </MenuItem>
             <MenuItem Header="_Help">
                 <MenuItem Header="_About Hyper-VMware" Click="OnAboutClick" />
@@ -390,6 +410,10 @@
         <StatusBar DockPanel.Dock="Bottom" Background="{StaticResource FrameBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
             <StatusBarItem>
                 <TextBlock Text="{Binding StatusText}" />
+            </StatusBarItem>
+            <Separator Visibility="{Binding Sharing.TransferText, Converter={StaticResource NullToCollapsed}}" />
+            <StatusBarItem Visibility="{Binding Sharing.TransferText, Converter={StaticResource NullToCollapsed}}">
+                <TextBlock Text="{Binding Sharing.TransferText}" TextTrimming="CharacterEllipsis" />
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
                 <TextBlock Text="{Binding SummaryText}" Foreground="{StaticResource SubtleTextBrush}" />

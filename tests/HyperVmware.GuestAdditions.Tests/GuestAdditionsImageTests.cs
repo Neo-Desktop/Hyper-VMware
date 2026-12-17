@@ -9,6 +9,9 @@ namespace HyperVmware.GuestAdditions.Tests;
 /// </summary>
 public sealed class GuestAdditionsImageTests : IDisposable
 {
+    /// <summary>The extensions of the files that UNIX-like guests read. They must have only line feeds.</summary>
+    private static readonly string[] UnixExtensions = { ".sh", ".py", ".service", ".openrc" };
+
     private readonly string _workDir = Path.Combine(Path.GetTempPath(), "hvmw-ga-tests-" + Guid.NewGuid().ToString("N"));
 
     /// <summary>
@@ -67,7 +70,7 @@ public sealed class GuestAdditionsImageTests : IDisposable
         foreach (PayloadFile file in GuestAdditionsImage.Default.Files)
         {
             string text = Encoding.UTF8.GetString(file.Content);
-            if (file.Path.EndsWith(".sh", StringComparison.Ordinal))
+            if (UnixExtensions.Any(e => file.Path.EndsWith(e, StringComparison.Ordinal)))
             {
                 Assert.False(text.Contains('\r'), $"{file.Path} contains a carriage return.");
             }

@@ -6,7 +6,10 @@
 # shows the status:
 #   KVP daemon     Data exchange (host name, IP addresses) with the host.
 #   VSS daemon     File system freeze for live backups.
-#   File copy      Copy-VMFile from the host to the guest.
+#   File copy      Copy-VMFile from the host to the guest (drag and drop).
+#
+# It also installs the Hyper-VMware agent, which mounts the shared folders at /mnt/hgfs
+# and gives the "hvm-send" command, which copies files to the host.
 #
 # Usage: sh install.sh [--check] [--force]
 
@@ -57,30 +60,38 @@ linux_is() {
 linux_plan() {
     PKG_FAMILY=
     PACKAGES=
+    AGENT_PACKAGES=
     if linux_is ubuntu; then
         PKG_FAMILY=apt
         PACKAGES="linux-cloud-tools-common linux-cloud-tools-$(uname -r)"
+        AGENT_PACKAGES="cifs-utils python3"
     elif linux_is debian; then
         PKG_FAMILY=apt
         PACKAGES="hyperv-daemons"
+        AGENT_PACKAGES="cifs-utils python3"
     elif linux_is rhel centos fedora rocky almalinux ol amzn; then
         PKG_FAMILY=rpm
         PACKAGES="hyperv-daemons"
+        AGENT_PACKAGES="cifs-utils python3"
     elif linux_is suse opensuse opensuse-leap opensuse-tumbleweed sles; then
         PKG_FAMILY=zypper
         PACKAGES="hyper-v"
+        AGENT_PACKAGES="cifs-utils python3"
     elif linux_is arch; then
         PKG_FAMILY=pacman
         PACKAGES="hyperv"
+        AGENT_PACKAGES="cifs-utils python"
     elif linux_is alpine; then
         PKG_FAMILY=apk
         PACKAGES="hvtools"
+        AGENT_PACKAGES="cifs-utils python3"
     fi
 }
 
 # Install PACKAGES with the package manager of PKG_FAMILY.
 linux_install_packages() {
     if [ "$PKG_FAMILY" != apt ]; then
+        PACKAGES="$PACKAGES $AGENT_PACKAGES"
         ga_info "Installing: $PACKAGES"
     fi
     case "$PKG_FAMILY" in
@@ -92,6 +103,7 @@ linux_install_packages() {
                 ga_warn "No package for kernel $(uname -r). Installing linux-cloud-tools-virtual."
                 PACKAGES="linux-cloud-tools-common linux-cloud-tools-virtual"
             fi
+            PACKAGES="$PACKAGES $AGENT_PACKAGES"
             ga_info "Installing: $PACKAGES"
             # shellcheck disable=SC2086
             apt-get install -y -q $PACKAGES
@@ -184,6 +196,54 @@ linux_drivers() {
     fi
 }
 
+# The folder of the agent files on this CD, and the install locations.
+LINUX_AGENT_SRC="$GA_ROOT/linux/agent"
+LINUX_AGENT_DIR=/usr/local/lib/hyper-vmware
+LINUX_AGENT_UNIT=hyper-vmware-agent
+
+# Install the Hyper-VMware agent: the program, the hvm-send command, the hv_sock module
+# setting and the service. Then start the service.
+linux_install_agent() {
+    mkdir -p "$LINUX_AGENT_DIR" /mnt/hgfs || return 1
+    install -m 0755 "$LINUX_AGENT_SRC/hyper-vmware-agent.py" "$LINUX_AGENT_DIR/hyper-vmware-agent" || return 1
+    install -m 0755 "$LINUX_AGENT_SRC/hvm-send.sh" /usr/local/bin/hvm-send || return 1
+
+    # Hyper-V sockets need the hv_sock module. Load it now and at each start.
+    mkdir -p /etc/modules-load.d
+    echo hv_sock > /etc/modules-load.d/hyper-vmware.conf
+    modprobe hv_sock 2>/dev/null || ga_warn "The hv_sock module did not load. The kernel can have it built in."
+
+    if ga_have systemctl; then
+        install -m 0644 "$LINUX_AGENT_SRC/hyper-vmware-agent.service" "/etc/systemd/system/$LINUX_AGENT_UNIT.service" || return 1
+        systemctl daemon-reload
+        systemctl enable "$LINUX_AGENT_UNIT.service" >/dev/null 2>&1
+        systemctl restart "$LINUX_AGENT_UNIT.service"
+    elif ga_have rc-service; then
+        install -m 0755 "$LINUX_AGENT_SRC/hyper-vmware-agent.openrc" "/etc/init.d/$LINUX_AGENT_UNIT" || return 1
+        rc-update add "$LINUX_AGENT_UNIT" default >/dev/null 2>&1
+        rc-service "$LINUX_AGENT_UNIT" restart >/dev/null 2>&1
+    else
+        ga_warn "No systemd or OpenRC. Start \"$LINUX_AGENT_DIR/hyper-vmware-agent daemon\" as root at boot."
+    fi
+    return 0
+}
+
+# Show the state of the Hyper-VMware agent.
+linux_agent_status() {
+    if [ ! -x "$LINUX_AGENT_DIR/hyper-vmware-agent" ]; then
+        ga_warn "The Hyper-VMware agent (shared folders, hvm-send) is not installed."
+        return 1
+    fi
+    if ga_have systemctl && systemctl is-active --quiet "$LINUX_AGENT_UNIT.service"; then
+        ga_ok "The Hyper-VMware agent is running. Shared folders are in /mnt/hgfs."
+    elif ga_have rc-service && rc-service "$LINUX_AGENT_UNIT" status >/dev/null 2>&1; then
+        ga_ok "The Hyper-VMware agent is running. Shared folders are in /mnt/hgfs."
+    else
+        ga_warn "The Hyper-VMware agent is installed but not running."
+    fi
+    return 0
+}
+
 ga_parse_args "$@"
 ga_require_root "$0" "$@"
 ga_banner "Linux"
@@ -207,6 +267,11 @@ if [ "$GA_CHECK" -eq 0 ]; then
     linux_install_packages || ga_die "The package installation failed. Make sure that the guest has network access."
     ga_ok "Packages are installed."
 fi
+
+if [ "$GA_CHECK" -eq 0 ]; then
+    linux_install_agent || ga_warn "The Hyper-VMware agent did not install. Shared folders and hvm-send are not available."
+fi
+linux_agent_status
 
 if linux_services "$((1 - GA_CHECK))"; then
     echo

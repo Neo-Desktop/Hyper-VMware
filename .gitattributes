@@ -4,3 +4,7 @@ guest-additions/**/*.cmd  text eol=crlf
 guest-additions/**/*.ps1  text eol=crlf
 guest-additions/**/*.inf  text eol=crlf
 guest-additions/**/*.TXT  text eol=crlf
+guest-additions/**/*.py   text eol=lf
+guest-additions/**/*.service text eol=lf
+guest-additions/**/*.openrc text eol=lf
+guest-additions/**/*.vbs  text eol=crlf

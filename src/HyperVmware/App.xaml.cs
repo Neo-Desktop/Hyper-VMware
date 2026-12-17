@@ -14,10 +14,13 @@ namespace HyperVmware;
 /// <list type="bullet">
 /// <item><c>--demo</c>: use sample data. Hyper-V is not necessary.</item>
 /// <item><c>--host NAME</c>: connect to the host NAME. The default is this computer.</item>
+/// <item><c>--provision-sharing FILE</c>: internal. The elevated helper for shared folders. It runs without a window.</item>
 /// </list>
 /// </remarks>
 public partial class App : Application
 {
+    private GuestAgentListener? _agentListener;
+
     /// <summary>
     /// Makes the network service for a host connection. The Virtual Network Editor uses it.
     /// The value is set at startup: the demo service with --demo, otherwise the WMI service.
@@ -33,6 +36,12 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
+        if (ReadOption(e.Args, ShareProvisionRequest.CommandLineOption) is { } requestPath)
+        {
+            Shutdown(ShareProvisioner.RunFromFile(requestPath));
+            return;
+        }
+
         bool demo = e.Args.Any(a => a.Equals("--demo", StringComparison.OrdinalIgnoreCase));
         string host = ReadOption(e.Args, "--host") ?? HostConnection.Local.Host;
 
@@ -47,15 +56,50 @@ public partial class App : Application
             ? _ => new DemoGuestAdditionsService()
             : c => new WmiGuestAdditionsService(c);
 
+        Func<HostConnection, IGuestFileCopyService> fileCopyFactory = demo
+            ? _ => new DemoGuestFileCopyService()
+            : c => new WmiGuestFileCopyService(c);
+
+        Func<HostConnection, ISharedFoldersService> sharedFoldersFactory = demo
+            ? _ => new DemoSharedFoldersService()
+            : c => c.IsLocal ? new LocalSharedFoldersService() : new RemoteHostSharedFoldersService(c.Host);
+
+        var broker = new GuestAgentBroker();
+        string? listenerProblem = demo ? null : StartAgentListener(broker);
+
         IConsoleFactory consoles = demo ? new ThumbnailConsoleFactory() : new RdpConsoleFactory();
+        var prompt = new MessageBoxPrompt(() => MainWindow);
         var viewModel = new MainViewModel(factory, consoleFactory: consoles);
-        viewModel.GuestAdditions = new GuestAdditionsViewModel(
-            viewModel, guestAdditionsFactory, new MessageBoxPrompt(() => MainWindow));
+        viewModel.GuestAdditions = new GuestAdditionsViewModel(viewModel, guestAdditionsFactory, prompt);
+        viewModel.Sharing = new SharingViewModel(
+            viewModel, sharedFoldersFactory, fileCopyFactory, broker, listenerProblem, prompt, new SharingDialogs(() => MainWindow));
         var window = new MainWindow(viewModel);
         MainWindow = window;
         window.Show();
 
         await viewModel.ConnectAsync(new HostConnection(host));
+    }
+
+    /// <summary>
+    /// Stops the guest agent listener.
+    /// </summary>
+    /// <param name="e">The exit data.</param>
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _agentListener?.Dispose();
+        base.OnExit(e);
+    }
+
+    /// <summary>
+    /// Starts the listener for the guest agents of the virtual machines on this computer.
+    /// </summary>
+    /// <param name="broker">The broker for the guest sessions.</param>
+    /// <returns>The reason why the listener does not run, or null when it runs.</returns>
+    private string? StartAgentListener(GuestAgentBroker broker)
+    {
+        _agentListener = new GuestAgentListener(broker);
+        _agentListener.Start();
+        return _agentListener.Problem;
     }
 
     /// <summary>
