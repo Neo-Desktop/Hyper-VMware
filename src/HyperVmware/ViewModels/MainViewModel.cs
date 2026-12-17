@@ -2,8 +2,10 @@ using System.Collections.ObjectModel;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using HyperVmware.Consoles;
+using HyperVmware.Library;
 using HyperVmware.Models;
 using HyperVmware.Services;
+using HyperVmware.ViewModels.Library;
 
 namespace HyperVmware.ViewModels;
 
@@ -40,14 +42,17 @@ public sealed class MainViewModel : ObservableObject
     /// <param name="serviceFactory">Makes a service for a host connection.</param>
     /// <param name="screenshots">The disk store for suspend screenshots. Null to use the default folder.</param>
     /// <param name="consoleFactory">Makes the live consoles. Null to use snapshot consoles.</param>
+    /// <param name="libraryStore">The store for the library folders and tags. Null to use the JSON files of the current user.</param>
     public MainViewModel(
         Func<HostConnection, IHyperVService> serviceFactory,
         ScreenshotStore? screenshots = null,
-        IConsoleFactory? consoleFactory = null)
+        IConsoleFactory? consoleFactory = null,
+        ILibraryStore? libraryStore = null)
     {
         _serviceFactory = serviceFactory;
         _screenshots = screenshots ?? new ScreenshotStore();
         _consoleFactory = consoleFactory ?? new ThumbnailConsoleFactory();
+        Library = new LibraryViewModel(VirtualMachines, libraryStore ?? new JsonLibraryStore());
 
         Home = new HomeTabViewModel(this);
         Tabs.Add(Home);
@@ -68,6 +73,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>All virtual machines on the connected host.</summary>
     public ObservableCollection<VmItemViewModel> VirtualMachines { get; } = new();
+
+    /// <summary>The library pane: folders, tags and search.</summary>
+    public LibraryViewModel Library { get; }
 
     /// <summary>The open tabs: the Home tab first, then one tab for each open virtual machine.</summary>
     public ObservableCollection<object> Tabs { get; } = new();
@@ -196,6 +204,7 @@ public sealed class MainViewModel : ObservableObject
             _lastFrames.Clear();
             OnPropertyChanged(nameof(HostName));
             OnPropertyChanged(nameof(IsConnected));
+            Library.Load(HostName);
 
             var changes = ApplyList(list);
             ErrorText = null;
@@ -364,6 +373,7 @@ public sealed class MainViewModel : ObservableObject
             }
         }
 
+        Library.Sync();
         _lastRefresh = DateTime.Now;
         StatusText = $"Connected to {HostName}. Updated {_lastRefresh:T}.";
         OnPropertyChanged(nameof(SummaryText));

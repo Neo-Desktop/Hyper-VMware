@@ -1,10 +1,10 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Input;
 using HyperVmware.Services.Settings;
 using HyperVmware.ViewModels;
+using HyperVmware.ViewModels.Library;
 using HyperVmware.ViewModels.Network;
 using HyperVmware.ViewModels.Settings;
 using HyperVmware.Views;
@@ -19,7 +19,6 @@ namespace HyperVmware;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
-    private readonly ListCollectionView _libraryView;
     private GridLength _libraryWidth = new(250);
 
     /// <summary>
@@ -32,10 +31,7 @@ public partial class MainWindow : Window
 
         _viewModel = viewModel;
         DataContext = viewModel;
-
-        // The library has its own view of the list, so that its search filter does not change the Home tab list.
-        _libraryView = new ListCollectionView(viewModel.VirtualMachines);
-        HostNode.ItemsSource = _libraryView;
+        viewModel.Library.Dialogs = new WindowLibraryDialogs(this);
 
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         Closing += (_, _) => viewModel.Shutdown();
@@ -109,24 +105,10 @@ public partial class MainWindow : Window
             _viewModel.SelectedVm = vm;
             _viewModel.OpenVmCommand.Execute(vm);
         }
-        else if (e.NewValue is not null)
+        else if (e.NewValue is HostNodeViewModel)
         {
-            // The host node is selected.
             _viewModel.GoHomeCommand.Execute(null);
         }
-    }
-
-    /// <summary>
-    /// Filters the library tree by the search text. The filter ignores case.
-    /// </summary>
-    /// <param name="sender">The search box.</param>
-    /// <param name="e">Not used.</param>
-    private void OnLibrarySearchChanged(object sender, TextChangedEventArgs e)
-    {
-        string text = LibrarySearch.Text.Trim();
-        _libraryView.Filter = text.Length == 0
-            ? null
-            : item => item is VmItemViewModel vm && vm.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase);
     }
 
     /// <summary>

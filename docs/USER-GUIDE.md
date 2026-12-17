@@ -35,7 +35,7 @@ The main window has these parts:
 |---|---|
 | Menu bar | Gives the commands File, View, VM and Help. VM > Install Guest Additions puts the Guest Additions CD into the virtual machine. |
 | Toolbar | Gives the power buttons, the library button and the refresh button. The power buttons are not available in this version. |
-| Library | Shows the host and its virtual machines in a tree. A colored dot shows the power state. |
+| Library | Shows the host, its folders and its virtual machines in a tree, and a "Tags" node. A colored dot shows the power state. |
 | Tabs | Shows the Home tab and one tab for each virtual machine that you open. |
 | Status bar | Shows the connection, the time of the last update and the number of virtual machines. |
 
@@ -118,11 +118,11 @@ Sign in with an account that has Hyper-V permissions on the host. The host firew
 
 You cannot close the Home tab.
 
-### 4.7 Find a virtual machine in the library
+### 4.7 Organize and find virtual machines in the library
 
-1. Type part of the name in the search box at the top of the library.
+The library has folders, tags and a search box. You can put virtual machines in folders, give them tags, and search by name, notes, tag, folder or power state. The Home list does not change when you search.
 
-The library shows only the virtual machines with names that contain the text. The Home list does not change.
+For the procedures, see [LIBRARY.md](LIBRARY.md).
 
 ### 4.8 Connect to a remote host
 
