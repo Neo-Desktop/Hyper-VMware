@@ -1,9 +1,21 @@
-
+﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "HyperVmware", "src\HyperVmware\HyperVmware.csproj", "{6F1D3C1E-2B7A-4E43-9B53-0B8A7C1E5A11}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{A278BE8D-B24A-48CF-9A7C-6DEA4C5DE873}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.GuestAdditions", "src\HyperVmware.GuestAdditions\HyperVmware.GuestAdditions.csproj", "{71BB0AA2-6D28-466E-A151-3F7480CC5FF5}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{709B5557-4BE8-47DF-A14D-A319D307D690}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.GuestAdditions.Tests", "tests\HyperVmware.GuestAdditions.Tests\HyperVmware.GuestAdditions.Tests.csproj", "{3516E0B8-29E1-459E-BD23-894184B31533}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{7138EBBB-EED4-4AA8-BBF2-E93C74B463B8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GuestAdditionsIso", "tools\GuestAdditionsIso\GuestAdditionsIso.csproj", "{34AC2F55-F5F1-440E-81D8-7FDF842BB8C4}"
 EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "HyperVmware.Tests", "tests\HyperVmware.Tests\HyperVmware.Tests.csproj", "{B3E0C9A4-5D2F-4F7B-8A61-3C9D2E7F4B10}"
 EndProject
@@ -17,9 +29,27 @@ Global
 		{6F1D3C1E-2B7A-4E43-9B53-0B8A7C1E5A11}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6F1D3C1E-2B7A-4E43-9B53-0B8A7C1E5A11}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6F1D3C1E-2B7A-4E43-9B53-0B8A7C1E5A11}.Release|Any CPU.Build.0 = Release|Any CPU
+		{71BB0AA2-6D28-466E-A151-3F7480CC5FF5}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{71BB0AA2-6D28-466E-A151-3F7480CC5FF5}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{71BB0AA2-6D28-466E-A151-3F7480CC5FF5}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{71BB0AA2-6D28-466E-A151-3F7480CC5FF5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3516E0B8-29E1-459E-BD23-894184B31533}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3516E0B8-29E1-459E-BD23-894184B31533}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3516E0B8-29E1-459E-BD23-894184B31533}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3516E0B8-29E1-459E-BD23-894184B31533}.Release|Any CPU.Build.0 = Release|Any CPU
+		{34AC2F55-F5F1-440E-81D8-7FDF842BB8C4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{34AC2F55-F5F1-440E-81D8-7FDF842BB8C4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{34AC2F55-F5F1-440E-81D8-7FDF842BB8C4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{34AC2F55-F5F1-440E-81D8-7FDF842BB8C4}.Release|Any CPU.Build.0 = Release|Any CPU
 		{B3E0C9A4-5D2F-4F7B-8A61-3C9D2E7F4B10}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{B3E0C9A4-5D2F-4F7B-8A61-3C9D2E7F4B10}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{B3E0C9A4-5D2F-4F7B-8A61-3C9D2E7F4B10}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{B3E0C9A4-5D2F-4F7B-8A61-3C9D2E7F4B10}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{71BB0AA2-6D28-466E-A151-3F7480CC5FF5} = {A278BE8D-B24A-48CF-9A7C-6DEA4C5DE873}
+		{3516E0B8-29E1-459E-BD23-894184B31533} = {709B5557-4BE8-47DF-A14D-A319D307D690}
+		{34AC2F55-F5F1-440E-81D8-7FDF842BB8C4} = {7138EBBB-EED4-4AA8-BBF2-E93C74B463B8}
+		{B3E0C9A4-5D2F-4F7B-8A61-3C9D2E7F4B10} = {709B5557-4BE8-47DF-A14D-A319D307D690}
 	EndGlobalSection
 EndGlobal
