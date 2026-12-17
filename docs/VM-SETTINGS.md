@@ -7,7 +7,7 @@ The "Virtual Machine Settings" dialog shows and changes the hardware and the opt
 ## 1. Open the dialog
 
 1. Select a virtual machine in the library or in the Home list, or open its tab.
-2. Click VM > Settings, or push Ctrl+D.
+2. Click VM > Settings, push Ctrl+D, or click "Edit virtual machine settings" on the tab of the virtual machine.
 
 ## 2. Parts of the dialog
 
