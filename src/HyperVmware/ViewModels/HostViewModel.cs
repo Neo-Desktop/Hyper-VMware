@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Windows.Media.Imaging;
 using HyperVmware.Consoles;
+using HyperVmware.Displays;
 using HyperVmware.Library;
 using HyperVmware.Models;
 using HyperVmware.Services;
@@ -58,13 +59,15 @@ public interface IHostOwner
 /// <param name="InputFactory">Makes the input service for the VNC servers of a host.</param>
 /// <param name="VncSettings">The store of the VNC settings.</param>
 /// <param name="LibraryStore">The store of the library folders and tags.</param>
+/// <param name="DisplaySettings">The store of the display settings of each virtual machine (monitor layout, Unity).</param>
 public sealed record HostServices(
     Func<HostConnection, IHyperVService> ServiceFactory,
     ScreenshotStore Screenshots,
     IConsoleFactory ConsoleFactory,
     Func<HostConnection, IVmInputService> InputFactory,
     VncSettingsStore VncSettings,
-    ILibraryStore LibraryStore);
+    ILibraryStore LibraryStore,
+    VmDisplaySettingsStore DisplaySettings);
 
 /// <summary>
 /// The view model of one Hyper-V host in the library. It holds the connection, the service,
@@ -91,6 +94,7 @@ public sealed class HostViewModel : ObservableObject
     private HostState _state = HostState.Disconnected;
     private string? _errorText;
     private bool _isBusy;
+    private bool _shuttingDown;
     private DateTime? _lastRefresh;
 
     /// <summary>
@@ -347,8 +351,14 @@ public sealed class HostViewModel : ObservableObject
     {
         foreach (VmItemViewModel vm in VirtualMachines)
         {
+            if (!vm.IsRunning && vm.Unity is not null)
+            {
+                vm.Unity.Session.Stop();
+            }
+
             // A shielded virtual machine blocks the console connection, so the tab shows the summary.
-            bool wanted = vm.IsRunning && !vm.IsShielded && _owner.IsTabOpen(vm);
+            // In Unity mode, the guest has one session, so the tab has no console.
+            bool wanted = vm.IsRunning && !vm.IsShielded && _owner.IsTabOpen(vm) && vm.Unity is null;
             if (wanted && vm.Console is null)
             {
                 OpenConsole(vm);
@@ -371,7 +381,103 @@ public sealed class HostViewModel : ObservableObject
     public void Shutdown()
     {
         StopVnc();
+        _shuttingDown = true;
+        foreach (VmItemViewModel vm in VirtualMachines)
+        {
+            vm.Unity?.Session.Stop();
+        }
+
         CloseAllConsoles();
+    }
+
+    /// <summary>
+    /// Reads the display settings of a virtual machine of this host.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    /// <returns>The settings.</returns>
+    public VmDisplaySettings LoadDisplaySettings(VmItemViewModel vm) => _services.DisplaySettings.Load(_connection.Host, vm.Id);
+
+    /// <summary>
+    /// Keeps the monitor layout of a virtual machine for full screen, and gives it to the open console.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    /// <param name="layout">The layout, or null to use each monitor of the host.</param>
+    public void SetMonitorLayout(VmItemViewModel vm, MonitorLayout? layout)
+    {
+        if (vm.Console is { } console)
+        {
+            console.MonitorLayout = layout;
+        }
+
+        SaveDisplaySettings(vm, LoadDisplaySettings(vm) with { MonitorLayout = layout?.ToSelectedMonitorsText() });
+    }
+
+    /// <summary>
+    /// Gives true when a virtual machine of this host can enter or leave Unity mode.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    /// <returns>True when the command can run.</returns>
+    public bool CanToggleUnity(VmItemViewModel vm)
+        => vm.Unity is not null || (vm.IsRunning && IsConnected && _services.ConsoleFactory.SupportsUnity);
+
+    /// <summary>
+    /// Enters Unity mode for a virtual machine of this host, or leaves it. To enter, the method closes the console of the tab
+    /// (the guest has one session), starts a RemoteApp session with the guest shell and shows the Unity bar.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    public void ToggleUnity(VmItemViewModel vm)
+    {
+        if (vm.Unity is { } running)
+        {
+            running.Session.Stop();
+            return;
+        }
+
+        if (!IsConnected || _services.ConsoleFactory.CreateUnity(_connection, vm.Id, vm.Name) is not { } session)
+        {
+            return;
+        }
+
+        CloseConsole(vm);
+        var unity = new UnitySessionViewModel(session, LoadDisplaySettings(vm), settings => SaveDisplaySettings(vm, settings));
+        session.Ended += (_, _) => OnUnityEnded(vm, unity);
+        vm.Unity = unity;
+        new HyperVmware.Views.UnityBar(unity).Show();
+        session.Start(SeamlessProgram.Shell);
+    }
+
+    /// <summary>
+    /// Writes the display settings of a virtual machine of this host.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    /// <param name="settings">The settings.</param>
+    private void SaveDisplaySettings(VmItemViewModel vm, VmDisplaySettings settings)
+        => _services.DisplaySettings.Save(_connection.Host, vm.Id, settings);
+
+    /// <summary>
+    /// Releases a Unity session that ended, and opens the console of the tab again.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    /// <param name="unity">The session that ended.</param>
+    private void OnUnityEnded(VmItemViewModel vm, UnitySessionViewModel unity)
+    {
+        if (ReferenceEquals(vm.Unity, unity))
+        {
+            vm.Unity = null;
+            if (unity.Session.ErrorText is { } error)
+            {
+                ErrorText = $"Unity mode for {vm.Name} ended: {error}";
+                _owner.OnHostChanged(this);
+            }
+        }
+
+        // The bar releases the control when it closes. Release the session after that.
+        System.Windows.Threading.Dispatcher.CurrentDispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.Background, new Action(unity.Session.Dispose));
+        if (!_shuttingDown)
+        {
+            UpdateConsoles();
+        }
     }
 
     /// <summary>
@@ -522,6 +628,8 @@ public sealed class HostViewModel : ObservableObject
 
         VmConsoleBase console = _services.ConsoleFactory.Create(_service, _connection, vm.Id, vm.Name);
         console.FilesDropped += (_, paths) => _owner.OnConsoleFilesDropped(new FileDropRequest(vm, paths));
+        console.MonitorLayout = LoadDisplaySettings(vm).GetLayout();
+        console.MonitorLayoutChanged += (_, _) => SetMonitorLayout(vm, console.MonitorLayout);
         vm.ShowSummary = false;
         vm.Console = console;
         console.Connect();

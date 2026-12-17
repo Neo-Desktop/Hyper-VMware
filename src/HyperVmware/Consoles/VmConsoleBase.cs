@@ -1,4 +1,6 @@
 using System.Windows;
+using HyperVmware.Displays;
+using HyperVmware.Services;
 using HyperVmware.ViewModels;
 
 namespace HyperVmware.Consoles;
@@ -27,6 +29,7 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
     private ConsoleState _state;
     private bool _stretch = true;
     private string? _errorText;
+    private MonitorLayout? _monitorLayout;
     private bool _disposed;
 
     /// <summary>
@@ -43,7 +46,15 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
         FullScreenCommand = new RelayCommand(_ => EnterFullScreen(), _ => State == ConsoleState.Connected);
         ReconnectCommand = new RelayCommand(_ => Connect(), _ => State == ConsoleState.Disconnected);
         ToggleStretchCommand = new RelayCommand(_ => Stretch = !Stretch);
+        MultiMonitorCommand = new RelayCommand(_ => EnterLayoutFullScreen(), _ => State == ConsoleState.Connected);
+        CycleMonitorsCommand = new RelayCommand(_ => CycleMonitors(), _ => State == ConsoleState.Connected);
     }
+
+    /// <summary>
+    /// Occurs when the console changes <see cref="MonitorLayout"/> itself, for example with
+    /// <see cref="CycleMonitorsCommand"/>. The owner can then keep the new layout.
+    /// </summary>
+    public event EventHandler? MonitorLayoutChanged;
 
     /// <summary>The virtual machine GUID.</summary>
     public string VmId { get; }
@@ -56,6 +67,15 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
 
     /// <summary>A short name of the console type, for example "Remote Desktop" or "Snapshot view".</summary>
     public abstract string KindText { get; }
+
+    /// <summary>
+    /// The host monitors for <see cref="MultiMonitorCommand"/>. Null to use each monitor of the host.
+    /// </summary>
+    public MonitorLayout? MonitorLayout
+    {
+        get => _monitorLayout;
+        set => SetProperty(ref _monitorLayout, value);
+    }
 
     /// <summary>True when the console can send Ctrl+Alt+Del to the guest.</summary>
     public virtual bool SupportsCtrlAltDel => true;
@@ -93,7 +113,7 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
     /// <summary>The status text for the console toolbar.</summary>
     public string StatusText => _state switch
     {
-        ConsoleState.Connected => $"Connected ({KindText})",
+        ConsoleState.Connected => _errorText is null ? $"Connected ({KindText})" : $"Connected ({KindText}). {_errorText}",
         ConsoleState.Connecting => "Connecting...",
         _ => _errorText is null ? "Disconnected" : $"Disconnected: {_errorText}",
     };
@@ -123,6 +143,16 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
 
     /// <summary>Shows the console in full screen.</summary>
     public RelayCommand FullScreenCommand { get; }
+
+    /// <summary>Shows the console in full screen on the monitors of <see cref="MonitorLayout"/>.</summary>
+    public RelayCommand MultiMonitorCommand { get; }
+
+    /// <summary>
+    /// Adds the next host monitor to <see cref="MonitorLayout"/> and shows the console in full screen on the new layout.
+    /// After the layout with all monitors, the cycle goes back to one monitor. This is the
+    /// "Cycle multiple monitors" command of VMware Workstation.
+    /// </summary>
+    public RelayCommand CycleMonitorsCommand { get; }
 
     /// <summary>Connects again after a disconnect.</summary>
     public RelayCommand ReconnectCommand { get; }
@@ -170,11 +200,64 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
     }
 
     /// <summary>
+    /// Shows the console in full screen on more than one host monitor. The default opens one full-screen window
+    /// over the bounding box of the monitors, with the view that <see cref="CreateFullScreenView"/> gives.
+    /// </summary>
+    /// <param name="layout">The layout. It has more than one monitor.</param>
+    /// <param name="monitors">The monitors of the layout, in layout order.</param>
+    protected virtual void EnterMultiMonitorFullScreen(MonitorLayout layout, IReadOnlyList<HostMonitor> monitors)
+    {
+        var window = new HyperVmware.Views.FullScreenWindow(CreateFullScreenView(), VmName);
+        window.ShowOver(Displays.MonitorLayout.BoundsOf(monitors));
+    }
+
+    /// <summary>
     /// Gives a new element that shows the same display, for the full-screen window.
     /// Subclasses that override <see cref="EnterFullScreen"/> do not need this.
     /// </summary>
     /// <returns>The element for the full-screen window.</returns>
     protected virtual FrameworkElement CreateFullScreenView() => throw new NotSupportedException();
+
+    /// <summary>
+    /// Shows the console in full screen on the monitors of <see cref="MonitorLayout"/>. When the layout has
+    /// one usable monitor, this is the same as <see cref="FullScreenCommand"/>.
+    /// </summary>
+    private void EnterLayoutFullScreen()
+    {
+        IReadOnlyList<HostMonitor> all = HostMonitors.GetAll();
+        if (all.Count == 0)
+        {
+            EnterFullScreen();
+            return;
+        }
+
+        MonitorLayout layout = (_monitorLayout ?? Displays.MonitorLayout.AllOf(all)).Normalize(all);
+        if (layout.IsMultiMonitor)
+        {
+            EnterMultiMonitorFullScreen(layout, layout.Resolve(all));
+        }
+        else
+        {
+            EnterFullScreen();
+        }
+    }
+
+    /// <summary>
+    /// Changes <see cref="MonitorLayout"/> to the next step of the cycle, then shows the console in full screen.
+    /// </summary>
+    private void CycleMonitors()
+    {
+        IReadOnlyList<HostMonitor> all = HostMonitors.GetAll();
+        if (all.Count == 0)
+        {
+            return;
+        }
+
+        MonitorLayout start = _monitorLayout ?? Displays.MonitorLayout.Single(all.FirstOrDefault(m => m.IsPrimary)?.Id ?? all[0].Id);
+        MonitorLayout = start.Cycle(all);
+        MonitorLayoutChanged?.Invoke(this, EventArgs.Empty);
+        EnterLayoutFullScreen();
+    }
 
     /// <summary>
     /// Changes the scale mode of the view.

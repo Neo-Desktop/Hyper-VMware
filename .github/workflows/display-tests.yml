@@ -1,0 +1,29 @@
+name: display-tests
+
+# The unit tests cover the platform-neutral display logic in src/HyperVmware/Displays:
+# monitor layouts, Remote Desktop endpoints, Unity programs and the display settings store.
+# A pull request runs them only when that logic or its tests change.
+# A push to main always runs them, as part of the full test suite.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - src/HyperVmware/Displays/**
+      - src/HyperVmware/Services/HostConnection.cs
+      - src/HyperVmware/Services/VmFilePath.cs
+      - tests/HyperVmware.Display.Tests/**
+      - .github/workflows/display-tests.yml
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      # An xunit v3 test project is an executable. "dotnet run" works with each SDK; the
+      # VSTest bridge of "dotnet test" is not supported by the .NET 10 SDK on the runner.
+      - name: Test
+        run: dotnet run --project tests/HyperVmware.Display.Tests/HyperVmware.Display.Tests.csproj -c Release

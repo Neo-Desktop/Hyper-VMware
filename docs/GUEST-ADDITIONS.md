@@ -93,7 +93,7 @@ In demo mode (`--demo`), `DemoGuestAdditionsService` writes the real image to th
 
 ## 6. Release
 
-The workflow `release.yml` runs when a GitHub release is published. It runs the ISO tests, gets `vmguest.iso` (see section 2.2), writes `HyperVmware-GuestAdditions-<tag>.iso` and a `.sha256` checksum file, and attaches both to the release. To get the ISO without a release, run the workflow by hand (Actions > release > Run workflow). The files are then a workflow artifact.
+Each release and each nightly build contains `HyperVmware-GuestAdditions-<label>.iso` and a `.sha256` checksum file. The workflow `package.yml` writes them. It gets `vmguest.iso` first (see section 2.2). To get the ISO without a release, run the workflow by hand (Actions > package > Run workflow). The files are then a workflow artifact. For the release process, see [RELEASES.md](RELEASES.md).
 
 To write the ISO on your computer, type:
 

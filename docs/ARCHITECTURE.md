@@ -21,9 +21,10 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `src/HyperVmware/Library` | Library logic without WPF: folders, tags, search, tree layout and the JSON store. See [LIBRARY.md](LIBRARY.md). |
 | `tests/HyperVmware.Library.Tests` | Unit tests of `src/HyperVmware/Library`. They run on Linux and Windows. |
 | `tools/LibraryBenchmark` | A synthetic load test of the library logic. It is not part of CI. |
-| `src/HyperVmware/Consoles` | Live consoles: `VmConsoleBase`, `RdpVmConsole`, `ThumbnailVmConsole`, the console factories and the `.rdp` file builder. |
+| `src/HyperVmware/Consoles` | Live consoles: `VmConsoleBase`, `RdpVmConsole`, `ThumbnailVmConsole`, `RdpClientDriver`, `SeamlessSession`, the console factories and the `.rdp` file builder. |
 | `src/HyperVmware/Vnc` | The VNC (RFB) server: `VncServer`, `RfbClientSession`, `VmFrameSource`, `VncAuth`, `RfbPixelFormat`, `KeysymMap`, `VncSettingsStore` and `VncManager`. |
 | `tests/HyperVmware.Tests` | xUnit tests. The VNC tests start a real server on the loopback address with the demo services. |
+| `src/HyperVmware/Displays` | Platform-neutral display logic: monitor layouts, Remote Desktop endpoints, Unity programs and the display settings store. |
 | `src/HyperVmware/Views` | Dialogs and windows, for example `ConnectDialog`, `RemoteAccessDialog` and `FullScreenWindow`. |
 | `src/HyperVmware/Converters` | WPF value converters. |
 | `src/HyperVmware/Models/Settings` | The settings records of the settings dialog: `VmHardwareSettings` and its parts, for example `SecuritySettings`. |
@@ -48,6 +49,7 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `src/HyperVmware/Services/Provisioning` | `WmiVmProvisioner` and `DemoVmProvisioner`: the Hyper-V operations of the creation steps. |
 | `src/HyperVmware/ViewModels/NewVm`, `src/HyperVmware/Views/NewVm` | The New Virtual Machine wizard. |
 | `tests/HyperVmware.EasyInstall.Tests` | Tests for the Easy Install library. They run on Linux. |
+| `tests/HyperVmware.Display.Tests` | Unit tests for `src/HyperVmware/Displays`. They run on Linux and Windows. |
 | `docs` | Documentation. |
 | `tests/HyperVmware.Hosts.Tests` | Unit tests for the multi-host parts that do not need WPF. They run on Windows and Linux. |
 | `bench/HyperVmware.Benchmarks` | Synthetic benchmarks. Not in the solution. |
@@ -104,9 +106,21 @@ The application calls the scriptable members of the ActiveX control through `dyn
 
 `HostViewModel.UpdateConsoles` runs after each refresh of its host and when a tab opens. A virtual machine has a console only when it is running and its tab is open. When the console disconnects without an error (for example, the guest restarts), the next refresh connects it again.
 
+`RdpClientDriver` drives one ActiveX control: it sets the properties for an `RdpEndpoint` and an `RdpSessionOptions`, connects, disconnects and reads the state. `RdpVmConsole` and `SeamlessSession` both use it, so the control settings are in one location.
+
+## 4.3 Unity mode and multiple monitors
+
+| Class | Function |
+|---|---|
+| `SeamlessSession` | Unity mode. An enhanced session (`PCB = <vm id>;EnhancedMode=1`) in RemoteApp mode. It starts the guest shell, so the guest taskbar and windows show on the host desktop. |
+| `MonitorLayout` | The host monitors for full screen. `RdpVmConsole` gives them to the guest with `UseMultimon` and the `SelectedMonitors` property of an enhanced session. |
+| `VmDisplaySettingsStore` | Keeps the layout and the recent Unity programs of each virtual machine. |
+
+The platform-neutral classes are in `src/HyperVmware/Displays`. The tests are in `tests/HyperVmware.Display.Tests`. For the full design, see [UNITY-AND-MONITORS.md](UNITY-AND-MONITORS.md).
+
 `RemoteConsoleFile` makes an `.rdp` file with `server port:i:2179` and `pcb:s:<vm id>`, so that other computers can connect to the console.
 
-## 4.3 VNC server
+## 4.4 VNC server
 
 The `Vnc` folder holds a VNC (RFB 3.3, 3.7 and 3.8) server. `VncManager` runs one `VncServer` for each virtual machine with VNC access. The server reads the display with `GetVirtualSystemThumbnailImage` and sends input through `Msvm_Keyboard` and `Msvm_SyntheticMouse`. For the classes and the protocol details, see [VNC.md](VNC.md).
 ## 5. Connection
@@ -164,11 +178,18 @@ The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions C
 | `build.yml` | Each push to main, and each pull request that changes more than documentation | Builds the solution, runs the `HyperVmware.Tests` unit tests on Windows, and uploads demo screenshots. |
 | `sharing.yml` | Pull requests that change the sharing library or the guest agents, and each push to main | Runs the sharing tests on Linux (with the Python agent) and Windows (with the PowerShell agent). |
 | `guest-additions.yml` | Pull requests that change the Guest Additions, and each push to main | Runs the ISO tests, the ISO tool, ShellCheck and PSScriptAnalyzer. |
-| `release.yml` | Each published release, or by hand | Writes the Guest Additions ISO and its checksum, and attaches them to the release. |
 | `test.yml` | Pull requests that change `src/HyperVmware/Networking` or its tests, and each push to main | Runs the `Networking` unit tests on Linux. |
+| `display-tests.yml` | Pull requests that change `src/HyperVmware/Displays` or its tests, and each push to main | Runs the `Displays` unit tests on Linux. |
 | `easy-install.yml` | Pull requests that change `src/HyperVmware.EasyInstall` or its tests, and each push to main | Runs the Easy Install tests on Linux. |
 | `library-tests.yml` | Pull requests that change `src/HyperVmware/Library` or its tests, and each push to main | Runs the library unit tests on Linux. |
 | `hosts-tests.yml` | Pull requests that change the multi-host logic (`HostConnection`, `Services/Hosts`, `CollectionMerger`) or its tests, and each push to main | Runs the multi-host unit tests on Linux. |
+| `usb.yml` | Pull requests that change `src/HyperVmware.Usb` or its tests, and each push to main | Runs the USB unit tests on Linux. |
+| `all-tests.yml` | Called by `nightly.yml` and `release.yml` | Calls all the test workflows above, `hosts-tests.yml` included. |
+| `package.yml` | Called by `nightly.yml` and `release.yml`, pull requests that change the packaging, or by hand | Builds the application zip files and the Guest Additions ISO, and publishes them as a release. |
+| `nightly.yml` | Each day at 06:00 UTC when `main` has new commits, or by hand | Replaces the prerelease `nightly`. |
+| `release.yml` | Each pushed version tag (`v1.2.0`), or by hand | Publishes the release of the tag. |
+
+For the release process, see [RELEASES.md](RELEASES.md).
 
 ## 11. Virtual machine settings
 

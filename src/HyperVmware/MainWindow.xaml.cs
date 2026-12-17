@@ -289,6 +289,27 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Opens the "Display Layout" dialog for the virtual machine of the tab or the selected virtual machine,
+    /// and keeps the layout that the user selects.
+    /// </summary>
+    /// <param name="sender">The menu item or the toolbar button.</param>
+    /// <param name="e">Not used.</param>
+    private void OnDisplayLayoutClick(object sender, RoutedEventArgs e)
+    {
+        VmItemViewModel? vm = (sender as FrameworkElement)?.DataContext as VmItemViewModel ?? _viewModel.SelectedVm;
+        if (vm is null)
+        {
+            return;
+        }
+
+        var dialog = new DisplayLayoutDialog(vm.Name, _viewModel.LoadDisplaySettings(vm).GetLayout()) { Owner = this };
+        if (dialog.ShowDialog() == true)
+        {
+            _viewModel.SetMonitorLayout(vm, dialog.Layout);
+        }
+    }
+
+    /// <summary>
     /// Shows the "About" box.
     /// </summary>
     /// <param name="sender">The menu item.</param>

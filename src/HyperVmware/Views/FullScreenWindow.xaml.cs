@@ -1,5 +1,8 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Interop;
+using HyperVmware.Displays;
 
 namespace HyperVmware.Views;
 
@@ -22,6 +25,24 @@ public partial class FullScreenWindow : Window
         Host.Content = view;
         Bar.MouseEnter += (_, _) => Bar.Opacity = 1;
         Bar.MouseLeave += (_, _) => Bar.Opacity = 0.15;
+    }
+
+    /// <summary>
+    /// Shows the window over an area of the desktop that can include more than one monitor.
+    /// WPF positions use device-independent units, and the monitors can have different scales. Thus the
+    /// method sets the position in physical pixels with SetWindowPos.
+    /// </summary>
+    /// <param name="area">The area, in physical desktop pixels.</param>
+    public void ShowOver(DisplayRect area)
+    {
+        WindowState = WindowState.Normal;
+        SourceInitialized += (_, _) =>
+        {
+            nint handle = new WindowInteropHelper(this).Handle;
+            const uint NoZOrder = 0x0004, NoActivate = 0x0010;
+            SetWindowPos(handle, 0, area.X, area.Y, area.Width, area.Height, NoZOrder | NoActivate);
+        };
+        Show();
     }
 
     /// <summary>
@@ -48,4 +69,8 @@ public partial class FullScreenWindow : Window
     /// <param name="sender">The exit button.</param>
     /// <param name="e">Not used.</param>
     private void OnExitClick(object sender, RoutedEventArgs e) => Close();
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetWindowPos(nint window, nint insertAfter, int x, int y, int width, int height, uint flags);
 }

@@ -1,0 +1,13 @@
+<Project>
+
+  <!--
+    The version of all projects.
+    A release build replaces it with the version in its tag (v1.2.0 gives 1.2.0).
+    A nightly build adds a suffix (0.1.0 gives 0.1.0-nightly.20261217).
+    After a release, set VersionPrefix to the next version, so that nightly builds sort after the release.
+  -->
+  <PropertyGroup>
+    <VersionPrefix>0.1.0</VersionPrefix>
+  </PropertyGroup>
+
+</Project>

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Windows.Threading;
 using HyperVmware.Consoles;
+using HyperVmware.Displays;
 using HyperVmware.Library;
 using HyperVmware.Models;
 using HyperVmware.Services;
@@ -40,6 +41,7 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
     /// <param name="inputFactory">Makes the input service for the VNC servers. Null to use the demo input service.</param>
     /// <param name="vncSettings">The VNC settings store. Null to use the default file.</param>
     /// <param name="libraryStore">The store for the library folders and tags. Null to use the JSON files of the current user.</param>
+    /// <param name="displaySettings">The disk store for the display settings of each virtual machine. Null to use the default folder.</param>
     /// <param name="hostStore">Keeps the host list between sessions. Null to keep nothing (demo mode).</param>
     /// <param name="credentials">Keeps the saved passwords. Null to keep them in memory only.</param>
     public MainViewModel(
@@ -49,6 +51,7 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
         Func<HostConnection, IVmInputService>? inputFactory = null,
         VncSettingsStore? vncSettings = null,
         ILibraryStore? libraryStore = null,
+        VmDisplaySettingsStore? displaySettings = null,
         HostListStore? hostStore = null,
         ICredentialStore? credentials = null)
     {
@@ -58,7 +61,8 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
             consoleFactory ?? new ThumbnailConsoleFactory(),
             inputFactory ?? (_ => new DemoVmInputService()),
             vncSettings ?? new VncSettingsStore(),
-            libraryStore ?? new JsonLibraryStore());
+            libraryStore ?? new JsonLibraryStore(),
+            displaySettings ?? new VmDisplaySettingsStore());
         _hostStore = hostStore;
         _credentials = credentials ?? new MemoryCredentialStore();
         Library = new LibraryPaneViewModel(Hosts, () => CurrentHost);
@@ -79,6 +83,9 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
             p => HostOf(p)?.Disconnect(),
             p => HostOf(p) is { State: not HostState.Disconnected, IsBusy: false });
         RemoveHostCommand = new RelayCommand(p => RemoveHost(HostOf(p)), p => HostOf(p) is { IsBusy: false });
+        ToggleUnityCommand = new RelayCommand(
+            p => { if ((p as VmItemViewModel ?? SelectedVm) is { Host: { } host } vm) { host.ToggleUnity(vm); } },
+            p => (p as VmItemViewModel ?? SelectedVm) is { Host: { } host } vm && host.CanToggleUnity(vm));
 
         _timer = new DispatcherTimer { Interval = RefreshInterval };
         _timer.Tick += async (_, _) => await RefreshAsync(force: false);
@@ -265,6 +272,29 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
 
     /// <summary>Removes the host in the command parameter (or the current host) from the library and from the saved list.</summary>
     public RelayCommand RemoveHostCommand { get; }
+
+    /// <summary>
+    /// Enters or leaves Unity mode for a virtual machine (the parameter, or <see cref="SelectedVm"/>), on the host of the virtual machine.
+    /// In Unity mode, the guest programs show on the host desktop as separate windows.
+    /// </summary>
+    public RelayCommand ToggleUnityCommand { get; }
+
+    /// <summary>True when this computer can show Unity mode sessions.</summary>
+    public bool SupportsUnity => _hostServices.ConsoleFactory.SupportsUnity;
+
+    /// <summary>
+    /// Reads the display settings of a virtual machine, from the store of its host.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    /// <returns>The settings. The default settings when the virtual machine has no host.</returns>
+    public VmDisplaySettings LoadDisplaySettings(VmItemViewModel vm) => vm.Host?.LoadDisplaySettings(vm) ?? new VmDisplaySettings();
+
+    /// <summary>
+    /// Keeps the monitor layout of a virtual machine for full screen, and gives it to the open console.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    /// <param name="layout">The layout, or null to use each monitor of the host.</param>
+    public void SetMonitorLayout(VmItemViewModel vm, MonitorLayout? layout) => vm.Host?.SetMonitorLayout(vm, layout);
 
     /// <summary>
     /// Adds the saved hosts to the library and connects to all of them at the same time.

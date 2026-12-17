@@ -4,6 +4,8 @@ name: usb
 # A pull request runs them only when the library, its tests or this file change.
 # A push to main always runs them.
 on:
+  # all-tests.yml calls this workflow for nightly builds and releases.
+  workflow_call:
   push:
     branches: [main]
   pull_request:
