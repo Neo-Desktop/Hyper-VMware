@@ -56,7 +56,7 @@ The main window has these parts:
 1. Click the Home tab.
 2. Read the list under "Virtual Machines".
 
-The list shows the name, state, generation (with the firmware type: BIOS for generation 1, UEFI for generation 2), processors, memory, uptime, health and configuration version. The list refreshes automatically each 5 seconds.
+The list shows the name, state, generation (with the firmware type: BIOS for generation 1, UEFI for generation 2), processors, memory and uptime. The tab of each virtual machine shows the health and the configuration version. The list refreshes automatically each 5 seconds.
 
 ### 4.2 Open a virtual machine
 

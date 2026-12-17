@@ -92,13 +92,11 @@
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
-                            <GridViewColumn Header="State" Width="125" DisplayMemberBinding="{Binding StateText}" />
-                            <GridViewColumn Header="Generation" Width="140" DisplayMemberBinding="{Binding GenerationText}" />
-                            <GridViewColumn Header="Processors" Width="75" DisplayMemberBinding="{Binding ProcessorText}" />
-                            <GridViewColumn Header="Memory" Width="115" DisplayMemberBinding="{Binding MemoryText}" />
-                            <GridViewColumn Header="Uptime" Width="95" DisplayMemberBinding="{Binding UptimeText}" />
-                            <GridViewColumn Header="Health" Width="70" DisplayMemberBinding="{Binding Health}" />
-                            <GridViewColumn Header="Version" Width="65" DisplayMemberBinding="{Binding ConfigurationVersion}" />
+                            <GridViewColumn Header="State" Width="115" DisplayMemberBinding="{Binding StateText}" />
+                            <GridViewColumn Header="Generation" Width="130" DisplayMemberBinding="{Binding GenerationText}" />
+                            <GridViewColumn Header="CPUs" Width="50" DisplayMemberBinding="{Binding ProcessorText}" />
+                            <GridViewColumn Header="Memory" Width="105" DisplayMemberBinding="{Binding MemoryText}" />
+                            <GridViewColumn Header="Uptime" Width="85" DisplayMemberBinding="{Binding UptimeText}" />
                         </GridView>
                     </ListView.View>
                 </ListView>
@@ -197,11 +195,13 @@
                             <Grid>
                                 <Image Source="{Binding Screenshot}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
                                        Visibility="{Binding HasScreenshot, Converter={StaticResource BoolToVisibility}}" />
-                                <Rectangle Fill="#99000000" Visibility="{Binding HasScreenshot, Converter={StaticResource BoolToVisibility}}" />
-                                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <Rectangle Fill="#55000000" Visibility="{Binding HasScreenshot, Converter={StaticResource BoolToVisibility}}" />
+                                <Border Background="#B0000000" CornerRadius="4" Padding="16,10" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <StackPanel>
                                     <Ellipse Width="14" Height="14" Fill="{Binding State, Converter={StaticResource StateToBrush}}" HorizontalAlignment="Center" />
                                     <TextBlock Text="{Binding StateText}" Foreground="#F0F0F0" FontSize="14" Margin="0,8,0,0" HorizontalAlignment="Center" />
                                 </StackPanel>
+                                </Border>
                             </Grid>
                         </Border>
 
