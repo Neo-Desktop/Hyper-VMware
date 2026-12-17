@@ -1,0 +1,415 @@
+using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
+using System.Windows.Threading;
+using HyperVmware.Displays;
+using HyperVmware.Services;
+
+namespace HyperVmware.Consoles;
+
+/// <summary>
+/// The settings of one Remote Desktop connection that can change from one connection to the next.
+/// </summary>
+/// <param name="SmartSizing">True to scale the remote display to the size of the control.</param>
+/// <param name="Monitors">
+/// The client monitors for a full-screen session with more than one monitor, or null for one monitor.
+/// The endpoint must support Remote Desktop features (see <see cref="RdpEndpoint.SupportsRemoteDesktopFeatures"/>).
+/// </param>
+/// <param name="StartFullScreen">True to start the session in full screen.</param>
+/// <param name="RemoteProgramMode">True for a RemoteApp session: the control shows no desktop, only the windows of the programs.</param>
+public sealed record RdpSessionOptions(
+    bool SmartSizing = true,
+    MonitorLayout? Monitors = null,
+    bool StartFullScreen = false,
+    bool RemoteProgramMode = false);
+
+/// <summary>
+/// Drives one Remote Desktop ActiveX control (mstscax.dll): it sets the properties, connects, disconnects
+/// and reads the connection state. The live console and the Unity mode session both use this class,
+/// so that the settings of the control are in one location.
+/// </summary>
+/// <remarks>
+/// The application calls the scriptable members of the control through <c>dynamic</c> (IDispatch) and the
+/// non-scriptable members through the declarations in <c>RdpInterop.cs</c>.
+/// </remarks>
+[SupportedOSPlatform("windows")]
+internal sealed class RdpClientDriver : IDisposable
+{
+    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(500);
+
+    private readonly HostConnection _connection;
+    private readonly DispatcherTimer _poll;
+    private ConsoleState _state;
+    private bool _connectPending;
+    private bool _wasConnected;
+    private bool _wasFullScreen;
+    private bool _disposed;
+
+    /// <summary>
+    /// Makes the driver and its control. The ActiveX control is made when the control gets a window handle.
+    /// </summary>
+    /// <param name="connection">The Hyper-V host and its credentials.</param>
+    /// <param name="endpoint">The first endpoint. <see cref="Endpoint"/> can change it before each connection.</param>
+    public RdpClientDriver(HostConnection connection, RdpEndpoint endpoint)
+    {
+        _connection = connection;
+        Endpoint = endpoint;
+        Control = new RdpAxHost { Dock = System.Windows.Forms.DockStyle.Fill };
+        Control.HandleCreated += (_, _) => Control.BeginInvoke((Action)TryConnectPending);
+        _poll = new DispatcherTimer { Interval = PollInterval };
+        _poll.Tick += (_, _) => Poll();
+    }
+
+    /// <summary>Occurs when <see cref="State"/> or <see cref="ErrorText"/> changes.</summary>
+    public event EventHandler? StateChanged;
+
+    /// <summary>Occurs once for each connection, when the session is connected.</summary>
+    public event EventHandler? Connected;
+
+    /// <summary>Occurs when the control leaves its own full-screen mode.</summary>
+    public event EventHandler? FullScreenExited;
+
+    /// <summary>The Windows Forms control that hosts the ActiveX control.</summary>
+    public RdpAxHost Control { get; }
+
+    /// <summary>The address and the protocol of the next connection.</summary>
+    public RdpEndpoint Endpoint { get; set; }
+
+    /// <summary>The settings of the next connection.</summary>
+    public RdpSessionOptions Options { get; set; } = new();
+
+    /// <summary>The connection state.</summary>
+    public ConsoleState State => _state;
+
+    /// <summary>The last connection error, or null.</summary>
+    public string? ErrorText { get; private set; }
+
+    /// <summary>
+    /// Starts the connection with <see cref="Endpoint"/> and <see cref="Options"/>. When the ActiveX control
+    /// does not exist yet, the connection starts when it exists. The method returns at once.
+    /// </summary>
+    public void Connect()
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ErrorText = null;
+        SetState(ConsoleState.Connecting);
+        _connectPending = true;
+        TryConnectPending();
+    }
+
+    /// <summary>
+    /// Stops the connection. The control stays, so <see cref="Connect"/> can start again.
+    /// </summary>
+    public void Disconnect()
+    {
+        _connectPending = false;
+        _poll.Stop();
+        try
+        {
+            if (Control.Ocx is { } ocx)
+            {
+                dynamic client = ocx;
+                if ((int)client.Connected != 0)
+                {
+                    client.Disconnect();
+                }
+            }
+        }
+        catch (COMException)
+        {
+        }
+
+        SetState(ConsoleState.Disconnected);
+    }
+
+    /// <summary>
+    /// Starts a pending connection when the ActiveX control exists. The control exists only after the
+    /// host element is in a window, so the first try can be too early. The caller tries again later.
+    /// </summary>
+    public void TryConnectPending()
+    {
+        if (!_connectPending || _disposed || Control.Ocx is not { } ocx)
+        {
+            return;
+        }
+
+        _connectPending = false;
+        try
+        {
+            Configure(ocx);
+            _wasConnected = false;
+            _wasFullScreen = Options.StartFullScreen;
+            ((dynamic)ocx).Connect();
+            _poll.Start();
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException or ArgumentException)
+        {
+            ErrorText = ex.Message;
+            SetState(ConsoleState.Disconnected);
+        }
+    }
+
+    /// <summary>
+    /// Sends Ctrl+Alt+Del to the guest: the scan codes for Ctrl, Alt and Delete, down in that order,
+    /// then up in the opposite order.
+    /// </summary>
+    public void SendCtrlAltDel()
+    {
+        if (Control.Ocx is not IMsRdpClientNonScriptable5 keys)
+        {
+            return;
+        }
+
+        const int Ctrl = 0x1D, Alt = 0x38, Delete = 0x53;
+        const short Down = 0, Up = -1;
+        Control.Focus();
+        keys.SendKeys(6, [Down, Down, Down, Up, Up, Up], [Ctrl, Alt, Delete, Delete, Alt, Ctrl]);
+    }
+
+    /// <summary>
+    /// Changes the scale mode of a connected session.
+    /// </summary>
+    /// <param name="stretch">True to fit the control, false for the real size.</param>
+    public void SetSmartSizing(bool stretch)
+    {
+        Options = Options with { SmartSizing = stretch };
+        if (Control.Ocx is { } ocx)
+        {
+            ((dynamic)ocx).AdvancedSettings9.SmartSizing = stretch;
+        }
+    }
+
+    /// <summary>
+    /// Puts a connected session in the full-screen mode of the control, on the monitor of the window.
+    /// The connection bar has a restore button. Ctrl+Alt+Break also goes back.
+    /// </summary>
+    /// <param name="title">The title of the full-screen window.</param>
+    public void EnterFullScreen(string title)
+    {
+        if (Control.Ocx is not { } ocx)
+        {
+            return;
+        }
+
+        dynamic client = ocx;
+        client.FullScreenTitle = title;
+        client.FullScreen = true;
+        _wasFullScreen = true;
+    }
+
+    /// <summary>
+    /// Starts a program in a connected RemoteApp session.
+    /// </summary>
+    /// <param name="program">The program.</param>
+    /// <returns>Null when the request is sent, otherwise the error text.</returns>
+    public string? StartRemoteProgram(SeamlessProgram program)
+    {
+        if (Control.Ocx is not { } ocx || _state != ConsoleState.Connected)
+        {
+            return "The Unity session is not connected.";
+        }
+
+        try
+        {
+            dynamic remote = ((dynamic)ocx).RemoteProgram;
+            remote.ServerStartProgram(
+                program.ExecutablePath,
+                string.Empty,
+                program.WorkingDirectory,
+                program.ExpandPath,
+                program.Arguments,
+                program.ExpandArguments);
+            return null;
+        }
+        catch (COMException ex)
+        {
+            return ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// Disconnects and releases the control.
+    /// </summary>
+    public void Dispose()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        Disconnect();
+        _disposed = true;
+        Control.Dispose();
+    }
+
+    /// <summary>
+    /// Sets the properties of the control for <see cref="Endpoint"/> and <see cref="Options"/>.
+    /// For the Hyper-V console, these are the same settings as VMConnect.exe uses.
+    /// </summary>
+    /// <param name="ocx">The ActiveX control object.</param>
+    private void Configure(object ocx)
+    {
+        RdpEndpoint endpoint = Endpoint;
+        RdpSessionOptions options = Options;
+        dynamic client = ocx;
+        client.Server = endpoint.Server;
+        client.ConnectingText = "Connecting to the virtual machine...";
+        client.DisconnectedText = "Disconnected.";
+
+        dynamic advanced = client.AdvancedSettings9;
+        advanced.RDPPort = endpoint.Port;
+        advanced.PCB = endpoint.Pcb ?? string.Empty;
+        if (endpoint.AuthenticationServiceClass is { } serviceClass)
+        {
+            advanced.AuthenticationServiceClass = serviceClass;
+        }
+
+        advanced.AuthenticationLevel = endpoint.Kind == RdpSessionKind.GuestNetwork ? 2 : 0;
+        advanced.SmartSizing = options.SmartSizing && !options.RemoteProgramMode;
+        advanced.RelativeMouseMode = endpoint.Kind == RdpSessionKind.Basic;
+        advanced.EnableAutoReconnect = true;
+        advanced.ContainerHandledFullScreen = 0;
+        advanced.DisplayConnectionBar = true;
+        advanced.ConnectionBarShowRestoreButton = true;
+
+        // An enhanced session gives the guest the clipboard of the host, as VMConnect.exe does.
+        advanced.RedirectClipboard = endpoint.SupportsRemoteDesktopFeatures;
+
+        var nonScriptable = (IMsRdpClientNonScriptable5)ocx;
+        nonScriptable.SetEnableCredSspSupport(true);
+        nonScriptable.SetNegotiateSecurityLayer(endpoint.NegotiateSecurityLayer);
+
+        var extended = (IMsRdpExtendedSettings)ocx;
+        object disableDelegation = endpoint.UsesHostCredentials;
+        extended.SetProperty("DisableCredentialsDelegation", ref disableDelegation);
+
+        ConfigureMonitors(client, nonScriptable, extended, endpoint, options);
+        ((dynamic)client.RemoteProgram).RemoteProgramMode = options.RemoteProgramMode;
+        ConfigureCredentials(client, nonScriptable, endpoint);
+    }
+
+    /// <summary>
+    /// Sets the monitors and the full-screen mode of the next connection.
+    /// </summary>
+    /// <param name="client">The control, through IDispatch.</param>
+    /// <param name="nonScriptable">The non-scriptable interface of the control.</param>
+    /// <param name="extended">The extended settings of the control.</param>
+    /// <param name="endpoint">The endpoint.</param>
+    /// <param name="options">The session settings.</param>
+    private static void ConfigureMonitors(
+        dynamic client,
+        IMsRdpClientNonScriptable5 nonScriptable,
+        IMsRdpExtendedSettings extended,
+        RdpEndpoint endpoint,
+        RdpSessionOptions options)
+    {
+        bool multimon = options.Monitors is { IsMultiMonitor: true } && endpoint.SupportsRemoteDesktopFeatures;
+        nonScriptable.SetUseMultimon(multimon);
+        if (multimon)
+        {
+            object selected = options.Monitors!.ToSelectedMonitorsText();
+            extended.SetProperty("SelectedMonitors", ref selected);
+        }
+
+        client.FullScreen = options.StartFullScreen;
+    }
+
+    /// <summary>
+    /// Sets the credentials. A remote Hyper-V host with explicit credentials uses them. A local host uses the
+    /// current Windows account. A connection to the guest network address asks the user for guest credentials.
+    /// </summary>
+    /// <param name="client">The control, through IDispatch.</param>
+    /// <param name="nonScriptable">The non-scriptable interface of the control.</param>
+    /// <param name="endpoint">The endpoint.</param>
+    private void ConfigureCredentials(dynamic client, IMsRdpClientNonScriptable5 nonScriptable, RdpEndpoint endpoint)
+    {
+        if (!endpoint.UsesHostCredentials || _connection.IsLocal || string.IsNullOrEmpty(_connection.UserName))
+        {
+            nonScriptable.SetPromptForCredentials(!endpoint.UsesHostCredentials);
+            return;
+        }
+
+        string user = _connection.UserName;
+        int slash = user.IndexOf('\\');
+        if (slash > 0)
+        {
+            client.Domain = user[..slash];
+            user = user[(slash + 1)..];
+        }
+
+        client.UserName = user;
+        nonScriptable.SetPromptForCredentials(false);
+        if (!string.IsNullOrEmpty(_connection.Password))
+        {
+            nonScriptable.SetClearTextPassword(_connection.Password);
+        }
+    }
+
+    /// <summary>
+    /// Reads the state of the control and raises the events. The control property Connected is
+    /// 0 (no), 1 (yes) or 2 (connecting).
+    /// </summary>
+    private void Poll()
+    {
+        if (Control.Ocx is not { } ocx)
+        {
+            return;
+        }
+
+        try
+        {
+            dynamic client = ocx;
+            int connected = (int)client.Connected;
+            ConsoleState state = connected switch
+            {
+                1 => ConsoleState.Connected,
+                2 => ConsoleState.Connecting,
+                _ => ConsoleState.Disconnected,
+            };
+
+            if (state == ConsoleState.Disconnected)
+            {
+                _poll.Stop();
+                int reason = (int)client.ExtendedDisconnectReason;
+                if (reason != 0)
+                {
+                    ErrorText = $"Remote Desktop disconnect reason {reason}.";
+                }
+            }
+
+            SetState(state);
+            if (state == ConsoleState.Connected && !_wasConnected)
+            {
+                _wasConnected = true;
+                Connected?.Invoke(this, EventArgs.Empty);
+            }
+
+            bool fullScreen = state == ConsoleState.Connected && (bool)client.FullScreen;
+            if (_wasFullScreen && !fullScreen && state == ConsoleState.Connected)
+            {
+                _wasFullScreen = false;
+                FullScreenExited?.Invoke(this, EventArgs.Empty);
+            }
+            else if (fullScreen)
+            {
+                _wasFullScreen = true;
+            }
+        }
+        catch (COMException ex)
+        {
+            ErrorText = ex.Message;
+            _poll.Stop();
+            SetState(ConsoleState.Disconnected);
+        }
+    }
+
+    /// <summary>
+    /// Changes the state and raises <see cref="StateChanged"/>. The event also occurs for the same state,
+    /// because <see cref="ErrorText"/> can change.
+    /// </summary>
+    /// <param name="state">The new state.</param>
+    private void SetState(ConsoleState state)
+    {
+        _state = state;
+        StateChanged?.Invoke(this, EventArgs.Empty);
+    }
+}

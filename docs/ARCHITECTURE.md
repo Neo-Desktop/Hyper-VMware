@@ -18,10 +18,12 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `src/HyperVmware/Models` | Data records: `VirtualMachine` and `VmState`. |
 | `src/HyperVmware/Services` | Hypervisor access: `IHyperVService`, `WmiHyperVService`, `DemoHyperVService` and `HostConnection`. |
 | `src/HyperVmware/ViewModels` | `MainViewModel`, `VmItemViewModel`, `HomeTabViewModel` and the MVVM helpers. |
-| `src/HyperVmware/Consoles` | Live consoles: `VmConsoleBase`, `RdpVmConsole`, `ThumbnailVmConsole`, the console factories and the `.rdp` file builder. |
+| `src/HyperVmware/Consoles` | Live consoles: `VmConsoleBase`, `RdpVmConsole`, `ThumbnailVmConsole`, `RdpClientDriver`, `SeamlessSession`, the console factories and the `.rdp` file builder. |
+| `src/HyperVmware/Displays` | Platform-neutral display logic: monitor layouts, Remote Desktop endpoints, Unity programs and the display settings store. |
 | `src/HyperVmware/Views` | Dialogs and windows, for example `ConnectDialog`, `RemoteAccessDialog` and `FullScreenWindow`. |
 | `src/HyperVmware/Converters` | WPF value converters. |
 | `src/HyperVmware/Themes` | `Workstation.xaml`: colors and styles. |
+| `tests/HyperVmware.Display.Tests` | Unit tests for `src/HyperVmware/Displays`. They run on Linux and Windows. |
 | `docs` | Documentation. |
 | `tools/Screenshot` | A tool that renders the main window in demo mode to PNG files. Run it on Windows: `dotnet run --project tools/Screenshot -- <folder>`. |
 
@@ -73,6 +75,18 @@ The application calls the scriptable members of the ActiveX control through `dyn
 
 `MainViewModel.UpdateConsoles` runs after each refresh and when a tab opens. A virtual machine has a console only when it is running and its tab is open. When the console disconnects without an error (for example, the guest restarts), the next refresh connects it again.
 
+`RdpClientDriver` drives one ActiveX control: it sets the properties for an `RdpEndpoint` and an `RdpSessionOptions`, connects, disconnects and reads the state. `RdpVmConsole` and `SeamlessSession` both use it, so the control settings are in one location.
+
+## 4.3 Unity mode and multiple monitors
+
+| Class | Function |
+|---|---|
+| `SeamlessSession` | Unity mode. An enhanced session (`PCB = <vm id>;EnhancedMode=1`) in RemoteApp mode. It starts the guest shell, so the guest taskbar and windows show on the host desktop. |
+| `MonitorLayout` | The host monitors for full screen. `RdpVmConsole` gives them to the guest with `UseMultimon` and the `SelectedMonitors` property of an enhanced session. |
+| `VmDisplaySettingsStore` | Keeps the layout and the recent Unity programs of each virtual machine. |
+
+The platform-neutral classes are in `src/HyperVmware/Displays`. The tests are in `tests/HyperVmware.Display.Tests`. For the full design, see [UNITY-AND-MONITORS.md](UNITY-AND-MONITORS.md).
+
 `RemoteConsoleFile` makes an `.rdp` file with `server port:i:2179` and `pcb:s:<vm id>`, so that other computers can connect to the console.
 
 ## 5. Connection
@@ -104,3 +118,5 @@ The service changes WMI errors to `HyperVServiceException`. The message tells th
 ## 8. Build check
 
 The GitHub Actions workflow `.github/workflows/build.yml` builds the solution on Windows for each push and pull request.
+
+The workflow `.github/workflows/display-tests.yml` runs `tests/HyperVmware.Display.Tests` on Linux. A pull request runs it only when the display logic or its tests change. A push to main always runs it.

@@ -5,15 +5,16 @@ namespace HyperVmware.Consoles;
 
 /// <summary>
 /// The non-scriptable interface of the Remote Desktop ActiveX control (mstscax.dll).
-/// The slot order is the same as the type library, from IMsTscNonScriptable to IMsRdpClientNonScriptable3.
+/// The slot order is the same as the type library, from IMsTscNonScriptable to IMsRdpClientNonScriptable5.
+/// Version 5 is on Windows 7 and later.
 /// Only the members that this application calls have correct parameter types. The other members are placeholders
 /// that keep the slot order. Do not call them.
 /// </summary>
 [ComImport]
-[Guid("B3378D90-0728-45C7-8ED7-B6159FB92219")]
+[Guid("4F6996D5-D7B1-412C-B0FF-063718566907")]
 [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
 [SupportedOSPlatform("windows")]
-internal interface IMsRdpClientNonScriptable3
+internal interface IMsRdpClientNonScriptable5
 {
     // IMsTscNonScriptable
 
@@ -97,6 +98,117 @@ internal interface IMsRdpClientNonScriptable3
     /// <summary>Sets whether CredSSP (Network Level Authentication) is on.</summary>
     /// <param name="value">True for the Hyper-V console.</param>
     void SetEnableCredSspSupport([MarshalAs(UnmanagedType.VariantBool)] bool value);
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot22();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot23();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot24();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot25();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot26();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot27();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot28();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot29();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot30();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot31();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot32();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot33();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot34();
+
+    // IMsRdpClientNonScriptable4
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot35();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot36();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot37();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot38();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot39();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot40();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot41();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot42();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot43();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot44();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot45();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot46();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot47();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot48();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot49();
+
+    /// <summary>Placeholder. Do not call.</summary>
+    void Slot50();
+
+    // IMsRdpClientNonScriptable5
+
+    /// <summary>Sets whether the control uses more than one client monitor. Set it before the connection starts.</summary>
+    /// <param name="value">True to use the monitors of the "SelectedMonitors" property, or each monitor when that property is not set.</param>
+    void SetUseMultimon([MarshalAs(UnmanagedType.VariantBool)] bool value);
+
+    /// <summary>Gets whether the control uses more than one client monitor.</summary>
+    /// <returns>True when the control uses more than one monitor.</returns>
+    [return: MarshalAs(UnmanagedType.VariantBool)]
+    bool GetUseMultimon();
+
+    /// <summary>Gets the number of monitors in the remote session.</summary>
+    /// <returns>The number of monitors.</returns>
+    uint GetRemoteMonitorCount();
+
+    /// <summary>Gets the bounding box of the monitors in the remote session.</summary>
+    /// <param name="left">The left edge.</param>
+    /// <param name="top">The top edge.</param>
+    /// <param name="right">The right edge.</param>
+    /// <param name="bottom">The bottom edge.</param>
+    void GetRemoteMonitorsBoundingBox(out int left, out int top, out int right, out int bottom);
 }
 
 /// <summary>

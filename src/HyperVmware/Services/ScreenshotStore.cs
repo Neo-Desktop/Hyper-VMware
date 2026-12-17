@@ -116,24 +116,10 @@ public sealed class ScreenshotStore
     }
 
     /// <summary>
-    /// Gives the file path for a screenshot. Characters that are not permitted in a file name are replaced.
+    /// Gives the file path for a screenshot.
     /// </summary>
     /// <param name="host">The host name.</param>
     /// <param name="vmId">The virtual machine GUID.</param>
     /// <returns>The full file path.</returns>
-    private string PathFor(string host, string vmId)
-    {
-        return Path.Combine(_root, Sanitize(host.ToLowerInvariant()), Sanitize(vmId.ToUpperInvariant()) + ".png");
-    }
-
-    /// <summary>
-    /// Replaces the characters that are not permitted in a file name with "_".
-    /// </summary>
-    /// <param name="name">The name.</param>
-    /// <returns>The safe name.</returns>
-    private static string Sanitize(string name)
-    {
-        char[] invalid = Path.GetInvalidFileNameChars();
-        return new string(name.Select(c => Array.IndexOf(invalid, c) >= 0 ? '_' : c).ToArray());
-    }
+    private string PathFor(string host, string vmId) => VmFilePath.For(_root, host, vmId, ".png");
 }

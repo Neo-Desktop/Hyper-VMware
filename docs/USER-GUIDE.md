@@ -102,6 +102,17 @@ The console bar has these controls:
 
 The console uses the same connection as the Hyper-V Virtual Machine Connection tool (VMConnect). If the Remote Desktop control is not on the computer (for example, on Server Core), the console shows a picture of the display each second. This picture is read-only. Demo mode also uses this picture console.
 
+The console bar also has these controls. For the details, see [Unity mode and multiple monitors](UNITY-AND-MONITORS.md).
+
+| Control | Function |
+|---|---|
+| Multiple monitors | Shows the console in full screen on the monitors of the display layout. The guest gets one monitor for each host monitor. |
+| Cycle button | Adds the next host monitor to the full screen. After all monitors, it goes back to one monitor. |
+| Settings button | Opens the Display Layout dialog. Select the host monitors and the guest primary monitor. |
+| Unity | Shows the programs of the guest as separate windows on the host desktop (Ctrl+Shift+U). |
+
+Multiple monitors and Unity mode use an enhanced session. The guest must support enhanced sessions. Unity mode also needs the script `windows\enable-unity.ps1` of the Guest Additions in the guest.
+
 ### 4.5 Connect to a console from another computer
 
 1. Select the virtual machine.
