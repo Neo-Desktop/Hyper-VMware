@@ -277,6 +277,12 @@
                                 <TextBlock Text="Connect from another computer..." />
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource LinkButton}" Click="OnCloneClick">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8C8;" Margin="0,0,8,0" />
+                                <TextBlock Text="Clone this virtual machine..." />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource LinkButton}" Command="{x:Static local:MainWindow.SnapshotManagerCommand}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE722;" Margin="0,0,8,0" />
@@ -463,6 +469,9 @@
                     <MenuItem Header="_Revert to Snapshot" Command="{x:Static local:MainWindow.RevertSnapshotCommand}" />
                     <Separator />
                     <MenuItem Header="Snapshot _Manager..." Command="{x:Static local:MainWindow.SnapshotManagerCommand}" />
+                </MenuItem>
+                <MenuItem Header="_Manage">
+                    <MenuItem Header="_Clone..." Click="OnCloneClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
                 </MenuItem>
                 <MenuItem Header="S_ettings..." Click="OnVmSettingsClick" InputGestureText="Ctrl+D" />
                 <Separator />

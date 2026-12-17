@@ -75,14 +75,16 @@ When an import fails, the application removes the planned virtual machine and th
 | Class | Function |
 |---|---|
 | `IVmTransferService` | The interface: `ExportAsync` and `ImportAsync`. |
-| `VmTransferServiceBase` | Checks the settings, sends the first and last progress values, and changes unexpected errors to `HyperVServiceException`. A subclass does only the hypervisor work. |
+| `VmTransferServiceBase` | Checks the settings. Its base class `HostOperationServiceBase` sends the first and last progress values, and changes unexpected errors to `HyperVServiceException`. A subclass does only the hypervisor work. |
 | `WmiVmTransferService` | The WMI implementation (see 5.2). |
 | `DemoVmTransferService` | Sample progress for `--demo`. It does not change files. |
+| `Services/Wmi/WmiHostSession` | The WMI connections, queries and file operations on the host. The clone service also uses it. |
+| `Services/Wmi/WmiPlannedImport` | Makes the virtual machine through a planned system (section 5.2). `FullCopyDiskProvisioner` copies the disks. |
 | `Services/Wmi/WmiConnector` | Makes WMI connections with the same options and messages as `WmiHyperVService`. |
 | `Services/Wmi/WmiMethodRunner` | Calls a Hyper-V method, waits for its `Msvm_ConcreteJob`, sends the progress and stops the job on cancel. |
 | `Services/Wmi/WmiText` | WQL quotes and CIM-XML reads. It does not use WMI, so the unit tests can test it. |
-| `TransferDialogViewModelBase` | Runs the operation, shows the progress and errors, and lets the user stop it. `ExportDialogViewModel` and `ImportDialogViewModel` give the settings. |
-| `TransferDialogWindow`, `TransferFooter` | The common window behavior and the common bottom part of the two dialogs. |
+| `OperationDialogViewModelBase`, `TransferDialogViewModelBase` | Run the operation, show the progress and errors, and let the user stop it. `ExportDialogViewModel` and `ImportDialogViewModel` give the settings. |
+| `TransferDialogWindow`, `TransferFooter`, `OperationStatusPanel` | The common window behavior and the common bottom part of the dialogs. |
 
 `App.CreateTransferService` selects the demo or the WMI service. `MainWindow.Transfer.cs` opens the dialogs.
 

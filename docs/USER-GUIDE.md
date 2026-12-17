@@ -213,6 +213,14 @@ You can share host folders with a virtual machine, drop files on its console or 
 
 For the procedures and the limits, see [SNAPSHOTS.md](SNAPSHOTS.md).
 
+### 4.21 Clone a virtual machine
+
+1. Select the virtual machine, then click VM > Manage > Clone. You can also click "Clone this virtual machine..." on its tab.
+2. Select the clone source (the current state or a snapshot), the clone type (linked or full), the name and the location.
+3. Click Finish.
+
+A linked clone is fast and small, but it needs the source and its snapshot. A full clone is a complete copy. For the procedure, the rules for linked clones and the limits, see [CLONE.md](CLONE.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |
