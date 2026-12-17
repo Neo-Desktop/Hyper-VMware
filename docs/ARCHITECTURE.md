@@ -24,11 +24,10 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `src/HyperVmware/Consoles` | Live consoles: `VmConsoleBase`, `RdpVmConsole`, `ThumbnailVmConsole`, the console factories and the `.rdp` file builder. |
 | `src/HyperVmware/Views` | Dialogs and windows, for example `ConnectDialog`, `RemoteAccessDialog` and `FullScreenWindow`. |
 | `src/HyperVmware/Converters` | WPF value converters. |
-| `src/HyperVmware/Models/Settings` | The settings records of the settings dialog: `VmHardwareSettings` and its parts. |
+| `src/HyperVmware/Models/Settings` | The settings records of the settings dialog: `VmHardwareSettings` and its parts, for example `SecuritySettings`. |
 | `src/HyperVmware/Services/Settings` | `IVmSettingsService`, `WmiVmSettingsService`, `DemoVmSettingsService` and `VmSettingsChangePlan`. |
 | `src/HyperVmware/ViewModels/Settings` | The settings dialog view model, the editor and one view model for each page. |
 | `src/HyperVmware/Views/Settings` | `VmSettingsDialog` and the page templates. |
-| `tests/HyperVmware.Settings.Tests` | Unit tests for the settings dialog. They compile the WPF-free source files directly, so they run on Windows and Linux. |
 | `src/HyperVmware/Themes` | `Workstation.xaml`: colors and styles. |
 | `src/HyperVmware/Networking` | Virtual network model and logic without WPF or WMI. See [NETWORK-EDITOR.md](NETWORK-EDITOR.md). |
 | `src/HyperVmware.GuestAdditions` | `GuestAdditionsImage`: writes the Guest Additions ISO image. This library does not need Windows. |
@@ -124,7 +123,17 @@ Export and import use a separate service, `IVmTransferService`, with a WMI and a
 
 The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions CD into the DVD drive of a virtual machine. `GuestAdditionsViewModel` holds the command. `App` gives it the service factory and a `MessageBoxPrompt` (`IUserPrompt`). For the details, see [GUEST-ADDITIONS.md](GUEST-ADDITIONS.md).
 
-## 10. Virtual machine settings
+## 10. Build check
+
+| Workflow | Runs | Work |
+|---|---|---|
+| `build.yml` | Each push to main, and each pull request that changes more than documentation | Builds the solution, runs the `HyperVmware.Tests` unit tests on Windows, and uploads demo screenshots. |
+| `guest-additions.yml` | Pull requests that change the Guest Additions, and each push to main | Runs the ISO tests, the ISO tool, ShellCheck and PSScriptAnalyzer. |
+| `release.yml` | Each published release, or by hand | Writes the Guest Additions ISO and its checksum, and attaches them to the release. |
+| `test.yml` | Pull requests that change `src/HyperVmware/Networking` or its tests, and each push to main | Runs the `Networking` unit tests on Linux. |
+| `library-tests.yml` | Pull requests that change `src/HyperVmware/Library` or its tests, and each push to main | Runs the library unit tests on Linux. |
+
+## 11. Virtual machine settings
 
 The settings dialog has four layers:
 
@@ -139,12 +148,14 @@ The WMI service uses the WMI connection of `WmiHyperVService`. The service calls
 
 For the user procedures, see [VM-SETTINGS.md](VM-SETTINGS.md).
 
-## 11. Build check
+## 12. Encryption and shielding
 
-| Workflow | Runs | Work |
+| Part | Class | Function |
 |---|---|---|
-| `build.yml` | Each push to main, and each pull request that changes more than documentation | Builds the solution, runs the `HyperVmware.Tests` and `HyperVmware.Settings.Tests` unit tests on Windows, and uploads demo screenshots. |
-| `guest-additions.yml` | Pull requests that change the Guest Additions, and each push to main | Runs the ISO tests, the ISO tool, ShellCheck and PSScriptAnalyzer. |
-| `release.yml` | Each published release, or by hand | Writes the Guest Additions ISO and its checksum, and attaches them to the release. |
-| `test.yml` | Pull requests that change `src/HyperVmware/Networking` or its tests, and each push to main | Runs the `Networking` unit tests on Linux. |
-| `library-tests.yml` | Pull requests that change `src/HyperVmware/Library` or its tests, and each push to main | Runs the library unit tests on Linux. |
+| Model | `SecuritySettings`, `KeyProtectorInfo`, `HostGuardianInfo` | The security values of one virtual machine, its key protector and the Host Guardian Service (HGS) client state of the host. `CreateLocalKeyProtector` asks the service for a new key protector. |
+| Model | `VmProtection`, `VmProtectionRules` | One rule for the protection level ("Not encrypted", "Encrypted", "Encrypted, restricted (shielded)"). The VM list and the dialog use it. |
+| WMI | `WmiHostGuardian` | Uses the HGS client namespace `root\Microsoft\Windows\Hgs`: `MSFT_HgsClientConfiguration.Get`, `MSFT_HgsKeyProtector.ConvertToByRawBytes` and `NewByGuardians`, `MSFT_HgsGuardian.NewByGenerateCertificates`. |
+| WMI | `WmiVmSettingsService` | Reads `Msvm_SecuritySettingData` and `Msvm_SecurityService.GetKeyProtector`. Writes with `SetKeyProtector`, then `ModifySecuritySettings`. |
+| View model | `SecurityPageViewModel` | The Access Control page. |
+
+`WmiHyperVService` reads `Msvm_SecuritySettingData` once for each refresh, in the same way as the memory settings. A host without the class gives "Not encrypted" for all virtual machines. The HGS calls occur only when the settings dialog opens or applies. For the details, see [VM-ENCRYPTION.md](VM-ENCRYPTION.md).

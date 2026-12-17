@@ -493,17 +493,52 @@
         </StackPanel>
     </DataTemplate>
 
-    <!-- Security. -->
+    <!-- Access Control: encryption and restrictions, as in VMware Workstation. -->
     <DataTemplate DataType="{x:Type s:SecurityPageViewModel}">
         <StackPanel>
-            <GroupBox Header="Trusted Platform Module" Style="{StaticResource Group}">
+            <GroupBox Header="Encryption" Style="{StaticResource Group}">
                 <StackPanel>
-                    <CheckBox Content="Enable Trusted Platform Module (TPM 2.0)" IsChecked="{Binding TpmEnabled}" />
-                    <TextBlock Style="{StaticResource Note}" Text="Windows 11 needs a TPM. Hyper-V needs a key protector for the virtual machine before it can turn on the TPM." />
+                    <DockPanel Margin="0,0,0,4">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button Content="_Encrypt" Command="{Binding EncryptCommand}" MinWidth="110" Padding="8,2" Margin="6,0,0,0" />
+                            <Button Content="_Remove Encryption" Command="{Binding RemoveEncryptionCommand}" MinWidth="110" Padding="8,2" Margin="6,0,0,0" />
+                        </StackPanel>
+                        <TextBlock Style="{StaticResource FieldLabel}">
+                            <Run Text="This virtual machine is:" />
+                            <Run Text="{Binding EncryptionText, Mode=OneWay}" FontWeight="SemiBold" />
+                        </TextBlock>
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="Encrypt turns on the virtual TPM and encrypts the saved state and the live migration traffic. The guest can then use BitLocker to encrypt its disks." />
+                    <CheckBox Content="Enable Trusted Platform Module (TPM 2.0)" IsChecked="{Binding TpmEnabled}" IsEnabled="{Binding CanEditEncryptionParts}" />
+                    <CheckBox Content="Encrypt the saved state and the live migration traffic" IsChecked="{Binding EncryptStateAndMigration}" IsEnabled="{Binding CanEditEncryptionParts}" />
                 </StackPanel>
             </GroupBox>
-            <GroupBox Header="Encryption" Style="{StaticResource Group}">
-                <CheckBox Content="Encrypt the saved state and the live migration traffic" IsChecked="{Binding EncryptStateAndMigration}" />
+            <GroupBox Header="Key protector" Style="{StaticResource Group}">
+                <StackPanel>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="_Add Key Protector" Command="{Binding AddKeyProtectorCommand}" MinWidth="110" Padding="8,2" Margin="6,0,0,0" />
+                        <TextBlock Text="{Binding KeyProtectorText}" Style="{StaticResource FieldLabel}" TextWrapping="Wrap" />
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding HostText}" />
+                    <TextBlock Style="{StaticResource Note}" Text="Hyper-V keeps the keys of the TPM in the key protector. To start the virtual machine on a different host, that host must have the owner guardian or be a guarded host." />
+                </StackPanel>
+            </GroupBox>
+            <GroupBox Header="Restrictions" Style="{StaticResource Group}">
+                <StackPanel>
+                    <CheckBox Content="Enable restrictions (shielded virtual machine)" IsChecked="{Binding Shielded}" />
+                    <TextBlock Style="{StaticResource Note}" Text="A shielded virtual machine blocks the console, PowerShell Direct, the debugger and some integration services. Connect to the guest with Remote Desktop over the network. Shielding also needs secure boot, the TPM and the state encryption." />
+                    <TextBlock Text="{Binding ShieldingWarning}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ShieldingWarning}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                </StackPanel>
             </GroupBox>
         </StackPanel>
     </DataTemplate>

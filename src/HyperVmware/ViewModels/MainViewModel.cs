@@ -275,7 +275,8 @@ public sealed class MainViewModel : ObservableObject
     {
         foreach (VmItemViewModel vm in VirtualMachines)
         {
-            bool wanted = vm.IsRunning && Tabs.Contains(vm);
+            // A shielded virtual machine blocks the console connection, so the tab shows the summary.
+            bool wanted = vm.IsRunning && !vm.IsShielded && Tabs.Contains(vm);
             if (wanted && vm.Console is null)
             {
                 OpenConsole(vm);

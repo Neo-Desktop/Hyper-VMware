@@ -174,6 +174,15 @@ public sealed class VmItemViewModel : ObservableObject, ILibrarySearchable
         }
     }
 
+    /// <summary>The encryption state as text, for example "Encrypted". VMware shows the same text in the VM details.</summary>
+    public string ProtectionText => VmProtectionRules.Text(_model.Protection);
+
+    /// <summary>True when the virtual machine is encrypted or shielded. The library shows a lock on its icon.</summary>
+    public bool IsProtected => _model.Protection != VmProtection.None;
+
+    /// <summary>True when the virtual machine is shielded. The host blocks its console.</summary>
+    public bool IsShielded => _model.Protection == VmProtection.Shielded;
+
     /// <summary>The health text.</summary>
     public string Health => string.IsNullOrEmpty(_model.Health) ? "-" : _model.Health;
 
