@@ -1,3 +1,4 @@
+using System.IO;
 using HyperVmware.Sharing;
 using HyperVmware.Sharing.Protocol;
 
