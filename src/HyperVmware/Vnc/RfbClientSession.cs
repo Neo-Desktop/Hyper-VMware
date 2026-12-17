@@ -419,7 +419,32 @@ internal sealed class RfbClientSession
     private async Task SendUpdateAsync(
         VmFrame frame, List<(int X, int Y, int W, int H)> rects, RfbPixelFormat format, int encoding, bool announceSize, CancellationToken ct)
     {
-        using var message = new MemoryStream();
+        using MemoryStream message = BuildUpdate(frame, rects, format, encoding, announceSize);
+        await _writeLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            message.Position = 0;
+            await message.CopyToAsync(_stream, ct).ConfigureAwait(false);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Builds one FramebufferUpdate message in memory.
+    /// </summary>
+    /// <param name="frame">The frame.</param>
+    /// <param name="rects">The rectangles to send. Can be empty.</param>
+    /// <param name="format">The client pixel format.</param>
+    /// <param name="encoding">Raw or Zlib.</param>
+    /// <param name="announceSize">True to send a DesktopSize rectangle first.</param>
+    /// <returns>The message bytes.</returns>
+    private MemoryStream BuildUpdate(
+        VmFrame frame, List<(int X, int Y, int W, int H)> rects, RfbPixelFormat format, int encoding, bool announceSize)
+    {
+        var message = new MemoryStream();
         Span<byte> header = stackalloc byte[12];
         header[0] = 0;
         header[1] = 0;
@@ -455,16 +480,7 @@ internal sealed class RfbClientSession
             }
         }
 
-        await _writeLock.WaitAsync(ct).ConfigureAwait(false);
-        try
-        {
-            message.Position = 0;
-            await message.CopyToAsync(_stream, ct).ConfigureAwait(false);
-        }
-        finally
-        {
-            _writeLock.Release();
-        }
+        return message;
     }
 
     /// <summary>
