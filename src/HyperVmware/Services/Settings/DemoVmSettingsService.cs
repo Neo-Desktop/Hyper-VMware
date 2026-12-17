@@ -59,12 +59,36 @@ public sealed class DemoVmSettingsService : IVmSettingsService
 
         // A short delay, so that the busy state of the dialog is visible.
         await Task.Delay(300, cancellationToken).ConfigureAwait(false);
+        CheckSecurity(edited.Security);
 
         lock (_lock)
         {
             _store[edited.VmId] = Realize(edited);
         }
     }
+
+    /// <summary>
+    /// Refuses the security changes that Hyper-V refuses: a TPM or shielding without a key protector.
+    /// </summary>
+    /// <param name="security">The edited security settings.</param>
+    /// <exception cref="HyperVServiceException">The change needs a key protector.</exception>
+    private static void CheckSecurity(SecuritySettings security)
+    {
+        if ((security.TpmEnabled || security.Shielded) && !security.HasKeyProtector)
+        {
+            throw new HyperVServiceException("Change the security settings failed: the virtual machine has no key protector.");
+        }
+    }
+
+    /// <summary>
+    /// Adds the requested local key protector, as the host does.
+    /// </summary>
+    /// <param name="security">The edited security settings.</param>
+    /// <returns>The security settings as the host keeps them.</returns>
+    private static SecuritySettings RealizeSecurity(SecuritySettings security) =>
+        security.CreateLocalKeyProtector
+            ? security with { KeyProtector = KeyProtectorInfo.NewLocal, CreateLocalKeyProtector = false }
+            : security;
 
     /// <summary>
     /// Changes the temporary identifiers of new devices to permanent identifiers, as the host does.
@@ -93,6 +117,7 @@ public sealed class DemoVmSettingsService : IVmSettingsService
 
         return edited with
         {
+            Security = RealizeSecurity(edited.Security),
             Controllers = edited.Controllers.Select(c => c with { Id = Fix(c.Id) }).ToList(),
             Drives = edited.Drives.Select(d => d with
             {
@@ -169,7 +194,7 @@ public sealed class DemoVmSettingsService : IVmSettingsService
             AutomaticActions = new AutomaticActionSettings(StartupAction.RestartIfPreviouslyRunning, 0, StopAction.Save),
             Checkpoints = new CheckpointSettings(CheckpointType.Production, false, root),
             Firmware = new FirmwareSettings(boot, gen2, SecureBootTemplates.MicrosoftWindows, true),
-            Security = new SecuritySettings(gen2 && vm.Name.Contains("Windows 11", StringComparison.Ordinal), false),
+            Security = DemoSecurity(gen2, vm.Protection),
             Processor = new ProcessorSettings(vm.ProcessorCount, 0, 100, 100, false, false, 0, false),
             Memory = new MemorySettings(vm.MemoryMB, vm.DynamicMemory, 512, vm.DynamicMemory ? vm.MemoryMB * 2 : 1048576, 20, 5000),
             IntegrationServices = Enum.GetValues<IntegrationServiceKind>()
@@ -189,6 +214,24 @@ public sealed class DemoVmSettingsService : IVmSettingsService
                 new ComPortSettings(Id("com1"), 1, string.Empty),
                 new ComPortSettings(Id("com2"), 2, string.Empty),
             },
+        };
+    }
+
+    /// <summary>
+    /// Makes the sample security settings. The host is in local mode, as on Windows 11.
+    /// An encrypted or shielded sample has a local key protector.
+    /// </summary>
+    /// <param name="gen2">True for a generation 2 virtual machine.</param>
+    /// <param name="protection">The protection level of the sample.</param>
+    /// <returns>The security settings.</returns>
+    private static SecuritySettings DemoSecurity(bool gen2, VmProtection protection)
+    {
+        bool encrypted = gen2 && protection != VmProtection.None;
+        return new SecuritySettings(encrypted, encrypted)
+        {
+            Shielded = gen2 && protection == VmProtection.Shielded,
+            KeyProtector = encrypted ? KeyProtectorInfo.NewLocal : KeyProtectorInfo.None,
+            Host = gen2 ? HostGuardianInfo.LocalMode : HostGuardianInfo.Unavailable,
         };
     }
 }

@@ -1,0 +1,15 @@
+[Unit]
+Description=Hyper-VMware guest agent (shared folders)
+Documentation=https://github.com/neo-desktop/hyper-vmware
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStartPre=-/sbin/modprobe hv_sock
+ExecStart=/usr/bin/python3 /usr/local/lib/hyper-vmware/hyper-vmware-agent daemon
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

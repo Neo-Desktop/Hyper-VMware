@@ -169,7 +169,7 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
                     ReadBool(vssd, "SecureBootEnabled"),
                     ReadString(vssd, "SecureBootTemplateId"),
                     ReadBool(vssd, "BIOSNumLock")),
-                Security = ReadSecurity(vssd),
+                Security = ReadSecurity(scope, vssd, generation),
                 Processor = processor,
                 Memory = memory,
                 IntegrationServices = parts.IntegrationServices.OrderBy(s => s.Kind).ToList(),
@@ -282,22 +282,55 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
     }
 
     /// <summary>
-    /// Reads the security settings (TPM and encryption).
+    /// Reads the security settings: TPM, encryption, shielding, the key protector and the HGS client state of the host.
     /// </summary>
+    /// <param name="scope">The connected WMI scope.</param>
     /// <param name="vssd">The system settings.</param>
+    /// <param name="generation">The generation. Generation 1 has no security settings.</param>
     /// <returns>The security settings. All values are false when the host has no security settings.</returns>
-    private static SecuritySettings ReadSecurity(ManagementObject vssd)
+    private static SecuritySettings ReadSecurity(ManagementScope scope, ManagementObject vssd, int generation)
     {
         using ManagementObjectCollection items = vssd.GetRelated("Msvm_SecuritySettingData");
         foreach (ManagementObject item in items)
         {
             using (item)
             {
-                return new SecuritySettings(ReadBool(item, "TpmEnabled"), ReadBool(item, "EncryptStateAndVmMigrationTraffic"));
+                var security = new SecuritySettings(ReadBool(item, "TpmEnabled"), ReadBool(item, "EncryptStateAndVmMigrationTraffic"))
+                {
+                    Shielded = ReadBool(item, "ShieldingRequested"),
+                };
+
+                // The key protector and the HGS client are only necessary for the Security page of generation 2.
+                return generation == 1 ? security : security with
+                {
+                    KeyProtector = WmiHostGuardian.Describe(scope, ReadKeyProtector(scope, item)),
+                    Host = WmiHostGuardian.ReadHost(scope),
+                };
             }
         }
 
         return new SecuritySettings(false, false);
+    }
+
+    /// <summary>
+    /// Reads the raw key protector of a virtual machine. Errors give null (no key protector).
+    /// </summary>
+    /// <param name="scope">The connected WMI scope.</param>
+    /// <param name="securitySettings">The Msvm_SecuritySettingData object of the virtual machine.</param>
+    /// <returns>The raw bytes, or null.</returns>
+    private static byte[]? ReadKeyProtector(ManagementScope scope, ManagementBaseObject securitySettings)
+    {
+        try
+        {
+            using ManagementObject service = Single(scope, "SELECT * FROM Msvm_SecurityService", "the security service");
+            using ManagementBaseObject output = Invoke(
+                scope, service, "GetKeyProtector", p => p["SecuritySettingData"] = Text(securitySettings), "Read the key protector", CancellationToken.None);
+            return output["KeyProtector"] as byte[];
+        }
+        catch (Exception ex) when (ex is ManagementException or System.Runtime.InteropServices.COMException or HyperVServiceException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

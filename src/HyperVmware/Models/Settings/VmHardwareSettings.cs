@@ -44,7 +44,7 @@ public sealed record VmHardwareSettings
     /// <summary>The firmware settings: boot order and secure boot.</summary>
     public required FirmwareSettings Firmware { get; init; }
 
-    /// <summary>The security settings: TPM and encryption.</summary>
+    /// <summary>The security settings: key protector, TPM, encryption and shielding. See SecuritySettings.cs.</summary>
     public required SecuritySettings Security { get; init; }
 
     /// <summary>The virtual processor settings.</summary>
@@ -149,13 +149,6 @@ public sealed record FirmwareSettings(IReadOnlyList<BootEntry> BootOrder, bool S
     /// <returns>The hash code.</returns>
     public override int GetHashCode() => HashCode.Combine(SecureBoot, NumLock, BootOrder.Count);
 }
-
-/// <summary>
-/// The security settings of a virtual machine.
-/// </summary>
-/// <param name="TpmEnabled">True when the virtual TPM is on. Generation 2 only.</param>
-/// <param name="EncryptStateAndMigration">True when the saved state and the live migration traffic are encrypted.</param>
-public sealed record SecuritySettings(bool TpmEnabled, bool EncryptStateAndMigration);
 
 /// <summary>
 /// The virtual processor settings.

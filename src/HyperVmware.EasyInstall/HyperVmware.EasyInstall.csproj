@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The Easy Install library. It has no Windows dependencies, so that the tests run on Linux.
+    It detects the guest operating system on an installer disc, writes the answer files and the
+    answer disc, and holds the steps that make a new virtual machine.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>HyperVmware.EasyInstall</RootNamespace>
+    <AssemblyName>HyperVmware.EasyInstall</AssemblyName>
+    <Product>Hyper-VMware</Product>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Read only: the installer discs. Windows discs use UDF, Linux discs use ISO 9660. -->
+    <PackageReference Include="LTRData.DiscUtils.Iso9660" Version="1.0.93" />
+    <PackageReference Include="LTRData.DiscUtils.Udf" Version="1.0.93" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HyperVmware.EasyInstall.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Host-guest sharing: shared folder settings, the Hyper-V socket address, the guest agent
+    protocol, the received-file writer and the drop planner. This library does not need Windows,
+    so its tests run on Linux in CI.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>HyperVmware.Sharing</RootNamespace>
+    <AssemblyName>HyperVmware.Sharing</AssemblyName>
+    <Product>Hyper-VMware</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HyperVmware.Sharing.Tests" />
+    <InternalsVisibleTo Include="SharingBenchmark" />
+  </ItemGroup>
+
+</Project>
