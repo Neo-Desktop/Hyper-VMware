@@ -262,6 +262,9 @@ public sealed class HardDiskPageViewModel : DrivePageViewModel
     /// <summary>The virtual size of the disk as text, for example "127 GB". A dash when not known.</summary>
     public string CapacityText => Drive.CapacityBytes > 0 ? SizeText.FromBytes(Drive.CapacityBytes) : "-";
 
+    /// <summary>True when the page shows the capacity: for a disk that exists. A new drive has no capacity yet.</summary>
+    public bool ShowsCapacity => !IsNew;
+
     /// <summary>True when the disk can expand: a disk that exists and has a file.</summary>
     public bool CanExpand => !IsNew && Drive.MediaPath.Length > 0 && Drive.CapacityBytes > 0;
 

@@ -205,7 +205,7 @@
     <!-- Hard disk. -->
     <DataTemplate DataType="{x:Type s:HardDiskPageViewModel}">
         <StackPanel>
-            <GroupBox Header="Disk information" Style="{StaticResource Group}">
+            <GroupBox Header="Disk information" Style="{StaticResource Group}" Visibility="{Binding ShowsCapacity, Converter={StaticResource BoolToVisibility}}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />

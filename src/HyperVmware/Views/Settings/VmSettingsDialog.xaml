@@ -23,7 +23,7 @@
 
             <!-- The columns of the device lists: icon, name and summary. Each list needs its own copy, so the view is not shared. -->
             <GridView x:Key="DeviceColumns" x:Shared="False">
-                <GridViewColumn Header="Device" Width="150">
+                <GridViewColumn Header="Device" Width="145">
                     <GridViewColumn.CellTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal">
@@ -36,7 +36,7 @@
                         </DataTemplate>
                     </GridViewColumn.CellTemplate>
                 </GridViewColumn>
-                <GridViewColumn Header="Summary" Width="150">
+                <GridViewColumn Header="Summary" Width="138">
                     <GridViewColumn.CellTemplate>
                         <DataTemplate>
                             <TextBlock Text="{Binding Summary}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Summary}" />
@@ -48,6 +48,7 @@
             <!-- The device lists. -->
             <Style x:Key="DeviceList" TargetType="ListView">
                 <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+                <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
                 <Setter Property="ItemContainerStyle">
                     <Setter.Value>
                         <Style TargetType="ListViewItem">

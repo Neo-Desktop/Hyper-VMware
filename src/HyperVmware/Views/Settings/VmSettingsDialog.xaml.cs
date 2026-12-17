@@ -21,6 +21,13 @@ public partial class VmSettingsDialog : Window
         InitializeComponent();
         _viewModel = viewModel;
         DataContext = viewModel;
+
+        // The two lists use copies of the same columns. The Options list shows settings, not devices.
+        if (OptionsList.View is GridView options)
+        {
+            options.Columns[0].Header = "Setting";
+        }
+
         Loaded += async (_, _) => await viewModel.LoadAsync();
     }
 
