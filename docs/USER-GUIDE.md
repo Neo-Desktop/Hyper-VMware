@@ -141,7 +141,7 @@ If the connection is good, the dialog closes and the application shows the virtu
 
 1. Push F9, or click View > Library.
 
-### 4.8 Change the settings of a virtual machine
+### 4.11 Change the settings of a virtual machine
 
 1. Select the virtual machine.
 2. Click VM > Settings, or push Ctrl+D.
@@ -149,6 +149,15 @@ If the connection is good, the dialog closes and the application shows the virtu
 4. Click OK.
 
 You can change memory, processors, hard disks, CD/DVD drives, network adapters, SCSI controllers, serial ports, firmware, secure boot, TPM, integration services, snapshots and the automatic start and stop actions. Some settings are read-only while the virtual machine is on. For all the settings, see [VM-SETTINGS.md](VM-SETTINGS.md).
+
+### 4.12 Encrypt or shield a virtual machine
+
+1. Shut down the virtual machine. It must be generation 2.
+2. Click VM > Settings, then the Options tab, then Access Control.
+3. Click Encrypt. To block the console and other host access too, select "Enable restrictions (shielded virtual machine)".
+4. Click OK.
+
+The library shows a lock on the icon of an encrypted virtual machine. The Home list and the Virtual Machine Details show the encryption state. For the details, see [VM-ENCRYPTION.md](VM-ENCRYPTION.md).
 
 ## 5. Troubleshooting
 
