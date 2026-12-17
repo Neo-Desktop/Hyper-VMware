@@ -117,6 +117,20 @@ The service changes WMI errors to `HyperVServiceException`. The message tells th
 
 Export and import use a separate service, `IVmTransferService`, with a WMI and a demo implementation. For the design and the WMI calls, see [EXPORT-IMPORT.md](EXPORT-IMPORT.md#5-design).
 
+## 8.1 Clone
+
+Full and linked clones use a separate service, `IVmCloneService`, with a WMI and a demo implementation. The clone and the transfer services share these parts:
+
+| Part | Function |
+|---|---|
+| `HostOperationServiceBase` | Path checks, progress start and end, error conversion. |
+| `Services/Wmi/WmiHostSession` | WMI connections, queries and file operations on the host. |
+| `Services/Wmi/WmiPlannedImport` | Planned-system import. `WmiPlannedClone` is a subclass for clones. |
+| `Services/Wmi/WmiDiskProvisioner` | `FullCopyDiskProvisioner` (import and full clone) and `DifferencingDiskProvisioner` (linked clone). |
+| `OperationDialogViewModelBase` | Runs one long operation with progress, errors and stop. `TransferDialogViewModelBase` and `WizardViewModelBase` are subclasses. |
+
+For the design and the WMI calls, see [CLONE.md](CLONE.md#6-design).
+
 ## 9. Guest Additions
 
 The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions CD into the DVD drive of a virtual machine. `GuestAdditionsViewModel` holds the command. `App` gives it the service factory and a `MessageBoxPrompt` (`IUserPrompt`). For the details, see [GUEST-ADDITIONS.md](GUEST-ADDITIONS.md).

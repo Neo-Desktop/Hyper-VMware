@@ -8,9 +8,9 @@ using Microsoft.Win32;
 namespace HyperVmware.Views;
 
 /// <summary>
-/// The base class of the Export and Import dialogs. It connects the window to a
-/// <see cref="TransferDialogViewModelBase"/>, keeps the window open while the operation runs,
-/// and gives the Browse helpers. The view model tells if Browse is possible (<see cref="TransferDialogViewModelBase.CanBrowse"/>).
+/// The base class of the Export and Import dialogs and the Clone wizard. It connects the window to an
+/// <see cref="OperationDialogViewModelBase"/>, keeps the window open while the operation runs,
+/// and gives the Browse helpers. The view model tells if Browse is possible (<see cref="OperationDialogViewModelBase.CanBrowse"/>).
 /// </summary>
 public abstract class TransferDialogWindow : Window
 {
@@ -26,14 +26,14 @@ public abstract class TransferDialogWindow : Window
     }
 
     /// <summary>The view model of the dialog.</summary>
-    protected TransferDialogViewModelBase? ViewModel { get; private set; }
+    protected OperationDialogViewModelBase? ViewModel { get; private set; }
 
     /// <summary>
     /// Connects the window to its view model. Call this in the constructor of the subclass,
     /// after InitializeComponent.
     /// </summary>
     /// <param name="viewModel">The view model.</param>
-    protected void Attach(TransferDialogViewModelBase viewModel)
+    protected void Attach(OperationDialogViewModelBase viewModel)
     {
         ViewModel = viewModel;
         DataContext = viewModel;
