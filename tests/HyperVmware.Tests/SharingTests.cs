@@ -10,7 +10,7 @@ namespace HyperVmware.Tests;
 /// </summary>
 public sealed class SharingTests : IDisposable
 {
-    private readonly string _folder = Path.Combine(Path.GetTempPath(), "hvmw-sharing-app-" + Guid.NewGuid().ToString("N"));
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), "hvmw-" + Guid.NewGuid().ToString("N")[..8]);
 
     /// <summary>Makes the temporary host folder.</summary>
     public SharingTests()
