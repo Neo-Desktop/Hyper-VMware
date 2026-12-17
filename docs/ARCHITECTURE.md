@@ -21,6 +21,11 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `src/HyperVmware/Consoles` | Live consoles: `VmConsoleBase`, `RdpVmConsole`, `ThumbnailVmConsole`, the console factories and the `.rdp` file builder. |
 | `src/HyperVmware/Views` | Dialogs and windows, for example `ConnectDialog`, `RemoteAccessDialog` and `FullScreenWindow`. |
 | `src/HyperVmware/Converters` | WPF value converters. |
+| `src/HyperVmware/Models/Settings` | The settings records of the settings dialog: `VmHardwareSettings` and its parts. |
+| `src/HyperVmware/Services/Settings` | `IVmSettingsService`, `WmiVmSettingsService`, `DemoVmSettingsService` and `VmSettingsChangePlan`. |
+| `src/HyperVmware/ViewModels/Settings` | The settings dialog view model, the editor and one view model for each page. |
+| `src/HyperVmware/Views/Settings` | `VmSettingsDialog` and the page templates. |
+| `tests/HyperVmware.Settings.Tests` | Unit tests for the settings dialog. They compile the WPF-free source files directly, so they run on Windows and Linux. |
 | `src/HyperVmware/Themes` | `Workstation.xaml`: colors and styles. |
 | `src/HyperVmware/Networking` | Virtual network model and logic without WPF or WMI. See [NETWORK-EDITOR.md](NETWORK-EDITOR.md). |
 | `src/HyperVmware.GuestAdditions` | `GuestAdditionsImage`: writes the Guest Additions ISO image. This library does not need Windows. |
@@ -116,15 +121,30 @@ Export and import use a separate service, `IVmTransferService`, with a WMI and a
 
 The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions CD into the DVD drive of a virtual machine. `GuestAdditionsViewModel` holds the command. `App` gives it the service factory and a `MessageBoxPrompt` (`IUserPrompt`). For the details, see [GUEST-ADDITIONS.md](GUEST-ADDITIONS.md).
 
-## 10. Snapshots
+## 10. Virtual machine settings
+
+The settings dialog has four layers:
+
+| Layer | Class | Function |
+|---|---|---|
+| Model | `VmHardwareSettings` | Immutable records for all the settings. A device that exists has its WMI path as identifier. A new device has an identifier that starts with `new:`. |
+| Plan | `VmSettingsChangePlan` | Compares the read copy and the edited copy. It finds changed sections and added, removed and changed devices by identifier, in linear time. |
+| Service | `IVmSettingsService` | `WmiVmSettingsService` reads with one association query (`Msvm_VirtualSystemSettingDataComponent`) and sends only the changes of the plan. `DemoVmSettingsService` keeps the changes in memory. `VmSettingsServiceFactory` selects the service for the connected host. |
+| View model | `VmSettingsEditor` and the pages | Each page derives from `SettingsPageViewModel` (or `DevicePageViewModel`, `DrivePageViewModel`). A page validates its values and adds them to a `VmSettingsBuilder`. |
+
+The WMI service uses the WMI connection of `WmiHyperVService`. The service calls the methods of `Msvm_VirtualSystemManagementService` (`ModifySystemSettings`, `ModifyResourceSettings`, `AddResourceSettings`, `RemoveResourceSettings`, `AddFeatureSettings`, `ModifyFeatureSettings`, `RemoveFeatureSettings`), `Msvm_SecurityService.ModifySecuritySettings` and `Msvm_ImageManagementService` (`CreateVirtualHardDisk`, `ResizeVirtualHardDisk`, `GetVirtualHardDiskSettingData`). It waits for each `Msvm_ConcreteJob`. The network adapter port features (VLAN, bandwidth, security, offload) use one table of `PortFeature` entries, so one code path adds, changes and removes all of them.
+
+For the user procedures, see [VM-SETTINGS.md](VM-SETTINGS.md).
+
+## 11. Snapshots
 
 Snapshots use a separate service, `ISnapshotService`, with a WMI and a demo implementation, and a pure tree and layout class, `SnapshotTree`. The files are in the `Snapshots` subfolders of `Models`, `Services`, `ViewModels` and `Views`. For the design and the WMI calls, see [SNAPSHOTS.md](SNAPSHOTS.md#4-design).
 
-## 11. Build check
+## 12. Build check
 
 | Workflow | Runs | Work |
 |---|---|---|
-| `build.yml` | Each push and pull request | Builds the solution and runs the `HyperVmware.Tests` unit tests on Windows. |
+| `build.yml` | Each push to main, and each pull request that changes more than documentation | Builds the solution and runs the `HyperVmware.Tests` and `HyperVmware.Settings.Tests` unit tests on Windows. |
 | `guest-additions.yml` | Pull requests that change the Guest Additions, and each push to main | Runs the ISO tests, the ISO tool, ShellCheck and PSScriptAnalyzer. |
 | `release.yml` | Each published release, or by hand | Writes the Guest Additions ISO and its checksum, and attaches them to the release. |
 | `test.yml` | Pull requests that change `src/HyperVmware/Networking` or its tests, and each push to main | Runs the `Networking` unit tests on Linux. |

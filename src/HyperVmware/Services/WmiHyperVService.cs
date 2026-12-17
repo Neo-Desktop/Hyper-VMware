@@ -27,6 +27,12 @@ public sealed class WmiHyperVService : IHyperVService
         _connection = connection;
     }
 
+    /// <summary>The host and the credentials of this service.</summary>
+    public HostConnection Connection => _connection;
+
+    /// <summary>The connected WMI scope. Null until <see cref="ConnectAsync"/> completes. Other services of the same host use it.</summary>
+    internal ManagementScope? Scope => _scope;
+
     /// <inheritdoc />
     public string HostDisplayName => _connection.IsLocal ? Environment.MachineName : _connection.Host;
 
