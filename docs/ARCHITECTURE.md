@@ -16,12 +16,19 @@ This document is written in ASD-STE100 Simplified Technical English.
 | Folder | Contents |
 |---|---|
 | `src/HyperVmware/Models` | Data records: `VirtualMachine` and `VmState`. |
-| `src/HyperVmware/Services` | Hypervisor access: `IHyperVService`, `WmiHyperVService`, `DemoHyperVService` and `HostConnection`. `Services/Hosts` has the saved host list, the credential stores and the retry back-off. |
+| `src/HyperVmware/Services` | Hypervisor access: `IHyperVService`, `WmiHyperVService`, `DemoHyperVService`, `HostConnection` and `WmiHost` (shared WMI connection, query and job functions). `Services/Hosts` has the saved host list, the credential stores and the retry back-off. Guest Additions: `IGuestAdditionsService`, `GuestAdditionsServiceBase`, `WmiGuestAdditionsService` and `DemoGuestAdditionsService`. |
 | `src/HyperVmware/ViewModels` | `MainViewModel`, `HostViewModel`, `VmItemViewModel`, `HomeTabViewModel`, `CollectionMerger` and the MVVM helpers. |
 | `src/HyperVmware/Consoles` | Live consoles: `VmConsoleBase`, `RdpVmConsole`, `ThumbnailVmConsole`, the console factories and the `.rdp` file builder. |
 | `src/HyperVmware/Views` | Dialogs and windows, for example `ConnectDialog`, `RemoteAccessDialog` and `FullScreenWindow`. |
 | `src/HyperVmware/Converters` | WPF value converters. |
 | `src/HyperVmware/Themes` | `Workstation.xaml`: colors and styles. |
+| `src/HyperVmware/Networking` | Virtual network model and logic without WPF or WMI. See [NETWORK-EDITOR.md](NETWORK-EDITOR.md). |
+| `src/HyperVmware.GuestAdditions` | `GuestAdditionsImage`: writes the Guest Additions ISO image. This library does not need Windows. |
+| `guest-additions` | The guest installers. They go into the ISO image. |
+| `tests/HyperVmware.Tests` | Unit tests (xUnit) for the application. |
+| `tests/HyperVmware.Networking.Tests` | Unit tests for `Networking`. They run on Linux and Windows without WPF. |
+| `tests/HyperVmware.GuestAdditions.Tests` | Tests for the ISO image. |
+| `tools/GuestAdditionsIso` | Command-line tool that writes the ISO image and its checksum. The release workflow uses it. |
 | `docs` | Documentation. |
 | `tests/HyperVmware.Hosts.Tests` | Unit tests for the multi-host parts that do not need WPF. They run on Windows and Linux. |
 | `bench/HyperVmware.Benchmarks` | Synthetic benchmarks. Not in the solution. |
@@ -36,7 +43,7 @@ This document is written in ASD-STE100 Simplified Technical English.
 5. Each `HostViewModel` merges its new list into its own `VirtualMachines` with `CollectionMerger`. It updates existing items in place. Thus, the selection and the open tabs stay the same.
 6. `MainViewModel` merges the lists of all hosts into its `VirtualMachines` (the Home list).
 
-For the details, see section 9.
+For the details, see section 11.
 
 ## 4. WMI queries
 
@@ -106,11 +113,24 @@ The service changes WMI errors to `HyperVServiceException`. The message tells th
 3. Add a command to `MainViewModel` or `VmItemViewModel`. Use the service of the host of the virtual machine (`vm.Host.Service`), or `MainViewModel.Service` (the service of the current host). Do not keep one service for the application.
 4. Bind the command in `MainWindow.xaml`.
 
-## 8. Build check
+## 8. Export and import
 
-The GitHub Actions workflow `.github/workflows/build.yml` builds the solution on Windows and runs the test projects of the solution. A push to main always runs. A pull request that changes only documentation does not run.
+Export and import use a separate service, `IVmTransferService`, with a WMI and a demo implementation. For the design and the WMI calls, see [EXPORT-IMPORT.md](EXPORT-IMPORT.md#5-design).
 
-## 9. Multiple hosts
+## 9. Guest Additions
+
+The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions CD into the DVD drive of a virtual machine. `GuestAdditionsViewModel` holds the command. `App` gives it the service factory and a `MessageBoxPrompt` (`IUserPrompt`). For the details, see [GUEST-ADDITIONS.md](GUEST-ADDITIONS.md).
+
+## 10. Build check
+
+| Workflow | Runs | Work |
+|---|---|---|
+| `build.yml` | Each push and pull request | Builds the solution and runs the `HyperVmware.Tests` and `HyperVmware.Hosts.Tests` unit tests on Windows. |
+| `guest-additions.yml` | Pull requests that change the Guest Additions, and each push to main | Runs the ISO tests, the ISO tool, ShellCheck and PSScriptAnalyzer. |
+| `release.yml` | Each published release, or by hand | Writes the Guest Additions ISO and its checksum, and attaches them to the release. |
+| `test.yml` | Pull requests that change `src/HyperVmware/Networking` or its tests, and each push to main | Runs the `Networking` unit tests on Linux. |
+
+## 11. Multiple hosts
 
 | Class | Function |
 |---|---|

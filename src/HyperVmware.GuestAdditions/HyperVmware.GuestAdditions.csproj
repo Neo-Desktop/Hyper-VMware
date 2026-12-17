@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>HyperVmware.GuestAdditions</RootNamespace>
+    <AssemblyName>HyperVmware.GuestAdditions</AssemblyName>
+    <Product>Hyper-VMware</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LTRData.DiscUtils.Iso9660" Version="1.0.93" />
+  </ItemGroup>
+
+  <!--
+    The guest installers are in the guest-additions folder at the root of the repository.
+    They go into the assembly as resources. The logical name keeps the relative path.
+    GuestAdditionsImage changes the backslashes of a Windows build to forward slashes.
+  -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\guest-additions\**\*">
+      <LogicalName>GuestAdditions/%(RecursiveDir)%(Filename)%(Extension)</LogicalName>
+      <Link>Payload\%(RecursiveDir)%(Filename)%(Extension)</Link>
+    </EmbeddedResource>
+  </ItemGroup>
+
+</Project>

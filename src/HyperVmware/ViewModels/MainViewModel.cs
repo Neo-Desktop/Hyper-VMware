@@ -152,6 +152,9 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
     /// <summary>True when at least one host is connected.</summary>
     public bool IsConnected => Hosts.Any(h => h.IsConnected);
 
+    /// <summary>The Guest Additions command. The application sets it at startup.</summary>
+    public GuestAdditionsViewModel? GuestAdditions { get; set; }
+
     /// <summary>The status bar text.</summary>
     public string StatusText
     {

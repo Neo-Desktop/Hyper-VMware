@@ -1,0 +1,118 @@
+# Export and Import
+
+This document is written in ASD-STE100 Simplified Technical English.
+
+It gives the procedures to export and import virtual machines, and the design of the function.
+
+## 1. Paths are on the host
+
+All paths in the Export and Import dialogs are paths on the Hyper-V host. They are not paths on the computer that shows the UI.
+
+- When the host is this computer, you can use the Browse buttons.
+- When the host is a remote computer, the Browse buttons are not available. Type the path on the host, for example `D:\Exports`. A network path (`\\server\share\...`) is also possible. The computer account of the host must have write access to the share.
+
+## 2. Export a virtual machine
+
+1. Select the virtual machine in the library or in the Home list. You can also open its tab.
+2. Click File > Export Virtual Machine.
+3. Type the export folder, or click Browse.
+4. Select the options:
+
+   | Option | Function |
+   |---|---|
+   | Put the export in a subfolder | Makes a subfolder with the name of the virtual machine. The dialog shows the result folder. |
+   | Include snapshots | Exports all snapshots. Clear it to export only the current state. |
+   | Capture state (only when the virtual machine is not off) | Saved state: memory and disks (recommended). Application consistent: the guest backup service (VSS) makes the data stable. Crash consistent: disks only. These options need Windows Server 2016, Windows 10 or later on the host. |
+
+5. Click Export.
+
+The dialog shows the progress. To stop the export, click Stop. When the export is complete, click Close.
+
+The export folder has the subfolders `Virtual Machines`, `Virtual Hard Disks` and (with snapshots) `Snapshots`. This is the same structure as an export from Hyper-V Manager.
+
+## 3. Import a virtual machine
+
+1. Click File > Import Virtual Machine. You can also click the "Import a Virtual Machine" tile on the Home tab.
+2. In "Import from", type the export folder. You can also type the `Virtual Machines` folder, or the configuration file (`.vmcx`) in it. For a network path, type the configuration file.
+3. Select the import type:
+
+   | Import type | Unique ID | Files |
+   |---|---|---|
+   | Copy (default) | New | The import copies the files to the destination folder. Use this type to make a second virtual machine from one export. |
+   | Restore | Same | The import copies the files to the destination folder. A virtual machine with the same ID must not be on the host. |
+   | Register in place | Same | The virtual machine uses the files in the export folder. Do not delete or move the export after the import. |
+
+4. For Copy and Restore, type the destination folder. The application makes the folder if it is not there.
+5. Optional: type a new name.
+6. Click Import.
+
+When the import is complete, the list refreshes and shows the virtual machine.
+
+### 3.1 Limits of the import
+
+- Copy and Restore do not import a virtual machine that has snapshots. Use "Register in place", or export the virtual machine again without snapshots.
+- Copy and Restore copy each disk to a new single disk in `<destination>\Virtual Hard Disks`. A differencing disk becomes a dynamic disk with all the data of its parents.
+- ISO files of DVD drives are not copied. The virtual machine uses the same ISO path.
+- The import does not connect the network adapters to a different virtual switch. If the switch in the export is not on the host, the import stops with an error. Make a switch with the same name, then import again.
+
+## 4. Troubleshooting
+
+| Message | Cause | Remedy |
+|---|---|---|
+| "The ... must be a full path on the host" | The path does not start with a drive letter or `\\`. | Type a full path, for example `D:\Exports`. |
+| "No virtual machine configuration file is in ..." | The folder is not an export folder. | Select the export folder. It has a `Virtual Machines` subfolder. |
+| "The folder ... has more than one virtual machine" | The `Virtual Machines` folder has more than one `.vmcx` file. | Select the configuration file to import. |
+| "The folder ... cannot be made" | The application cannot make the destination folder on a remote host. | Make the folder on the host, then try again. |
+| "Checking the virtual machine failed: ..." | Hyper-V found a problem, for example a missing virtual switch or disk, or a virtual machine with the same ID. | Read the Hyper-V message. Correct the cause, or use the Copy import type. |
+| "This version cannot copy a virtual machine with snapshots" | See 3.1. | Use "Register in place", or export again without snapshots. |
+
+When an import fails, the application removes the planned virtual machine and the disk copies that it made.
+
+## 5. Design
+
+### 5.1 Classes
+
+| Class | Function |
+|---|---|
+| `IVmTransferService` | The interface: `ExportAsync` and `ImportAsync`. |
+| `VmTransferServiceBase` | Checks the settings, sends the first and last progress values, and changes unexpected errors to `HyperVServiceException`. A subclass does only the hypervisor work. |
+| `WmiVmTransferService` | The WMI implementation (see 5.2). |
+| `DemoVmTransferService` | Sample progress for `--demo`. It does not change files. |
+| `Services/Wmi/WmiConnector` | Makes WMI connections with the same options and messages as `WmiHyperVService`. |
+| `Services/Wmi/WmiMethodRunner` | Calls a Hyper-V method, waits for its `Msvm_ConcreteJob`, sends the progress and stops the job on cancel. |
+| `Services/Wmi/WmiText` | WQL quotes and CIM-XML reads. It does not use WMI, so the unit tests can test it. |
+| `TransferDialogViewModelBase` | Runs the operation, shows the progress and errors, and lets the user stop it. `ExportDialogViewModel` and `ImportDialogViewModel` give the settings. |
+| `TransferDialogWindow`, `TransferFooter` | The common window behavior and the common bottom part of the two dialogs. |
+
+`App.CreateTransferService` selects the demo or the WMI service. `MainWindow.Transfer.cs` opens the dialogs.
+
+### 5.2 WMI calls
+
+All methods are on `Msvm_VirtualSystemManagementService` unless the table gives a different class.
+
+| Step | WMI call |
+|---|---|
+| Export | `ExportSystemDefinition` with a `Msvm_VirtualSystemExportSettingData` (from the association `Msvm_SystemExportSettingData`). The service sets `CopySnapshotConfiguration`, `CopyVmStorage`, `CopyVmRuntimeInformation`, `CreateVmExportSubdirectory` and, when the host has it, `CaptureLiveState`. |
+| Find the configuration file | `CIM_DataFile` query in `root\cimv2` for `.vmcx` (then `.xml`) files in `Virtual Machines`. |
+| Read the configuration | `ImportSystemDefinition` makes a `Msvm_PlannedComputerSystem`. |
+| Change the folders (Copy, Restore) | `ModifySystemSettings`: `ConfigurationDataRoot`, `SnapshotDataRoot`, `SwapFileDataRoot`. |
+| Copy the disks (Copy, Restore) | `Msvm_ImageManagementService.ConvertVirtualHardDisk` for each `Msvm_StorageAllocationSettingData` with `ResourceType` 31, then `ModifyResourceSettings` with the new `HostResource`. |
+| Check | `ValidatePlannedSystem`. |
+| Register | `RealizePlannedSystem`. |
+| Clean up after an error | `DestroySystem` for the planned system, and `CIM_DataFile.Delete` for the disk copies. |
+
+The host does all file work. Thus, the function works for a remote host and does not send disk data through the network to the UI computer.
+
+### 5.3 Tests
+
+`tests/HyperVmware.Tests` has unit tests for the settings checks, the path helpers, `WmiText`, the demo service and the dialog view models. The WMI calls need a Hyper-V host. Do the manual test in section 6 on a host.
+
+## 6. Manual test on a Hyper-V host
+
+1. Export a virtual machine that is off, with snapshots. Make sure that the folder has `Virtual Machines`, `Virtual Hard Disks` and `Snapshots`.
+2. Export a running virtual machine with "Saved state". Make sure that the virtual machine continues to run.
+3. Import the first export with Copy and a new name. Make sure that the new virtual machine starts, and that its disks are in the destination folder.
+4. Import an export without snapshots with Restore after you delete the original virtual machine.
+5. Import an export with "Register in place".
+6. Import an export with Copy when its virtual switch is missing. Make sure that the error shows and that no planned virtual machine stays (`Get-VM` does not show it).
+7. Do steps 1 and 3 on a remote host.

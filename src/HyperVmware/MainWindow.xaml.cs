@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using HyperVmware.ViewModels;
+using HyperVmware.ViewModels.Network;
 using HyperVmware.Views;
 
 namespace HyperVmware;
@@ -148,6 +149,22 @@ public partial class MainWindow : Window
     {
         HostViewModel? host = (sender as FrameworkElement)?.DataContext as HostViewModel ?? _viewModel.CurrentHost;
         new ConnectDialog(_viewModel, host?.Connection) { Owner = this }.ShowDialog();
+    }
+
+    /// <summary>
+    /// Opens the Virtual Network Editor for the connected host.
+    /// </summary>
+    /// <param name="sender">The menu item.</param>
+    /// <param name="e">Not used.</param>
+    private void OnNetworkEditorClick(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.Connection is not { } connection)
+        {
+            return;
+        }
+
+        var editor = new NetworkEditorViewModel(App.NetworkServiceFactory(connection));
+        new NetworkEditorWindow(editor) { Owner = this }.ShowDialog();
     }
 
     /// <summary>
