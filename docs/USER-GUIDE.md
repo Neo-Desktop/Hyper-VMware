@@ -97,6 +97,12 @@ If the connection is good, the dialog closes and the application shows the virtu
 
 1. Push F9, or click View > Library.
 
+### 4.8 Edit the virtual networks
+
+1. Click Edit > Virtual Network Editor.
+
+For the full procedures, see [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |

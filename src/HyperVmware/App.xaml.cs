@@ -17,6 +17,13 @@ namespace HyperVmware;
 public partial class App : Application
 {
     /// <summary>
+    /// Makes the network service for a host connection. The Virtual Network Editor uses it.
+    /// The value is set at startup: the demo service with --demo, otherwise the WMI service.
+    /// </summary>
+    public static Func<HostConnection, INetworkService> NetworkServiceFactory { get; private set; } =
+        _ => new DemoNetworkService();
+
+    /// <summary>
     /// Makes the main window, shows it and starts the first connection.
     /// </summary>
     /// <param name="e">The startup data, with the command line arguments.</param>
@@ -30,6 +37,9 @@ public partial class App : Application
         Func<HostConnection, IHyperVService> factory = demo
             ? _ => new DemoHyperVService()
             : c => new WmiHyperVService(c);
+        NetworkServiceFactory = demo
+            ? _ => new DemoNetworkService()
+            : c => new WmiNetworkService(c);
 
         var viewModel = new MainViewModel(factory);
         var window = new MainWindow(viewModel);

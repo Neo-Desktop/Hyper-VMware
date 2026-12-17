@@ -1,0 +1,24 @@
+name: test
+
+# The unit tests cover the platform-neutral logic in src/HyperVmware/Networking.
+# A pull request runs them only when that logic or the tests change.
+# A push to main always runs them.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - src/HyperVmware/Networking/**
+      - tests/**
+      - .github/workflows/test.yml
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Test
+        run: dotnet test tests/HyperVmware.Tests/HyperVmware.Tests.csproj -c Release
