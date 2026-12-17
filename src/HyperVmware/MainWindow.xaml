@@ -274,6 +274,12 @@
                                 <TextBlock Text="Edit tags..." />
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource LinkButton}" Click="OnUsbDevicesClick">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE88E;" Margin="0,0,8,0" />
+                                <TextBlock Text="Connect USB devices..." />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource LinkButton}" Click="OnVmSettingsClick" ToolTip="Edit the hardware and options (Ctrl+D)">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" Margin="0,0,8,0" />
@@ -411,6 +417,7 @@
                 <MenuItem Header="_Full Screen" InputGestureText="Ctrl+Alt+Enter" Command="{Binding SelectedVm.Console.FullScreenCommand}" />
                 <MenuItem Header="Send _Ctrl+Alt+Del" Command="{Binding SelectedVm.Console.CtrlAltDelCommand}" />
                 <MenuItem Header="_Remote Console Access..." Click="OnRemoteAccessClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
+                <MenuItem Header="Removable _Devices (USB)..." Click="OnUsbDevicesClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
                 <Separator />
                 <MenuItem Header="_Move to Folder" SubmenuOpened="OnMoveToFolderSubmenuOpened" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}">
                     <MenuItem Header="(no folders)" IsEnabled="False" />

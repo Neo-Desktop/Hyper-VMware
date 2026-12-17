@@ -181,6 +181,10 @@ You can change memory, processors, hard disks, CD/DVD drives, network adapters, 
 
 The library shows a lock on the icon of an encrypted virtual machine. The Home list and the Virtual Machine Details show the encryption state. For the details, see [VM-ENCRYPTION.md](VM-ENCRYPTION.md).
 
+### 4.16 Connect a USB device to a virtual machine
+
+On the tab of the virtual machine, click **Connect USB devices...**. For the full procedure and the requirements, see [USB-PASSTHROUGH.md](USB-PASSTHROUGH.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |
