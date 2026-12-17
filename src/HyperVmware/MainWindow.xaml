@@ -50,7 +50,7 @@
                                 <TextBlock Text="Create a New&#x0a;Virtual Machine" TextAlignment="Center" Margin="0,12,0,0" />
                             </StackPanel>
                         </Button>
-                        <Button Style="{StaticResource HomeTile}" IsEnabled="False" ToolTip="Not available yet">
+                        <Button Style="{StaticResource HomeTile}" Click="OnImportClick">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE838;" FontSize="40" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" />
                                 <TextBlock Text="Import a&#x0a;Virtual Machine" TextAlignment="Center" Margin="0,12,0,0" />
@@ -320,6 +320,9 @@
         <Menu DockPanel.Dock="Top" Background="{StaticResource FrameBrush}" Padding="2">
             <MenuItem Header="_File">
                 <MenuItem Header="_Connect to Server..." Click="OnConnectClick" />
+                <Separator />
+                <MenuItem Header="_Import Virtual Machine..." Click="OnImportClick" />
+                <MenuItem Header="_Export Virtual Machine..." Click="OnExportClick" />
                 <Separator />
                 <MenuItem Header="E_xit" Click="OnExitClick" />
             </MenuItem>
