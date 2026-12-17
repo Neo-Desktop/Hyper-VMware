@@ -79,3 +79,18 @@ EXIT CODES
     1   An operation failed, or a service is not enabled.
     2   The guest is not on Hyper-V. Use --force (Linux, BSD) or -Force (Windows).
     3   The system or its version is not supported.
+
+
+SHARED FOLDERS AND FILE COPY
+----------------------------
+On Windows 10, Windows Server 2016 and later, and on Linux, the installer
+also installs the Hyper-VMware agent. The agent connects to Hyper-VMware on
+the host and:
+
+  - mounts the shared folders of the virtual machine. Windows: network
+    drives from Z: down. Linux: /mnt/hgfs/NAME.
+  - copies files to the host. Windows: right-click, Send to > Hyper-VMware
+    Host. Linux: hvm-send FILE...
+
+Set the shared folders on the host with VM > Shared Folders and Drag and
+Drop. Files that you drop on the console go to the desktop of the guest.

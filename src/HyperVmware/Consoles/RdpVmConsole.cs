@@ -46,6 +46,9 @@ public sealed class RdpVmConsole : VmConsoleBase
         _driver = new RdpClientDriver(connection, RdpEndpoint.VmConnect(connection, vmId, enhanced: false));
         _driver.StateChanged += (_, _) => OnDriverStateChanged();
         _driver.FullScreenExited += (_, _) => OnFullScreenExited();
+        _driver.Control.AllowDrop = true;
+        _driver.Control.DragEnter += OnDragEnter;
+        _driver.Control.DragDrop += OnDragDrop;
         _host = new WindowsFormsHost { Child = _driver.Control };
         _host.Loaded += (_, _) => _driver.TryConnectPending();
     }
@@ -133,6 +136,32 @@ public sealed class RdpVmConsole : VmConsoleBase
 
     /// <summary>The title of the full-screen window.</summary>
     private string FullScreenTitle => $"{VmName} - Hyper-VMware";
+
+    /// <summary>
+    /// Shows the copy cursor when the user drags files from the host over the console.
+    /// The WPF drop events do not reach a Windows Forms control, so the console handles the drop itself.
+    /// </summary>
+    /// <param name="sender">The ActiveX host.</param>
+    /// <param name="e">The drag data.</param>
+    private void OnDragEnter(object? sender, System.Windows.Forms.DragEventArgs e)
+    {
+        e.Effect = e.Data?.GetDataPresent(System.Windows.Forms.DataFormats.FileDrop) == true
+            ? System.Windows.Forms.DragDropEffects.Copy
+            : System.Windows.Forms.DragDropEffects.None;
+    }
+
+    /// <summary>
+    /// Raises <see cref="VmConsoleBase.FilesDropped"/> with the dropped paths.
+    /// </summary>
+    /// <param name="sender">The ActiveX host.</param>
+    /// <param name="e">The drop data.</param>
+    private void OnDragDrop(object? sender, System.Windows.Forms.DragEventArgs e)
+    {
+        if (e.Data?.GetData(System.Windows.Forms.DataFormats.FileDrop) is string[] paths)
+        {
+            OnFilesDropped(paths);
+        }
+    }
 
     /// <summary>
     /// Connects a basic session in the tab, on one monitor.

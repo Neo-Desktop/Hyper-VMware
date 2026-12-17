@@ -4,11 +4,11 @@ using HyperVmware.Models;
 namespace HyperVmware.Services;
 
 /// <summary>
-/// The base class of the transfer services. It checks the settings, sends the first and the last
-/// progress values and changes unexpected errors to <see cref="HyperVServiceException"/>.
+/// The base class of the transfer services. It checks the settings. <see cref="HostOperationServiceBase"/>
+/// sends the first and the last progress values and changes unexpected errors to <see cref="HyperVServiceException"/>.
 /// A subclass does only the hypervisor work in <see cref="ExportCoreAsync"/> and <see cref="ImportCoreAsync"/>.
 /// </summary>
-public abstract class VmTransferServiceBase : IVmTransferService
+public abstract class VmTransferServiceBase : HostOperationServiceBase, IVmTransferService
 {
     /// <inheritdoc />
     public async Task ExportAsync(
@@ -18,9 +18,7 @@ public abstract class VmTransferServiceBase : IVmTransferService
         CancellationToken cancellationToken = default)
     {
         ValidateExport(vmId, options);
-        progress?.Report(new VmTransferProgress(0, "Starting the export"));
-        await RunAsync(async () => { await ExportCoreAsync(vmId, options, progress, cancellationToken); return vmId; }, "export");
-        progress?.Report(new VmTransferProgress(100, "Export complete"));
+        await RunWithProgressAsync(async () => { await ExportCoreAsync(vmId, options, progress, cancellationToken); return vmId; }, "export", progress);
     }
 
     /// <inheritdoc />
@@ -30,10 +28,7 @@ public abstract class VmTransferServiceBase : IVmTransferService
         CancellationToken cancellationToken = default)
     {
         ValidateImport(options);
-        progress?.Report(new VmTransferProgress(0, "Starting the import"));
-        string name = await RunAsync(() => ImportCoreAsync(options, progress, cancellationToken), "import");
-        progress?.Report(new VmTransferProgress(100, "Import complete"));
-        return name;
+        return await RunWithProgressAsync(() => ImportCoreAsync(options, progress, cancellationToken), "import", progress);
     }
 
     /// <summary>
@@ -103,17 +98,6 @@ public abstract class VmTransferServiceBase : IVmTransferService
         || path.EndsWith(".xml", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Removes the trailing path separators. A drive root (for example "D:\") keeps its separator.
-    /// </summary>
-    /// <param name="path">The path.</param>
-    /// <returns>The path without trailing separators.</returns>
-    public static string TrimSeparators(string path)
-    {
-        string trimmed = path.Trim().TrimEnd('\\', '/');
-        return trimmed.Length == 2 && trimmed[1] == ':' ? trimmed + "\\" : trimmed;
-    }
-
-    /// <summary>
     /// Exports one virtual machine. The settings are correct when this method is called.
     /// </summary>
     /// <param name="vmId">The unique ID of the virtual machine.</param>
@@ -133,61 +117,4 @@ public abstract class VmTransferServiceBase : IVmTransferService
     /// <returns>The display name of the imported virtual machine.</returns>
     protected abstract Task<string> ImportCoreAsync(
         VmImportOptions options, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken);
-
-    /// <summary>
-    /// Runs an operation. Keeps <see cref="HyperVServiceException"/> and <see cref="OperationCanceledException"/>,
-    /// and changes all other errors to <see cref="HyperVServiceException"/>.
-    /// </summary>
-    /// <param name="operation">The operation to run.</param>
-    /// <param name="verb">The name of the operation for the message, for example "export".</param>
-    /// <returns>The result of the operation.</returns>
-    private static async Task<string> RunAsync(Func<Task<string>> operation, string verb)
-    {
-        try
-        {
-            return await operation();
-        }
-        catch (Exception ex) when (ex is not HyperVServiceException and not OperationCanceledException)
-        {
-            throw new HyperVServiceException($"The {verb} failed: {ex.Message}", ex);
-        }
-    }
-
-    /// <summary>
-    /// Makes sure that a value is a full path, for example "D:\Exports".
-    /// A path on the host must be full, because the host has a different current folder.
-    /// </summary>
-    /// <param name="path">The path to check.</param>
-    /// <param name="what">The name of the field for the message.</param>
-    /// <exception cref="HyperVServiceException">The path is empty or not full.</exception>
-    private static void RequireRootedPath(string? path, string what)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            throw new HyperVServiceException($"Type the {what}.");
-        }
-
-        string p = path.Trim();
-        bool driveRooted = p.Length >= 3 && char.IsAsciiLetter(p[0]) && p[1] == ':' && (p[2] == '\\' || p[2] == '/');
-        bool uncRooted = p.StartsWith(@"\\", StringComparison.Ordinal) && p.Length > 2;
-        if (!driveRooted && !uncRooted)
-        {
-            throw new HyperVServiceException($"The {what} must be a full path on the host, for example D:\\Hyper-V\\Exports.");
-        }
-    }
-
-    /// <summary>
-    /// Gives true when <paramref name="candidate"/> is the same folder as <paramref name="folder"/> or a folder in it.
-    /// The compare ignores case, because Windows paths ignore case.
-    /// </summary>
-    /// <param name="candidate">The folder to test.</param>
-    /// <param name="folder">The parent folder.</param>
-    /// <returns>True when the candidate is the folder or inside it.</returns>
-    private static bool IsSameOrInside(string candidate, string folder)
-    {
-        string a = TrimSeparators(candidate).Replace('/', '\\');
-        string b = TrimSeparators(folder).Replace('/', '\\');
-        return a.Equals(b, StringComparison.OrdinalIgnoreCase)
-            || a.StartsWith(b.EndsWith('\\') ? b : b + "\\", StringComparison.OrdinalIgnoreCase);
-    }
 }

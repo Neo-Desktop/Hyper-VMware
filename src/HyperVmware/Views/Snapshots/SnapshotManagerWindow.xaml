@@ -1,0 +1,235 @@
+<Window x:Class="HyperVmware.Views.Snapshots.SnapshotManagerWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:conv="clr-namespace:HyperVmware.Converters"
+        xmlns:snap="clr-namespace:HyperVmware.ViewModels.Snapshots"
+        Title="{Binding Title}"
+        Width="920" Height="640" MinWidth="720" MinHeight="500"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource FrameBrush}" Foreground="{StaticResource TextBrush}"
+        FontFamily="Segoe UI" FontSize="12">
+
+    <Window.Resources>
+        <conv:ThumbnailToImageConverter x:Key="ThumbnailToImage" />
+
+        <Style x:Key="SideButton" TargetType="Button">
+            <Setter Property="Margin" Value="0,0,0,6" />
+            <Setter Property="Padding" Value="10,4" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+        </Style>
+
+        <!-- One node of the tree: a round icon with the name under it. The size agrees with SnapshotNodeViewModel. -->
+        <Style x:Key="NodeContainer" TargetType="ListBoxItem">
+            <Setter Property="Canvas.Left" Value="{Binding X}" />
+            <Setter Property="Canvas.Top" Value="{Binding Y}" />
+            <Setter Property="Width" Value="{x:Static snap:SnapshotNodeViewModel.CellWidth}" />
+            <Setter Property="ToolTip" Value="{Binding ToolTip}" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <StackPanel Background="Transparent">
+                            <Border x:Name="Icon" Width="36" Height="36" CornerRadius="18" HorizontalAlignment="Center"
+                                    Background="{StaticResource PaneHeaderBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+                                <TextBlock x:Name="Glyph" Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="17"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource SubtleTextBrush}" />
+                            </Border>
+                            <Border x:Name="Label" HorizontalAlignment="Center" Margin="0,4,0,0" Padding="4,1" CornerRadius="2" MaxWidth="124">
+                                <TextBlock x:Name="LabelText" Text="{Binding Name}" TextTrimming="CharacterEllipsis" TextAlignment="Center" />
+                            </Border>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                <Setter TargetName="Icon" Property="Background" Value="{StaticResource AccentLightBrush}" />
+                                <Setter TargetName="Icon" Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="Glyph" Property="Foreground" Value="{StaticResource AccentDarkBrush}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsSnapshot}" Value="True">
+                                <Setter TargetName="Glyph" Property="Foreground" Value="{StaticResource AccentBrush}" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsCurrentState}" Value="True">
+                                <Setter TargetName="Icon" Property="Background" Value="#E7F4E4" />
+                                <Setter TargetName="Icon" Property="BorderBrush" Value="#3C8D2F" />
+                                <Setter TargetName="Glyph" Property="Foreground" Value="#3C8D2F" />
+                                <Setter TargetName="LabelText" Property="FontWeight" Value="SemiBold" />
+                            </DataTrigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Label" Property="Background" Value="{StaticResource AccentBrush}" />
+                                <Setter TargetName="LabelText" Property="Foreground" Value="White" />
+                                <Setter TargetName="Icon" Property="BorderThickness" Value="2" />
+                                <Setter TargetName="Icon" Property="BorderBrush" Value="{StaticResource AccentDarkBrush}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Window.InputBindings>
+        <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
+        <KeyBinding Key="Delete" Command="{Binding DeleteCommand}" />
+        <KeyBinding Key="Delete" Modifiers="Shift" Command="{Binding DeleteTreeCommand}" />
+    </Window.InputBindings>
+
+    <DockPanel Margin="10">
+        <!-- Status line and Close. -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <Button DockPanel.Dock="Right" Content="Close" MinWidth="90" Padding="10,4" IsCancel="True" Click="OnCloseClick" />
+            <TextBlock DockPanel.Dock="Left" Text="{Binding CountText}" Foreground="{StaticResource SubtleTextBrush}" VerticalAlignment="Center" Margin="0,0,16,0" />
+            <Grid VerticalAlignment="Center">
+                <TextBlock Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" />
+                <DockPanel Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" Background="{StaticResource ErrorBackBrush}">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" Foreground="{StaticResource ErrorBrush}" Margin="4,0,6,0" />
+                    <TextBlock Text="{Binding ErrorText}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" />
+                </DockPanel>
+            </Grid>
+        </DockPanel>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" MinHeight="140" />
+                <RowDefinition Height="10" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="12" />
+                <ColumnDefinition Width="170" />
+            </Grid.ColumnDefinitions>
+
+            <!-- The tree. -->
+            <Border Grid.Row="0" Grid.Column="0" Background="{StaticResource PaneBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                    <Grid Width="{Binding CanvasWidth}" Height="{Binding CanvasHeight}" HorizontalAlignment="Left" VerticalAlignment="Top">
+                        <ItemsControl ItemsSource="{Binding Edges}" IsHitTestVisible="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="{x:Type snap:SnapshotEdgeViewModel}">
+                                    <Path Data="{Binding PathData}" StrokeThickness="1.5">
+                                        <Path.Style>
+                                            <Style TargetType="Path">
+                                                <Setter Property="Stroke" Value="#8A9199" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsToCurrentState}" Value="True">
+                                                        <Setter Property="Stroke" Value="#3C8D2F" />
+                                                        <Setter Property="StrokeDashArray" Value="3 2" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Path.Style>
+                                    </Path>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <ListBox x:Name="Tree" ItemsSource="{Binding Nodes}" SelectedItem="{Binding SelectedNode}"
+                                 ItemContainerStyle="{StaticResource NodeContainer}" Background="Transparent" BorderThickness="0"
+                                 AutomationProperties.Name="Snapshot tree">
+                            <ListBox.Template>
+                                <ControlTemplate TargetType="ListBox">
+                                    <ItemsPresenter />
+                                </ControlTemplate>
+                            </ListBox.Template>
+                            <ListBox.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <Canvas />
+                                </ItemsPanelTemplate>
+                            </ListBox.ItemsPanel>
+                            <ListBox.ContextMenu>
+                                <ContextMenu>
+                                    <MenuItem Header="_Go To" Command="{Binding GoToCommand}" />
+                                    <MenuItem Header="_Branch from Here..." Command="{Binding BranchCommand}" />
+                                    <Separator />
+                                    <MenuItem Header="_Delete" Command="{Binding DeleteCommand}" InputGestureText="Del" />
+                                    <MenuItem Header="Delete with _Children..." Command="{Binding DeleteTreeCommand}" InputGestureText="Shift+Del" />
+                                    <Separator />
+                                    <MenuItem Header="_Take Snapshot..." Command="{Binding TakeCommand}" />
+                                </ContextMenu>
+                            </ListBox.ContextMenu>
+                        </ListBox>
+                    </Grid>
+                </ScrollViewer>
+            </Border>
+
+            <!-- Commands, as in VMware Snapshot Manager. -->
+            <StackPanel Grid.Row="0" Grid.RowSpan="3" Grid.Column="2">
+                <Button Style="{StaticResource SideButton}" Command="{Binding TakeCommand}" ToolTip="Take a snapshot of the current state">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE722;" Margin="0,0,8,0" />
+                        <TextBlock Text="Take Snapshot..." />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource SideButton}" Command="{Binding GoToCommand}" ToolTip="Go to the selected snapshot. The current state is lost.">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7A7;" Margin="0,0,8,0" />
+                        <TextBlock Text="Go To" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource SideButton}" Command="{Binding BranchCommand}" ToolTip="Go to the selected snapshot and take a new snapshot there, on a new branch">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE8B7;" Margin="0,0,8,0" />
+                        <TextBlock Text="Branch..." />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource SideButton}" Command="{Binding DeleteCommand}" ToolTip="Delete the selected snapshot (Del). Its children stay.">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" Margin="0,0,8,0" />
+                        <TextBlock Text="Delete" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource SideButton}" Command="{Binding DeleteTreeCommand}" ToolTip="Delete the selected snapshot and all the snapshots below it (Shift+Del)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" Margin="0,0,8,0" Foreground="{StaticResource ErrorBrush}" />
+                        <TextBlock Text="Delete with Children..." />
+                    </StackPanel>
+                </Button>
+                <Separator Margin="0,4,0,10" />
+                <Button Style="{StaticResource SideButton}" Command="{Binding RevertCommand}" ToolTip="Go back to the snapshot that the current state comes from">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE777;" Margin="0,0,8,0" />
+                        <TextBlock Text="Revert" />
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource SideButton}" Command="{Binding RefreshCommand}" ToolTip="Read the snapshots again (F5)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" Margin="0,0,8,0" />
+                        <TextBlock Text="Refresh" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <!-- Details of the selected node: picture, name and description. -->
+            <Grid Grid.Row="2" Grid.Column="0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Border Grid.Column="0" Width="240" Height="180" Background="{StaticResource ConsoleBrush}" CornerRadius="2" ClipToBounds="True">
+                    <Grid>
+                        <TextBlock Text="No preview" Foreground="#9AA0A6" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        <Image Source="{Binding Thumbnail, Converter={StaticResource ThumbnailToImage}}" Stretch="Uniform"
+                               RenderOptions.BitmapScalingMode="HighQuality" />
+                    </Grid>
+                </Border>
+
+                <StackPanel Grid.Column="2" IsEnabled="{Binding SelectedSnapshot, Converter={StaticResource NotNull}}">
+                    <TextBlock Text="{Binding SelectedDescription}" Foreground="{StaticResource SubtleTextBrush}" TextWrapping="Wrap" Margin="0,0,0,8" />
+                    <Label Content="_Name:" Target="{Binding ElementName=NameBox}" Padding="0" Margin="0,0,0,3" />
+                    <TextBox x:Name="NameBox" Text="{Binding EditName, UpdateSourceTrigger=PropertyChanged}" MaxLength="100" Padding="2" />
+                    <Label Content="_Description:" Target="{Binding ElementName=NotesBox}" Padding="0" Margin="0,8,0,3" />
+                    <TextBox x:Name="NotesBox" Text="{Binding EditNotes, UpdateSourceTrigger=PropertyChanged}" Height="58"
+                             AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Padding="2" />
+                    <Button Content="_Save" HorizontalAlignment="Right" MinWidth="80" Padding="10,3" Margin="0,8,0,0"
+                            Command="{Binding SaveDetailsCommand}" ToolTip="Save the name and the description" />
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</Window>

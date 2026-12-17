@@ -22,11 +22,16 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="System.DirectoryServices.AccountManagement" Version="8.0.1" />
     <PackageReference Include="System.Management" Version="8.0.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\HyperVmware.Usb\HyperVmware.Usb.csproj" />
     <ProjectReference Include="..\HyperVmware.GuestAdditions\HyperVmware.GuestAdditions.csproj" />
+    <ProjectReference Include="..\HyperVmware.Sharing\HyperVmware.Sharing.csproj" />
+    <ProjectReference Include="..\HyperVmware.EasyInstall\HyperVmware.EasyInstall.csproj" />
   </ItemGroup>
 
 </Project>

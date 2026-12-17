@@ -53,4 +53,19 @@ public class WmiTextTests
         Assert.Equal("Access denied", WmiText.ReturnCodeText(32769));
         Assert.Equal("Error 12", WmiText.ReturnCodeText(12));
     }
+
+    /// <summary>
+    /// Makes sure that a key value is read from a WMI object path, with the escape characters removed.
+    /// </summary>
+    [Fact]
+    public void ReadPathKey_ReadsInstanceId()
+    {
+        const string path = @"\\HOST\root\virtualization\v2:Msvm_VirtualSystemSettingData.InstanceID=""Microsoft:6F1D3C1E-2B7A""";
+        const string escaped = @"Msvm_Thing.CreationClassName=""Msvm_Thing"",InstanceID=""Microsoft:A\\B\""C""";
+
+        Assert.Equal("Microsoft:6F1D3C1E-2B7A", WmiText.ReadPathKey(path, "InstanceID"));
+        Assert.Equal(@"Microsoft:A\B""C", WmiText.ReadPathKey(escaped, "InstanceID"));
+        Assert.Null(WmiText.ReadPathKey(path, "Name"));
+        Assert.Null(WmiText.ReadPathKey("Msvm_Thing.OtherInstanceID=\"x\"", "InstanceID"));
+    }
 }

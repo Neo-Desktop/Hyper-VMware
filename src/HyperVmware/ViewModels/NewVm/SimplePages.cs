@@ -1,0 +1,190 @@
+using HyperVmware.EasyInstall.GuestOs;
+
+namespace HyperVmware.ViewModels.NewVm;
+
+/// <summary>
+/// The page "Name the Virtual Machine": the name and the folder on the host.
+/// </summary>
+public sealed class NamePageViewModel : WizardPageViewModel
+{
+    /// <summary>
+    /// Makes the page.
+    /// </summary>
+    /// <param name="wizard">The wizard.</param>
+    public NamePageViewModel(NewVmWizardViewModel wizard)
+        : base(wizard)
+    {
+    }
+
+    /// <inheritdoc />
+    public override string Title => "Name the Virtual Machine";
+
+    /// <inheritdoc />
+    public override string Description => "What name do you want for this virtual machine?";
+
+    /// <summary>The virtual machine name.</summary>
+    public string Name
+    {
+        get => Draft.Name;
+        set
+        {
+            Draft.Name = value;
+            Wizard.NameEdited = true;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(FolderText));
+        }
+    }
+
+    /// <summary>The parent folder on the host.</summary>
+    public string Location
+    {
+        get => Draft.Location;
+        set
+        {
+            Draft.Location = value;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(FolderText));
+        }
+    }
+
+    /// <summary>The text that shows the folder of the new virtual machine.</summary>
+    public string FolderText => $"The files go into {Location.TrimEnd('\\')}\\{Name.Trim()} on {Wizard.HostName}.";
+
+    /// <inheritdoc />
+    public override void OnShown() => RefreshAll();
+
+    /// <inheritdoc />
+    public override string? Validate() => Draft.ValidateName() ?? Wizard.ValidateUniqueName();
+}
+
+/// <summary>
+/// The page "Specify Disk Capacity": the maximum size of the new virtual hard disk.
+/// </summary>
+public sealed class DiskPageViewModel : WizardPageViewModel
+{
+    /// <summary>
+    /// Makes the page.
+    /// </summary>
+    /// <param name="wizard">The wizard.</param>
+    public DiskPageViewModel(NewVmWizardViewModel wizard)
+        : base(wizard)
+    {
+    }
+
+    /// <inheritdoc />
+    public override string Title => "Specify Disk Capacity";
+
+    /// <inheritdoc />
+    public override string Description => "How large do you want this disk to be?";
+
+    /// <summary>The maximum disk size in gigabytes.</summary>
+    public int DiskGB
+    {
+        get => Draft.DiskGB;
+        set => Draft.DiskGB = value;
+    }
+
+    /// <summary>The recommended size for the operating system.</summary>
+    public string RecommendedText => $"Recommended size for {Draft.Profile.DisplayName}: {Draft.Profile.DiskGB} GB";
+
+    /// <inheritdoc />
+    public override void OnShown() => RefreshAll();
+
+    /// <inheritdoc />
+    public override string? Validate() => Draft.ValidateDisk();
+}
+
+/// <summary>
+/// The page "Customize Hardware": memory, processors, network, generation and Secure Boot.
+/// </summary>
+public sealed class HardwarePageViewModel : WizardPageViewModel
+{
+    /// <summary>The list item for no network adapter.</summary>
+    public const string NotConnected = "(Not connected)";
+
+    /// <summary>
+    /// Makes the page.
+    /// </summary>
+    /// <param name="wizard">The wizard.</param>
+    public HardwarePageViewModel(NewVmWizardViewModel wizard)
+        : base(wizard)
+    {
+    }
+
+    /// <inheritdoc />
+    public override string Title => "Customize Hardware";
+
+    /// <inheritdoc />
+    public override string Description => "The recommended values for " + Draft.Profile.DisplayName + " are set. You can change them.";
+
+    /// <summary>The startup memory in megabytes.</summary>
+    public int MemoryMB
+    {
+        get => Draft.MemoryMB;
+        set => Draft.MemoryMB = value;
+    }
+
+    /// <summary>True to use dynamic memory.</summary>
+    public bool DynamicMemory
+    {
+        get => Draft.DynamicMemory;
+        set => Draft.DynamicMemory = value;
+    }
+
+    /// <summary>The number of virtual processors.</summary>
+    public int Processors
+    {
+        get => Draft.Processors;
+        set => Draft.Processors = value;
+    }
+
+    /// <summary>The text with the processor limit of the host.</summary>
+    public string ProcessorLimitText => $"The host has {Draft.MaxProcessors} logical processors.";
+
+    /// <summary>The network choices: "(Not connected)" and the switches of the host.</summary>
+    public IReadOnlyList<string> Networks => new[] { NotConnected }.Concat(Wizard.Switches).ToList();
+
+    /// <summary>The selected network.</summary>
+    public string SelectedNetwork
+    {
+        get => Draft.SwitchName ?? NotConnected;
+        set => Draft.SwitchName = value == NotConnected ? null : value;
+    }
+
+    /// <summary>True for generation 2 (UEFI).</summary>
+    public bool IsGeneration2
+    {
+        get => Draft.Generation == 2;
+        set
+        {
+            Draft.Generation = value ? 2 : 1;
+            RefreshAll();
+        }
+    }
+
+    /// <summary>True for generation 1 (BIOS).</summary>
+    public bool IsGeneration1
+    {
+        get => !IsGeneration2;
+        set => IsGeneration2 = !value;
+    }
+
+    /// <summary>True when Secure Boot is on (generation 2).</summary>
+    public bool SecureBootEnabled
+    {
+        get => Draft.SecureBoot != SecureBootTemplate.Off;
+        set
+        {
+            Draft.SecureBoot = !value
+                ? SecureBootTemplate.Off
+                : Draft.Profile.Family == GuestOsFamily.Windows ? SecureBootTemplate.MicrosoftWindows : SecureBootTemplate.MicrosoftUefiCertificateAuthority;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <inheritdoc />
+    public override void OnShown() => RefreshAll();
+
+    /// <inheritdoc />
+    public override string? Validate() => Draft.ValidateHardware();
+}
