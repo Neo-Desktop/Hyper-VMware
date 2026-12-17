@@ -310,23 +310,28 @@ function Install-SendToLink {
 function Invoke-AgentLoop {
     $created = $false
     $mutex = New-Object System.Threading.Mutex($true, 'Local\HyperVmwareAgent', [ref]$created)
-    if (-not $created) { return }
-    Install-SendToLink
-    $connected = $null
-    while ($true) {
-        try {
-            $session = Open-AgentChannel
+    if (-not $created) { $mutex.Dispose(); return }
+    try {
+        Install-SendToLink
+        $connected = $null
+        while ($true) {
             try {
-                if ($connected -ne $true) { Write-AgentLog "Connected to the host as virtual machine `"$($session.Hello.vmName)`"."; $connected = $true }
-                $shares = Invoke-AgentRequest $session.Channel @{ op = 'shares' }
-                Sync-AgentDrive $shares.shares
-            } finally {
-                $session.Channel.Dispose()
+                $session = Open-AgentChannel
+                try {
+                    if ($connected -ne $true) { Write-AgentLog "Connected to the host as virtual machine `"$($session.Hello.vmName)`"."; $connected = $true }
+                    $shares = Invoke-AgentRequest $session.Channel @{ op = 'shares' }
+                    Sync-AgentDrive $shares.shares
+                } finally {
+                    $session.Channel.Dispose()
+                }
+            } catch {
+                if ($connected -ne $false) { Write-AgentLog "Host not available: $($_.Exception.Message)"; $connected = $false }
             }
-        } catch {
-            if ($connected -ne $false) { Write-AgentLog "Host not available: $($_.Exception.Message)"; $connected = $false }
+            Start-Sleep -Seconds $PollSeconds
         }
-        Start-Sleep -Seconds $PollSeconds
+    } finally {
+        $mutex.ReleaseMutex()
+        $mutex.Dispose()
     }
 }
 
