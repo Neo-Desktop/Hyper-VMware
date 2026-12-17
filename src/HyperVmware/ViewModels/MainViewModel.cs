@@ -98,6 +98,9 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>The connection of the connected host. Null when there is no connection.</summary>
     public HostConnection? Connection => _connection;
 
+    /// <summary>The service of the connected host. Null when there is no connection.</summary>
+    public IHyperVService? Service => _service;
+
     /// <summary>True when a host is connected.</summary>
     public bool IsConnected => _service is not null;
 

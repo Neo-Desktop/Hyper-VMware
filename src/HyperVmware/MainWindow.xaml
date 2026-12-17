@@ -215,7 +215,7 @@
                                 <TextBlock Text="Connect from another computer..." />
                             </StackPanel>
                         </Button>
-                        <Button Style="{StaticResource LinkButton}" IsEnabled="False" ToolTip="Settings come in a later version">
+                        <Button Style="{StaticResource LinkButton}" Click="OnVmSettingsClick" ToolTip="Edit the hardware and options (Ctrl+D)">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" Margin="0,0,8,0" />
                                 <TextBlock Text="Edit virtual machine settings" />
@@ -342,7 +342,7 @@
                 <Separator />
                 <MenuItem Header="_Power" IsEnabled="False" />
                 <MenuItem Header="_Snapshot" IsEnabled="False" />
-                <MenuItem Header="S_ettings..." IsEnabled="False" />
+                <MenuItem Header="S_ettings..." Click="OnVmSettingsClick" InputGestureText="Ctrl+D" />
                 <Separator />
                 <MenuItem Header="_Install Guest Additions..." Command="{Binding GuestAdditions.InstallCommand}" />
             </MenuItem>
