@@ -89,7 +89,7 @@ public sealed partial class WmiVmSettingsService
             string id = RequireGuid(edited.VmId);
             try
             {
-                new ApplyRun(scope, id, plan, edited, cancellationToken).Run();
+                new ApplyRun(scope, id, plan, original, edited, cancellationToken).Run();
             }
             catch (Exception ex) when (ex is ManagementException or System.Runtime.InteropServices.COMException)
             {
@@ -120,6 +120,7 @@ public sealed partial class WmiVmSettingsService
         private readonly ManagementScope _scope;
         private readonly string _vmId;
         private readonly VmSettingsChangePlan _plan;
+        private readonly VmHardwareSettings _original;
         private readonly VmHardwareSettings _edited;
         private readonly CancellationToken _token;
         private readonly Dictionary<string, string> _newPaths = new(StringComparer.Ordinal);
@@ -130,13 +131,15 @@ public sealed partial class WmiVmSettingsService
         /// <param name="scope">The connected WMI scope.</param>
         /// <param name="vmId">The virtual machine GUID.</param>
         /// <param name="plan">The changes.</param>
+        /// <param name="original">The settings before the edit.</param>
         /// <param name="edited">The settings after the edit.</param>
         /// <param name="token">Token to stop the operation.</param>
-        public ApplyRun(ManagementScope scope, string vmId, VmSettingsChangePlan plan, VmHardwareSettings edited, CancellationToken token)
+        public ApplyRun(ManagementScope scope, string vmId, VmSettingsChangePlan plan, VmHardwareSettings original, VmHardwareSettings edited, CancellationToken token)
         {
             _scope = scope;
             _vmId = vmId;
             _plan = plan;
+            _original = original;
             _edited = edited;
             _token = token;
         }
@@ -273,33 +276,71 @@ public sealed partial class WmiVmSettingsService
         }
 
         /// <summary>
-        /// Writes the TPM and encryption settings through the security service.
+        /// Writes the security settings through the security service. First the method adds a new local key protector,
+        /// if the user asked for one. Then it writes the TPM, the encryption and the shielding values, if they changed.
+        /// Hyper-V needs the key protector before the TPM or shielding can go on.
         /// </summary>
-        /// <exception cref="HyperVServiceException">The change failed. The message tells how to add a key protector when that is the cause.</exception>
+        /// <exception cref="HyperVServiceException">A step failed. The message tells the cause when it is known.</exception>
         private void ApplySecurity()
         {
+            SecuritySettings wanted = _edited.Security;
             using ManagementObject security = Single(_scope, "SELECT * FROM Msvm_SecurityService", "the security service");
+
+            if (wanted.CreateLocalKeyProtector)
+            {
+                byte[] protector = WmiHostGuardian.CreateLocalKeyProtector(_scope);
+                using ManagementObject current = GetSecuritySettings();
+                Call(
+                    _scope,
+                    security,
+                    "SetKeyProtector",
+                    p =>
+                    {
+                        p["SecuritySettingData"] = Text(current);
+                        p["KeyProtector"] = protector;
+                    },
+                    "Add the key protector",
+                    _token);
+            }
+
+            if (!wanted.PolicyDiffers(_original.Security))
+            {
+                return;
+            }
+
+            using ManagementObject settings = GetSecuritySettings();
+            Write(settings, "TpmEnabled", wanted.TpmEnabled);
+            Write(settings, "EncryptStateAndVmMigrationTraffic", wanted.EncryptStateAndMigration);
+            TryWrite(settings, "ShieldingRequested", wanted.Shielded);
+            try
+            {
+                Call(_scope, security, "ModifySecuritySettings", p => p["SecuritySettingData"] = Text(settings), "Change the security settings", _token);
+            }
+            catch (HyperVServiceException ex) when ((wanted.TpmEnabled || wanted.Shielded) && !wanted.HasKeyProtector)
+            {
+                throw new HyperVServiceException(
+                    ex.Message + " The TPM and shielding need a key protector. On the Access Control page, click \"Add Key Protector\".", ex);
+            }
+            catch (HyperVServiceException ex) when (wanted.Shielded != _original.Security.Shielded)
+            {
+                throw new HyperVServiceException(
+                    ex.Message + " To change shielding, the virtual machine must be off and secure boot must be on. You can also run on the host: "
+                    + $"Set-VMSecurityPolicy -VMName '{_edited.General.Name}' -Shielded ${(wanted.Shielded ? "true" : "false")}",
+                    ex);
+            }
+        }
+
+        /// <summary>
+        /// Gets the Msvm_SecuritySettingData object of the virtual machine.
+        /// </summary>
+        /// <returns>The object. The caller must release it.</returns>
+        /// <exception cref="HyperVServiceException">The host has no security settings for the virtual machine.</exception>
+        private ManagementObject GetSecuritySettings()
+        {
             using ManagementObject vssd = GetSystemSettings(_scope, _vmId);
             using ManagementObjectCollection items = vssd.GetRelated("Msvm_SecuritySettingData");
-            ManagementObject? settings = items.Cast<ManagementObject>().FirstOrDefault()
+            return items.Cast<ManagementObject>().FirstOrDefault()
                 ?? throw new HyperVServiceException("The host has no security settings for this virtual machine.");
-
-            using (settings)
-            {
-                Write(settings, "TpmEnabled", _edited.Security.TpmEnabled);
-                Write(settings, "EncryptStateAndVmMigrationTraffic", _edited.Security.EncryptStateAndMigration);
-                try
-                {
-                    Call(_scope, security, "ModifySecuritySettings", p => p["SecuritySettingData"] = Text(settings), "Change the security settings", _token);
-                }
-                catch (HyperVServiceException ex) when (_edited.Security.TpmEnabled)
-                {
-                    throw new HyperVServiceException(
-                        ex.Message + " A TPM needs a key protector. In PowerShell on the host, run: "
-                        + $"Set-VMKeyProtector -VMName '{_edited.General.Name}' -NewLocalKeyProtector",
-                        ex);
-                }
-            }
         }
 
         /// <summary>

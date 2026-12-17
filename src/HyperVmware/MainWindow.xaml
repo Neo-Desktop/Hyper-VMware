@@ -25,6 +25,9 @@
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" FontSize="15" Foreground="{StaticResource SubtleTextBrush}" />
                     <Ellipse Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Bottom"
                              Fill="{Binding State, Converter={StaticResource StateToBrush}}" Stroke="White" StrokeThickness="1" />
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE72E;" FontSize="9" HorizontalAlignment="Left" VerticalAlignment="Bottom"
+                               Foreground="{StaticResource AccentDarkBrush}" ToolTip="{Binding ProtectionText}"
+                               Visibility="{Binding IsProtected, Converter={StaticResource BoolToVisibility}}" />
                 </Grid>
                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
             </StackPanel>
@@ -96,6 +99,7 @@
                             </GridViewColumn>
                             <GridViewColumn Header="State" Width="115" DisplayMemberBinding="{Binding StateText}" />
                             <GridViewColumn Header="Generation" Width="130" DisplayMemberBinding="{Binding GenerationText}" />
+                            <GridViewColumn Header="Encryption" Width="120" DisplayMemberBinding="{Binding ProtectionText}" />
                             <GridViewColumn Header="CPUs" Width="50" DisplayMemberBinding="{Binding ProcessorText}" />
                             <GridViewColumn Header="Memory" Width="105" DisplayMemberBinding="{Binding MemoryText}" />
                             <GridViewColumn Header="Uptime" Width="85" DisplayMemberBinding="{Binding UptimeText}" />
@@ -273,6 +277,9 @@
                                 <StackPanel>
                                     <Ellipse Width="14" Height="14" Fill="{Binding State, Converter={StaticResource StateToBrush}}" HorizontalAlignment="Center" />
                                     <TextBlock Text="{Binding StateText}" Foreground="#F0F0F0" FontSize="14" Margin="0,8,0,0" HorizontalAlignment="Center" />
+                                    <TextBlock Text="Shielded: the console is not available. Use Remote Desktop to the guest."
+                                               Foreground="#D0D0D0" FontSize="11" Margin="0,6,0,0" MaxWidth="300" TextWrapping="Wrap" TextAlignment="Center"
+                                               Visibility="{Binding IsShielded, Converter={StaticResource BoolToVisibility}}" />
                                 </StackPanel>
                                 </Border>
                             </Grid>
@@ -292,6 +299,7 @@
                                     <RowDefinition />
                                     <RowDefinition />
                                     <RowDefinition />
+                                    <RowDefinition />
                                 </Grid.RowDefinitions>
                                 <TextBlock Grid.Row="0" Text="State:" Style="{StaticResource DetailLabel}" />
                                 <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding StateText}" Style="{StaticResource DetailValue}" />
@@ -303,8 +311,10 @@
                                 <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding GenerationText}" Style="{StaticResource DetailValue}" />
                                 <TextBlock Grid.Row="4" Text="Configuration version:" Style="{StaticResource DetailLabel}" />
                                 <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding ConfigurationVersion}" Style="{StaticResource DetailValue}" />
-                                <TextBlock Grid.Row="5" Text="ID:" Style="{StaticResource DetailLabel}" />
-                                <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Id, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                                <TextBlock Grid.Row="5" Text="Encryption:" Style="{StaticResource DetailLabel}" />
+                                <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding ProtectionText}" Style="{StaticResource DetailValue}" />
+                                <TextBlock Grid.Row="6" Text="ID:" Style="{StaticResource DetailLabel}" />
+                                <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding Id, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
                                          BorderThickness="0" Background="Transparent" Margin="0,2" />
                             </Grid>
                         </Border>

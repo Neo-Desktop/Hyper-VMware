@@ -18,12 +18,16 @@ internal static class TestData
     /// <summary>A generation 2 virtual machine that runs.</summary>
     public static readonly VirtualMachine Gen2Running = Vm("33333333-3333-3333-3333-333333333333", "Gen2 Running", VmState.Running, 2);
 
+    /// <summary>A generation 2 virtual machine that is off and encrypted (TPM and state encryption on, local key protector).</summary>
+    public static readonly VirtualMachine Gen2Encrypted =
+        Vm("44444444-4444-4444-4444-444444444444", "Gen2 Encrypted", VmState.Off, 2) with { Protection = VmProtection.Encrypted };
+
     /// <summary>
     /// Makes a demo settings service with the sample virtual machines.
     /// </summary>
     /// <returns>The service.</returns>
     public static DemoVmSettingsService Service() =>
-        new(_ => Task.FromResult<IReadOnlyList<VirtualMachine>>(new[] { Gen2Off, Gen1Off, Gen2Running }));
+        new(_ => Task.FromResult<IReadOnlyList<VirtualMachine>>(new[] { Gen2Off, Gen1Off, Gen2Running, Gen2Encrypted }));
 
     /// <summary>
     /// Reads the settings of a sample virtual machine from a new demo service.
