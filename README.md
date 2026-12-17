@@ -6,7 +6,7 @@ This first version connects to a local or remote Hyper-V host and shows its virt
 
 To connect USB devices of this computer to a virtual machine, see [docs/USB-PASSTHROUGH.md](docs/USB-PASSTHROUGH.md).
 
-Run it with `dotnet run --project src/HyperVmware`. Add `-- --demo` to see sample data on a computer without Hyper-V.
+Download the latest release or nightly build from the Releases page of the repository (see [docs/RELEASES.md](docs/RELEASES.md)), or run it with `dotnet run --project src/HyperVmware`. Add `-- --demo` to see sample data on a computer without Hyper-V.
 
 Click Edit > Virtual Network Editor to make, change and remove virtual switches: bridged (external), NAT, host-only (internal) and private. See [docs/NETWORK-EDITOR.md](docs/NETWORK-EDITOR.md).
 

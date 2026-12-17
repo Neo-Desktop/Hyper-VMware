@@ -3,6 +3,8 @@ name: guest-additions
 # Pull requests run this workflow only when the Guest Additions change.
 # A push to main always runs it, as part of the full test suite.
 on:
+  # all-tests.yml calls this workflow for nightly builds and releases.
+  workflow_call:
   push:
     branches: [main]
   pull_request:
@@ -11,7 +13,7 @@ on:
       - src/HyperVmware.GuestAdditions/**
       - tests/HyperVmware.GuestAdditions.Tests/**
       - tools/GuestAdditionsIso/**
-      - .github/workflows/release.yml
+      - .github/workflows/package.yml
       - .github/legacy-windows.env
       - .github/linters/PSScriptAnalyzerSettings.psd1
       - .github/workflows/guest-additions.yml

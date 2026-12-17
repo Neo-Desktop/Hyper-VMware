@@ -1,0 +1,21 @@
+name: all-tests
+
+# The full test suite, as one workflow. nightly.yml and release.yml call it before they build the release files.
+# Each called workflow also runs alone, for pushes to main and for pull requests.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+  networking:
+    uses: ./.github/workflows/test.yml
+  usb:
+    uses: ./.github/workflows/usb.yml
+  library:
+    uses: ./.github/workflows/library-tests.yml
+  guest-additions:
+    uses: ./.github/workflows/guest-additions.yml
