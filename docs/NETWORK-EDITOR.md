@@ -120,7 +120,7 @@ If an operation fails, the editor stops, shows the error, and reads the switches
 | WMI connection and job helpers | `Services/WmiSession.cs`. Other WMI services can use it. |
 | View models | `ViewModels/Network/` |
 | Windows | `Views/NetworkEditorWindow.xaml`, `Views/NatSettingsDialog.xaml` |
-| Unit tests | `tests/HyperVmware.Tests/`. The tests compile the files in `Networking/` directly, so they run without WPF. |
+| Unit tests | `tests/HyperVmware.Networking.Tests/`. The tests compile the files in `Networking/` directly, so they run without WPF. |
 
 `SwitchDiff.Compare` gives the parts of a switch that changed. `WmiNetworkService` uses these flags to do only the necessary WMI calls. The editor uses the same method to show the "Changed" status.
 

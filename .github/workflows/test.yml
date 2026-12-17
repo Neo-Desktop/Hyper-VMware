@@ -9,7 +9,7 @@ on:
   pull_request:
     paths:
       - src/HyperVmware/Networking/**
-      - tests/**
+      - tests/HyperVmware.Networking.Tests/**
       - .github/workflows/test.yml
 
 jobs:
@@ -23,4 +23,4 @@ jobs:
       # An xunit v3 test project is an executable. "dotnet run" works with each SDK; the
       # VSTest bridge of "dotnet test" is not supported by the .NET 10 SDK on the runner.
       - name: Test
-        run: dotnet run --project tests/HyperVmware.Tests/HyperVmware.Tests.csproj -c Release
+        run: dotnet run --project tests/HyperVmware.Networking.Tests/HyperVmware.Networking.Tests.csproj -c Release

@@ -33,7 +33,7 @@ The main window has these parts:
 
 | Part | Function |
 |---|---|
-| Menu bar | Gives the commands File, View, VM and Help. |
+| Menu bar | Gives the commands File, View, VM and Help. VM > Install Guest Additions puts the Guest Additions CD into the virtual machine. |
 | Toolbar | Gives the power buttons, the library button and the refresh button. The power buttons are not available in this version. |
 | Library | Shows the host and its virtual machines in a tree. A colored dot shows the power state. |
 | Tabs | Shows the Home tab and one tab for each virtual machine that you open. |
@@ -56,7 +56,7 @@ The main window has these parts:
 1. Click the Home tab.
 2. Read the list under "Virtual Machines".
 
-The list shows the name, state, generation, processors, memory, uptime, health and configuration version. The list refreshes automatically each 5 seconds.
+The list shows the name, state, generation (with the firmware type: BIOS for generation 1, UEFI for generation 2), processors, memory and uptime. The tab of each virtual machine shows the health and the configuration version. The list refreshes automatically each 5 seconds.
 
 ### 4.2 Open a virtual machine
 
@@ -68,19 +68,63 @@ Do one of these steps:
 
 The application opens a tab for the virtual machine. The tab shows the devices, the description and the details.
 
-### 4.3 Close a virtual machine tab
+The first link on the tab shows the power action for the current state:
+
+| State | Link |
+|---|---|
+| Powered on | Shut down this virtual machine |
+| Suspended (saved) or paused | Resume this virtual machine |
+| Powered off | Power on this virtual machine |
+
+The link is not available in this version.
+
+### 4.3 See the screenshot of a suspended virtual machine
+
+When a virtual machine is suspended (saved) or paused, the console area on its tab shows a screenshot of its desktop. The screenshot has a dark overlay and the state text.
+
+The application keeps the screenshot as a file, so it stays after you close the application. When the virtual machine is powered off, the application deletes the screenshot.
+
+The files are in `%LOCALAPPDATA%\HyperVmware\Screenshots`.
+
+### 4.4 Use the live console
+
+When a virtual machine is powered on, its tab shows the live console, as in VMware Workstation. Click in the console to use the keyboard and the mouse of the virtual machine.
+
+The console bar has these controls:
+
+| Control | Function |
+|---|---|
+| Summary | Shows the summary page. On the summary page, click "Show the console" to go back. |
+| Ctrl+Alt+Del | Sends Ctrl+Alt+Del to the virtual machine. |
+| Real size / Fit to window | Shows the display at its real size, or scales it to fit the tab. |
+| Full screen | Shows the console on the full screen. To go back, click the restore button on the bar at the top of the screen, or push Ctrl+Alt+Break. |
+| Reconnect | Connects the console again. This control shows only when the console is disconnected. |
+
+The console uses the same connection as the Hyper-V Virtual Machine Connection tool (VMConnect). If the Remote Desktop control is not on the computer (for example, on Server Core), the console shows a picture of the display each second. This picture is read-only. Demo mode also uses this picture console.
+
+### 4.5 Connect to a console from another computer
+
+1. Select the virtual machine.
+2. Click VM > Remote Console Access. You can also click "Connect from another computer" on the summary page.
+3. To get clipboard and drive sharing, select "Enhanced session". The guest must support Enhanced Session Mode.
+4. Click "Save .rdp File" and save the file.
+5. Open the file on the other computer with Remote Desktop Connection (mstsc). FreeRDP with the `/vmconnect` option also works.
+
+Sign in with an account that has Hyper-V permissions on the host. The host firewall must let TCP port 2179 through.
+
+### 4.6 Close a virtual machine tab
 
 1. Click the X on the tab.
 
 You cannot close the Home tab.
 
-### 4.4 Find a virtual machine in the library
+### 4.7 Find a virtual machine in the library
 
 1. Type part of the name in the search box at the top of the library.
 
 The library shows only the virtual machines with names that contain the text. The Home list does not change.
 
-### 4.5 Connect to a remote host
+### 4.8 Connect to a remote host
 
 1. Click File > Connect to Server. You can also click the "Connect to a Remote Server" tile on the Home tab.
 2. Type the server name.
@@ -89,15 +133,31 @@ The library shows only the virtual machines with names that contain the text. Th
 
 If the connection is good, the dialog closes and the application shows the virtual machines of the new host. If the connection fails, the dialog shows the error. The old connection stays.
 
-### 4.6 Refresh the list
+### 4.9 Refresh the list
 
 1. Push F5, or click the refresh button on the toolbar.
 
-### 4.7 Show or hide the library
+### 4.10 Show or hide the library
 
 1. Push F9, or click View > Library.
 
-### 4.8 Edit the virtual networks
+### 4.11 Export or import a virtual machine
+
+- To export, select a virtual machine, then click File > Export Virtual Machine.
+- To import, click File > Import Virtual Machine, or the "Import a Virtual Machine" tile on the Home tab.
+
+For the procedures, the import types and the limits, see [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
+
+### 4.12 Install the Guest Additions
+
+1. Select the virtual machine, or open its tab.
+2. Click VM > Install Guest Additions.
+3. If the DVD drive contains a different disc, click Yes to replace it.
+4. In the guest, run `setup.cmd` (Windows) or `sudo sh install.sh` (Linux, FreeBSD, Solaris) from the CD.
+
+For the supported systems and the details, see [GUEST-ADDITIONS.md](GUEST-ADDITIONS.md).
+
+### 4.13 Edit the virtual networks
 
 1. Click Edit > Virtual Network Editor.
 
@@ -114,5 +174,7 @@ For the full procedures, see [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
 ## 6. Limits of this version
 
 - Power control (power on, suspend, power off, restart) is not available.
-- Settings, snapshots and the virtual machine console are not available.
+- Settings and snapshots are not available.
+- VNC access to the console is not available.
+- Import with copy does not copy a virtual machine that has snapshots. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 - The guest operating system name is not shown.

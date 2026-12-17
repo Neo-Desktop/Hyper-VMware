@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using HyperVmware.Consoles;
 using HyperVmware.Models;
 using HyperVmware.Services;
 
@@ -12,6 +14,14 @@ namespace HyperVmware.ViewModels;
 public sealed class MainViewModel : ObservableObject
 {
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan LiveCaptureInterval = TimeSpan.FromSeconds(15);
+    private const int ScreenshotWidth = 640;
+    private const int ScreenshotHeight = 480;
+
+    private readonly ScreenshotStore _screenshots;
+    private readonly IConsoleFactory _consoleFactory;
+    private HostConnection? _connection;
+    private readonly Dictionary<string, (BitmapSource Frame, DateTime Time)> _lastFrames = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly Func<HostConnection, IHyperVService> _serviceFactory;
     private readonly DispatcherTimer _timer;
@@ -28,9 +38,16 @@ public sealed class MainViewModel : ObservableObject
     /// Makes the main view model.
     /// </summary>
     /// <param name="serviceFactory">Makes a service for a host connection.</param>
-    public MainViewModel(Func<HostConnection, IHyperVService> serviceFactory)
+    /// <param name="screenshots">The disk store for suspend screenshots. Null to use the default folder.</param>
+    /// <param name="consoleFactory">Makes the live consoles. Null to use snapshot consoles.</param>
+    public MainViewModel(
+        Func<HostConnection, IHyperVService> serviceFactory,
+        ScreenshotStore? screenshots = null,
+        IConsoleFactory? consoleFactory = null)
     {
         _serviceFactory = serviceFactory;
+        _screenshots = screenshots ?? new ScreenshotStore();
+        _consoleFactory = consoleFactory ?? new ThumbnailConsoleFactory();
 
         Home = new HomeTabViewModel(this);
         Tabs.Add(Home);
@@ -78,11 +95,14 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>The display name of the connected host. "Not connected" when there is no connection.</summary>
     public string HostName => _service?.HostDisplayName ?? "Not connected";
 
+    /// <summary>The connection of the connected host. Null when there is no connection.</summary>
+    public HostConnection? Connection => _connection;
+
     /// <summary>True when a host is connected.</summary>
     public bool IsConnected => _service is not null;
 
-    /// <summary>The connection of the connected host. Null when there is no connection.</summary>
-    public HostConnection? Connection { get; private set; }
+    /// <summary>The Guest Additions command. The application sets it at startup.</summary>
+    public GuestAdditionsViewModel? GuestAdditions { get; set; }
 
     /// <summary>The status bar text.</summary>
     public string StatusText
@@ -166,16 +186,19 @@ public sealed class MainViewModel : ObservableObject
             IReadOnlyList<VirtualMachine> list = await service.GetVirtualMachinesAsync();
 
             _timer.Stop();
-            _service = service;
-            Connection = connection;
             CloseAllVmTabs();
+            _service = service;
+            _connection = connection;
             VirtualMachines.Clear();
-            ApplyList(list);
-            ErrorText = null;
-            _timer.Start();
-
+            _lastFrames.Clear();
             OnPropertyChanged(nameof(HostName));
             OnPropertyChanged(nameof(IsConnected));
+
+            var changes = ApplyList(list);
+            ErrorText = null;
+            await UpdateScreenshotsAsync(changes);
+            UpdateConsoles();
+            _timer.Start();
             return true;
         }
         catch (HyperVServiceException ex)
@@ -205,8 +228,10 @@ public sealed class MainViewModel : ObservableObject
         IsBusy = true;
         try
         {
-            ApplyList(await _service.GetVirtualMachinesAsync());
+            var changes = ApplyList(await _service.GetVirtualMachinesAsync());
             ErrorText = null;
+            await UpdateScreenshotsAsync(changes);
+            UpdateConsoles();
         }
         catch (HyperVServiceException ex)
         {
@@ -224,6 +249,68 @@ public sealed class MainViewModel : ObservableObject
     public void Shutdown()
     {
         _timer.Stop();
+        foreach (VmItemViewModel vm in VirtualMachines)
+        {
+            CloseConsole(vm);
+        }
+    }
+
+    /// <summary>
+    /// Opens a live console for each running virtual machine with an open tab, and closes each console
+    /// that is not necessary (the virtual machine stopped, or its tab closed).
+    /// </summary>
+    private void UpdateConsoles()
+    {
+        foreach (VmItemViewModel vm in VirtualMachines)
+        {
+            bool wanted = vm.IsRunning && Tabs.Contains(vm);
+            if (wanted && vm.Console is null)
+            {
+                OpenConsole(vm);
+            }
+            else if (!wanted && vm.Console is not null)
+            {
+                CloseConsole(vm);
+            }
+            else if (wanted && vm.Console is { IsDisconnected: true, ErrorText: null })
+            {
+                // The guest restarted or the session ended without an error. Connect again, as VMware does.
+                vm.Console.Connect();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Makes and connects the live console of a virtual machine.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    private void OpenConsole(VmItemViewModel vm)
+    {
+        if (_service is null || _connection is null)
+        {
+            return;
+        }
+
+        VmConsoleBase console = _consoleFactory.Create(_service, _connection, vm.Id, vm.Name);
+        vm.ShowSummary = false;
+        vm.Console = console;
+        console.Connect();
+    }
+
+    /// <summary>
+    /// Disconnects and releases the live console of a virtual machine, if it has one.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    private static void CloseConsole(VmItemViewModel vm)
+    {
+        VmConsoleBase? console = vm.Console;
+        if (console is null)
+        {
+            return;
+        }
+
+        vm.Console = null;
+        console.Dispose();
     }
 
     /// <summary>
@@ -231,10 +318,12 @@ public sealed class MainViewModel : ObservableObject
     /// new items are added, and items that are gone are removed (and their tabs are closed).
     /// </summary>
     /// <param name="list">The new list, sorted by name.</param>
-    private void ApplyList(IReadOnlyList<VirtualMachine> list)
+    /// <returns>Each item in the new list with its state before the merge. The state is null for a new item.</returns>
+    private List<(VmItemViewModel Item, VmState? Previous)> ApplyList(IReadOnlyList<VirtualMachine> list)
     {
         var byId = VirtualMachines.ToDictionary(v => v.Id, StringComparer.OrdinalIgnoreCase);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var changes = new List<(VmItemViewModel Item, VmState? Previous)>(list.Count);
 
         for (int i = 0; i < list.Count; i++)
         {
@@ -243,6 +332,7 @@ public sealed class MainViewModel : ObservableObject
 
             if (byId.TryGetValue(model.Id, out VmItemViewModel? item))
             {
+                changes.Add((item, item.State));
                 item.Update(model);
                 int oldIndex = VirtualMachines.IndexOf(item);
                 if (oldIndex != i)
@@ -252,13 +342,17 @@ public sealed class MainViewModel : ObservableObject
             }
             else
             {
-                VirtualMachines.Insert(i, new VmItemViewModel(model));
+                var added = new VmItemViewModel(model);
+                VirtualMachines.Insert(i, added);
+                changes.Add((added, null));
             }
         }
 
         foreach (VmItemViewModel gone in VirtualMachines.Where(v => !seen.Contains(v.Id)).ToList())
         {
             VirtualMachines.Remove(gone);
+            _lastFrames.Remove(gone.Id);
+            CloseConsole(gone);
             CloseTab(gone);
             if (SelectedVm == gone)
             {
@@ -269,6 +363,104 @@ public sealed class MainViewModel : ObservableObject
         _lastRefresh = DateTime.Now;
         StatusText = $"Connected to {HostName}. Updated {_lastRefresh:T}.";
         OnPropertyChanged(nameof(SummaryText));
+        return changes;
+    }
+
+    /// <summary>
+    /// Keeps the suspend screenshots up to date, as VMware Workstation does:
+    /// <list type="bullet">
+    /// <item>Suspended or paused: show the saved screenshot. When the state changes to suspended or paused,
+    /// get a new picture from the host (or use the last live picture) and write it to the disk.</item>
+    /// <item>Running or changing state: show no screenshot. For a virtual machine that is open or selected,
+    /// keep a live picture in memory each 15 seconds, for use if the host cannot give a picture after the suspend.</item>
+    /// <item>Off: show no screenshot and delete the file.</item>
+    /// </list>
+    /// </summary>
+    /// <param name="changes">Each item with its state before the last merge.</param>
+    /// <returns>A task that completes when all the pictures are done.</returns>
+    private async Task UpdateScreenshotsAsync(IReadOnlyList<(VmItemViewModel Item, VmState? Previous)> changes)
+    {
+        if (_service is null)
+        {
+            return;
+        }
+
+        string host = HostName;
+        foreach ((VmItemViewModel item, VmState? previous) in changes)
+        {
+            if (item.IsSuspended)
+            {
+                if (previous == item.State && item.HasScreenshot)
+                {
+                    continue;
+                }
+
+                // At startup, use the file from an earlier session if there is one.
+                if (previous is null && _screenshots.Load(host, item.Id) is { } saved)
+                {
+                    item.Screenshot = saved;
+                    continue;
+                }
+
+                BitmapSource? picture = await CaptureAsync(item.Id);
+                if (picture is null && _lastFrames.TryGetValue(item.Id, out var last))
+                {
+                    picture = last.Frame;
+                }
+
+                if (picture is not null)
+                {
+                    item.Screenshot = picture;
+                    _screenshots.Save(host, item.Id, picture);
+                }
+            }
+            else if (item.State == VmState.Off)
+            {
+                item.Screenshot = null;
+                _lastFrames.Remove(item.Id);
+                if (previous != VmState.Off)
+                {
+                    _screenshots.Delete(host, item.Id);
+                }
+            }
+            else
+            {
+                item.Screenshot = null;
+                bool watched = item == SelectedVm || Tabs.Contains(item);
+                bool stale = !_lastFrames.TryGetValue(item.Id, out var last) || DateTime.UtcNow - last.Time >= LiveCaptureInterval;
+                bool goingDown = item.State is VmState.Saving or VmState.Pausing;
+                if ((watched && stale) || goingDown)
+                {
+                    if (await CaptureAsync(item.Id) is { } frame)
+                    {
+                        _lastFrames[item.Id] = (frame, DateTime.UtcNow);
+                    }
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets a picture of the desktop of a virtual machine from the host.
+    /// </summary>
+    /// <param name="vmId">The virtual machine GUID.</param>
+    /// <returns>The frozen picture, or null when the host gives no picture.</returns>
+    private async Task<BitmapSource?> CaptureAsync(string vmId)
+    {
+        if (_service is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            VmThumbnail? thumbnail = await _service.GetThumbnailAsync(vmId, ScreenshotWidth, ScreenshotHeight);
+            return thumbnail is null ? null : ScreenshotStore.ToBitmap(thumbnail);
+        }
+        catch (HyperVServiceException)
+        {
+            return null;
+        }
     }
 
     /// <summary>
@@ -288,6 +480,7 @@ public sealed class MainViewModel : ObservableObject
         }
 
         SelectedTab = vm;
+        UpdateConsoles();
     }
 
     /// <summary>
@@ -304,6 +497,7 @@ public sealed class MainViewModel : ObservableObject
         int index = Tabs.IndexOf(tab);
         bool wasSelected = SelectedTab == tab;
         Tabs.Remove(tab);
+        CloseConsole((VmItemViewModel)tab);
         if (wasSelected)
         {
             SelectedTab = Tabs[Math.Min(index, Tabs.Count - 1)];
@@ -315,9 +509,10 @@ public sealed class MainViewModel : ObservableObject
     /// </summary>
     private void CloseAllVmTabs()
     {
-        foreach (object tab in Tabs.Where(t => t is VmItemViewModel).ToList())
+        foreach (VmItemViewModel tab in Tabs.OfType<VmItemViewModel>().ToList())
         {
             Tabs.Remove(tab);
+            CloseConsole(tab);
         }
 
         SelectedTab = Home;

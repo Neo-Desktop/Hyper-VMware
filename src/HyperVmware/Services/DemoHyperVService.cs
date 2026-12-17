@@ -33,6 +33,68 @@ public sealed class DemoHyperVService : IHyperVService
         return Task.FromResult(list);
     }
 
+    /// <inheritdoc />
+    /// <remarks>The demo service draws a simple desktop: a colored background, two windows and a taskbar.</remarks>
+    public Task<VmThumbnail?> GetThumbnailAsync(string vmId, int width, int height, CancellationToken cancellationToken = default)
+    {
+        // The background color comes from the identifier, so each virtual machine has a different desktop.
+        int seed = vmId.GetHashCode(StringComparison.Ordinal);
+        ushort background = Rgb565((byte)(0x10 + (seed & 0x3F)), (byte)(0x40 + ((seed >> 6) & 0x3F)), (byte)(0x90 + ((seed >> 12) & 0x3F)));
+        ushort window = Rgb565(0xF3, 0xF3, 0xF3);
+        ushort title = Rgb565(0x00, 0x79, 0xB8);
+        ushort taskbar = Rgb565(0x20, 0x20, 0x20);
+
+        byte[] data = new byte[width * height * 2];
+        int taskbarTop = height - Math.Max(8, height / 16);
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                ushort color = background;
+                if (y >= taskbarTop)
+                {
+                    color = taskbar;
+                }
+                else if (InRect(x, y, width / 10, height / 8, width / 2, height / 2))
+                {
+                    color = y < height / 8 + height / 24 ? title : window;
+                }
+                else if (InRect(x, y, width * 5 / 12, height * 3 / 8, width / 2, height * 2 / 5))
+                {
+                    color = y < height * 3 / 8 + height / 24 ? title : window;
+                }
+
+                int i = (y * width + x) * 2;
+                data[i] = (byte)color;
+                data[i + 1] = (byte)(color >> 8);
+            }
+        }
+
+        return Task.FromResult<VmThumbnail?>(new VmThumbnail(width, height, data));
+    }
+
+    /// <summary>
+    /// Gives true when a point is in a rectangle.
+    /// </summary>
+    /// <param name="x">The point X.</param>
+    /// <param name="y">The point Y.</param>
+    /// <param name="left">The rectangle left edge.</param>
+    /// <param name="top">The rectangle top edge.</param>
+    /// <param name="w">The rectangle width.</param>
+    /// <param name="h">The rectangle height.</param>
+    /// <returns>True when the point is in the rectangle.</returns>
+    private static bool InRect(int x, int y, int left, int top, int w, int h)
+        => x >= left && x < left + w && y >= top && y < top + h;
+
+    /// <summary>
+    /// Packs an 8-bit RGB color into RGB 565.
+    /// </summary>
+    /// <param name="r">Red.</param>
+    /// <param name="g">Green.</param>
+    /// <param name="b">Blue.</param>
+    /// <returns>The packed color.</returns>
+    private static ushort Rgb565(byte r, byte g, byte b) => (ushort)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
+
     /// <summary>
     /// Makes one sample virtual machine. The identifier comes from the name, so it stays the same while the application runs.
     /// </summary>

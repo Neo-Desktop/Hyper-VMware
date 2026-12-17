@@ -24,6 +24,16 @@ public interface IHyperVService
     /// <returns>The virtual machines, sorted by name.</returns>
     /// <exception cref="HyperVServiceException">The read failed.</exception>
     Task<IReadOnlyList<VirtualMachine>> GetVirtualMachinesAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets a picture of the desktop of a virtual machine.
+    /// </summary>
+    /// <param name="vmId">The virtual machine GUID.</param>
+    /// <param name="width">The width of the picture in pixels.</param>
+    /// <param name="height">The height of the picture in pixels.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    /// <returns>The picture, or null when the host cannot give a picture in the current state.</returns>
+    Task<VmThumbnail?> GetThumbnailAsync(string vmId, int width, int height, CancellationToken cancellationToken = default);
 }
 
 /// <summary>

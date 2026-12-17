@@ -1,0 +1,6 @@
+# The guest installers must keep the line endings that their systems need.
+guest-additions/**/*.sh   text eol=lf
+guest-additions/**/*.cmd  text eol=crlf
+guest-additions/**/*.ps1  text eol=crlf
+guest-additions/**/*.inf  text eol=crlf
+guest-additions/**/*.TXT  text eol=crlf

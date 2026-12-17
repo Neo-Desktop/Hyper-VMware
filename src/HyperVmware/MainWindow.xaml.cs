@@ -96,6 +96,27 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Gives the Name column all the width that the other columns do not use,
+    /// so that all the columns fit without a horizontal scroll bar.
+    /// </summary>
+    /// <param name="sender">The virtual machine list.</param>
+    /// <param name="e">Not used.</param>
+    private void OnVmListSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (sender is not ListView { View: GridView grid } list || grid.Columns.Count == 0)
+        {
+            return;
+        }
+
+        const double NameMinWidth = 160;
+
+        // Space for the border, the padding and a possible vertical scroll bar.
+        double reserved = SystemParameters.VerticalScrollBarWidth + 8;
+        double others = grid.Columns.Skip(1).Sum(c => c.ActualWidth);
+        grid.Columns[0].Width = Math.Max(NameMinWidth, list.ActualWidth - others - reserved);
+    }
+
+    /// <summary>
     /// Opens the tab of a virtual machine when the user double-clicks its row in the Home list.
     /// </summary>
     /// <param name="sender">The list row.</param>
@@ -148,6 +169,23 @@ public partial class MainWindow : Window
 
         var editor = new NetworkEditorViewModel(App.NetworkServiceFactory(connection));
         new NetworkEditorWindow(editor) { Owner = this }.ShowDialog();
+    }
+
+    /// <summary>
+    /// Shows the "Remote Console Access" dialog for a virtual machine: the one of the clicked link,
+    /// or else the selected one.
+    /// </summary>
+    /// <param name="sender">The link or the menu item.</param>
+    /// <param name="e">Not used.</param>
+    private void OnRemoteAccessClick(object sender, RoutedEventArgs e)
+    {
+        VmItemViewModel? vm = (sender as FrameworkElement)?.DataContext as VmItemViewModel ?? _viewModel.SelectedVm;
+        if (vm is null || _viewModel.Connection is null)
+        {
+            return;
+        }
+
+        new RemoteAccessDialog(vm, _viewModel.Connection) { Owner = this }.ShowDialog();
     }
 
     /// <summary>

@@ -11,7 +11,6 @@ namespace HyperVmware.Services;
 [SupportedOSPlatform("windows")]
 public sealed class WmiHyperVService : IHyperVService
 {
-    private const string NamespacePath = @"root\virtualization\v2";
     private const string RealizedSystemType = "Microsoft:Hyper-V:System:Realized";
 
     private readonly HostConnection _connection;
@@ -33,46 +32,7 @@ public sealed class WmiHyperVService : IHyperVService
     /// <inheritdoc />
     public Task ConnectAsync(CancellationToken cancellationToken = default)
     {
-        return Task.Run(() =>
-        {
-            var options = new ConnectionOptions
-            {
-                Impersonation = ImpersonationLevel.Impersonate,
-                Authentication = AuthenticationLevel.PacketPrivacy,
-                EnablePrivileges = true,
-            };
-
-            // WMI does not accept credentials for a local connection.
-            if (!_connection.IsLocal && !string.IsNullOrEmpty(_connection.UserName))
-            {
-                options.Username = _connection.UserName;
-                options.Password = _connection.Password;
-            }
-
-            string server = _connection.IsLocal ? "." : _connection.Host;
-            var scope = new ManagementScope($@"\\{server}\{NamespacePath}", options);
-
-            try
-            {
-                scope.Connect();
-            }
-            catch (ManagementException ex) when (ex.ErrorCode == ManagementStatus.InvalidNamespace)
-            {
-                throw new HyperVServiceException(
-                    $"Hyper-V is not installed on {HostDisplayName}. The WMI namespace {NamespacePath} is missing.", ex);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                throw new HyperVServiceException(
-                    $"Access to Hyper-V on {HostDisplayName} is denied. Run as administrator or add your account to the \"Hyper-V Administrators\" group.", ex);
-            }
-            catch (Exception ex) when (ex is ManagementException or System.Runtime.InteropServices.COMException)
-            {
-                throw new HyperVServiceException($"Cannot connect to Hyper-V on {HostDisplayName}: {ex.Message}", ex);
-            }
-
-            _scope = scope;
-        }, cancellationToken);
+        return Task.Run(() => { _scope = WmiHost.Connect(_connection, HostDisplayName); }, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -115,6 +75,77 @@ public sealed class WmiHyperVService : IHyperVService
                 throw new HyperVServiceException($"Cannot read virtual machines from {HostDisplayName}: {ex.Message}", ex);
             }
         }, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<VmThumbnail?> GetThumbnailAsync(string vmId, int width, int height, CancellationToken cancellationToken = default)
+    {
+        return Task.Run<VmThumbnail?>(() =>
+        {
+            ManagementScope scope = _scope
+                ?? throw new HyperVServiceException("The service is not connected. Call ConnectAsync first.");
+
+            // The identifier goes into a WQL query. Accept only a GUID, so that the query text is safe.
+            if (!Guid.TryParse(vmId, out Guid guid))
+            {
+                return null;
+            }
+
+            try
+            {
+                using ManagementObject? service = First(scope, "SELECT * FROM Msvm_VirtualSystemManagementService");
+                using ManagementObject? settings = First(scope,
+                    "SELECT * FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemType = "
+                    + $"'{RealizedSystemType}' AND VirtualSystemIdentifier = '{guid.ToString().ToUpperInvariant()}'");
+                if (service is null || settings is null)
+                {
+                    return null;
+                }
+
+                using ManagementBaseObject input = service.GetMethodParameters("GetVirtualSystemThumbnailImage");
+                input["TargetSystem"] = settings.Path.Path;
+                input["WidthPixels"] = (ushort)width;
+                input["HeightPixels"] = (ushort)height;
+
+                using ManagementBaseObject output = service.InvokeMethod("GetVirtualSystemThumbnailImage", input, null);
+                uint code = Convert.ToUInt32(output["ReturnValue"]);
+                if (code != 0 || output["ImageData"] is not byte[] data || data.Length < width * height * 2)
+                {
+                    return null;
+                }
+
+                return new VmThumbnail(width, height, data);
+            }
+            catch (Exception ex) when (ex is ManagementException or System.Runtime.InteropServices.COMException)
+            {
+                // The host gives no picture in some states (for example, off). This is not an error for the user.
+                return null;
+            }
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs a WQL query and gives the first result. The other results are released.
+    /// </summary>
+    /// <param name="scope">The connected WMI scope.</param>
+    /// <param name="wql">The WQL query text.</param>
+    /// <returns>The first result, or null when there are no results.</returns>
+    private static ManagementObject? First(ManagementScope scope, string wql)
+    {
+        ManagementObject? first = null;
+        foreach (ManagementObject item in Query(scope, wql))
+        {
+            if (first is null)
+            {
+                first = item;
+            }
+            else
+            {
+                item.Dispose();
+            }
+        }
+
+        return first;
     }
 
     /// <summary>
@@ -240,11 +271,7 @@ public sealed class WmiHyperVService : IHyperVService
     /// <param name="scope">The connected WMI scope.</param>
     /// <param name="wql">The WQL query text.</param>
     /// <returns>The results of the query.</returns>
-    private static ManagementObjectCollection Query(ManagementScope scope, string wql)
-    {
-        var searcher = new ManagementObjectSearcher(scope, new ObjectQuery(wql));
-        return searcher.Get();
-    }
+    private static ManagementObjectCollection Query(ManagementScope scope, string wql) => WmiHost.Query(scope, wql);
 
     /// <summary>
     /// Changes a CIM HealthState value to a short text.
