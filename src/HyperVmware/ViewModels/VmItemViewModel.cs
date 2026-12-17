@@ -1,3 +1,5 @@
+using System.Windows.Media;
+using HyperVmware.Consoles;
 using HyperVmware.Models;
 
 namespace HyperVmware.ViewModels;
@@ -9,6 +11,9 @@ namespace HyperVmware.ViewModels;
 public sealed class VmItemViewModel : ObservableObject
 {
     private VirtualMachine _model;
+    private ImageSource? _screenshot;
+    private VmConsoleBase? _console;
+    private bool _showSummary;
 
     /// <summary>
     /// Makes a view model for one virtual machine.
@@ -17,7 +22,54 @@ public sealed class VmItemViewModel : ObservableObject
     public VmItemViewModel(VirtualMachine model)
     {
         _model = model;
+        ShowSummaryCommand = new RelayCommand(_ => ShowSummary = true);
+        ShowConsoleCommand = new RelayCommand(_ => ShowSummary = false, _ => _console is not null);
     }
+
+    /// <summary>
+    /// The live console. It exists only while the virtual machine runs and its tab is open. Null in other cases.
+    /// </summary>
+    public VmConsoleBase? Console
+    {
+        get => _console;
+        set
+        {
+            if (SetProperty(ref _console, value))
+            {
+                OnPropertyChanged(nameof(IsConsoleVisible));
+                OnPropertyChanged(nameof(IsSummaryVisible));
+            }
+        }
+    }
+
+    /// <summary>
+    /// True when the user selects the summary page while the console is available.
+    /// As in VMware Workstation, the tab shows the console when the virtual machine runs.
+    /// </summary>
+    public bool ShowSummary
+    {
+        get => _showSummary;
+        set
+        {
+            if (SetProperty(ref _showSummary, value))
+            {
+                OnPropertyChanged(nameof(IsConsoleVisible));
+                OnPropertyChanged(nameof(IsSummaryVisible));
+            }
+        }
+    }
+
+    /// <summary>True when the tab shows the live console.</summary>
+    public bool IsConsoleVisible => _console is not null && !_showSummary;
+
+    /// <summary>True when the tab shows the summary page.</summary>
+    public bool IsSummaryVisible => !IsConsoleVisible;
+
+    /// <summary>Shows the summary page in place of the console.</summary>
+    public RelayCommand ShowSummaryCommand { get; }
+
+    /// <summary>Shows the console in place of the summary page.</summary>
+    public RelayCommand ShowConsoleCommand { get; }
 
     /// <summary>The Hyper-V identifier of the virtual machine.</summary>
     public string Id => _model.Id;
@@ -56,6 +108,20 @@ public sealed class VmItemViewModel : ObservableObject
         _ => "Unknown",
     };
 
+    /// <summary>
+    /// The text of the main power action for the current state, as in VMware Workstation.
+    /// For example "Shut down this virtual machine" when it is running.
+    /// </summary>
+    public string PowerActionText => _model.State switch
+    {
+        VmState.Running => "Shut down this virtual machine",
+        VmState.Saved or VmState.Paused => "Resume this virtual machine",
+        _ => "Power on this virtual machine",
+    };
+
+    /// <summary>The Segoe icon glyph for <see cref="PowerActionText"/>: stop when running, play in all other states.</summary>
+    public string PowerActionGlyph => _model.State == VmState.Running ? "\uE71A" : "\uE768";
+
     /// <summary>The number of virtual processors as text.</summary>
     public string ProcessorText => _model.ProcessorCount > 0 ? _model.ProcessorCount.ToString() : "-";
 
@@ -78,8 +144,14 @@ public sealed class VmItemViewModel : ObservableObject
         }
     }
 
-    /// <summary>The generation as text, for example "Generation 2".</summary>
-    public string GenerationText => _model.Generation > 0 ? $"Generation {_model.Generation}" : "-";
+    /// <summary>The generation and its firmware as text: "Generation 1 (BIOS)" or "Generation 2 (UEFI)".</summary>
+    public string GenerationText => _model.Generation switch
+    {
+        1 => "Generation 1 (BIOS)",
+        2 => "Generation 2 (UEFI)",
+        > 0 => $"Generation {_model.Generation}",
+        _ => "-",
+    };
 
     /// <summary>The configuration version.</summary>
     public string ConfigurationVersion => string.IsNullOrEmpty(_model.ConfigurationVersion) ? "-" : _model.ConfigurationVersion;
@@ -109,6 +181,28 @@ public sealed class VmItemViewModel : ObservableObject
 
     /// <summary>True when the virtual machine has notes.</summary>
     public bool HasNotes => !string.IsNullOrWhiteSpace(_model.Notes);
+
+    /// <summary>
+    /// The picture of the desktop that was saved when the virtual machine was suspended or paused.
+    /// Null when there is no picture.
+    /// </summary>
+    public ImageSource? Screenshot
+    {
+        get => _screenshot;
+        set
+        {
+            if (SetProperty(ref _screenshot, value))
+            {
+                OnPropertyChanged(nameof(HasScreenshot));
+            }
+        }
+    }
+
+    /// <summary>True when <see cref="Screenshot"/> has a picture.</summary>
+    public bool HasScreenshot => _screenshot is not null;
+
+    /// <summary>True when the state is suspended (saved) or paused. In these states the console shows the screenshot.</summary>
+    public bool IsSuspended => _model.State is VmState.Saved or VmState.Paused;
 
     /// <summary>
     /// Puts new data in this view model and sends change events for all properties.
