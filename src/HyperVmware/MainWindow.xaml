@@ -336,7 +336,7 @@
                 <Separator />
                 <MenuItem Header="_Power" IsEnabled="False" />
                 <MenuItem Header="_Snapshot" IsEnabled="False" />
-                <MenuItem Header="S_ettings..." IsEnabled="False" />
+                <MenuItem Header="S_ettings..." Click="OnVmSettingsClick" InputGestureText="Ctrl+D" />
             </MenuItem>
             <MenuItem Header="_Help">
                 <MenuItem Header="_About Hyper-VMware" Click="OnAboutClick" />
