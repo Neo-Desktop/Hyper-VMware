@@ -186,3 +186,7 @@ For the user procedures, see [VM-SETTINGS.md](VM-SETTINGS.md).
 `NewVmWizardViewModel` shows six pages. Each page derives from `WizardPageViewModel` and shows a part of `NewVmDraft`. Finish makes a `NewVmPlan` with an Easy Install answer disc, and gives it to an `IVmProvisioner`. `VmProvisionerBase` holds the order of the creation steps and the clean-up after an error. `WmiVmProvisioner` gives the Hyper-V operations through `WmiHost` and `WmiSession`. `DemoVmProvisioner` gives sample operations for demo mode. `VmProvisionerFactory` selects the provisioner.
 
 The library `HyperVmware.EasyInstall` has no Windows dependencies. It holds the detection, the answer files and the answer disc writer. For the details, see [EASY-INSTALL-DETAILS.md](EASY-INSTALL-DETAILS.md).
+
+## 15. Snapshots
+
+Snapshots use a separate service, `ISnapshotService`, with a WMI and a demo implementation, and a pure tree and layout class, `SnapshotTree`. The files are in the `Snapshots` subfolders of `Models`, `Services`, `ViewModels` and `Views`. For the design and the WMI calls, see [SNAPSHOTS.md](SNAPSHOTS.md#4-design).

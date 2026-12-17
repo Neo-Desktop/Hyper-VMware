@@ -205,6 +205,14 @@ For the full procedure and Easy Install, see [NEW-VM-WIZARD.md](NEW-VM-WIZARD.md
 
 You can share host folders with a virtual machine, drop files on its console or tab, and send files from the guest to the host. For the procedures, see [SHARING.md](SHARING.md).
 
+### 4.20 Use snapshots
+
+- To take a snapshot, select a virtual machine, then click VM > Snapshot > Take Snapshot.
+- To go back to the last snapshot, click VM > Snapshot > Revert to Snapshot.
+- To see the snapshot tree, and to go to, branch, delete or rename snapshots, push Ctrl+M (VM > Snapshot > Snapshot Manager).
+
+For the procedures and the limits, see [SNAPSHOTS.md](SNAPSHOTS.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |
@@ -216,6 +224,5 @@ You can share host folders with a virtual machine, drop files on its console or 
 ## 6. Limits of this version
 
 - Power control (power on, suspend, power off, restart) is not available.
-- Snapshots are not available.
 - Import with copy does not copy a virtual machine that has snapshots. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 - The guest operating system name is not shown.

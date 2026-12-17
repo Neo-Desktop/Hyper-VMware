@@ -1,6 +1,7 @@
 using System.Management;
 using System.Runtime.Versioning;
 using HyperVmware.Models;
+using HyperVmware.Services.Wmi;
 using static HyperVmware.Services.WmiHost;
 
 namespace HyperVmware.Services;

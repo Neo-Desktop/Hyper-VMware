@@ -4,6 +4,7 @@
         xmlns:vm="clr-namespace:HyperVmware.ViewModels"
         xmlns:lib="clr-namespace:HyperVmware.ViewModels.Library"
         xmlns:views="clr-namespace:HyperVmware.Views"
+        xmlns:local="clr-namespace:HyperVmware"
         Title="{Binding HostName, StringFormat={}{0} - Hyper-VMware}"
         Width="1280" Height="800" MinWidth="900" MinHeight="560"
         Background="{StaticResource FrameBrush}"
@@ -12,6 +13,9 @@
         WindowStartupLocation="CenterScreen">
 
     <Window.CommandBindings>
+        <CommandBinding Command="{x:Static local:MainWindow.TakeSnapshotCommand}" Executed="OnTakeSnapshotExecuted" CanExecute="OnSnapshotCommandCanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.RevertSnapshotCommand}" Executed="OnRevertSnapshotExecuted" CanExecute="OnSnapshotCommandCanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.SnapshotManagerCommand}" Executed="OnSnapshotManagerExecuted" CanExecute="OnSnapshotCommandCanExecute" />
         <CommandBinding Command="New" Executed="OnNewVmExecuted" />
     </Window.CommandBindings>
 
@@ -273,6 +277,12 @@
                                 <TextBlock Text="Connect from another computer..." />
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource LinkButton}" Command="{x:Static local:MainWindow.SnapshotManagerCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE722;" Margin="0,0,8,0" />
+                                <TextBlock Text="Manage snapshots" />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource LinkButton}" CommandParameter="{Binding}"
                                 Command="{Binding DataContext.Sharing.SharedFoldersCommand, RelativeSource={RelativeSource AncestorType=Window}}">
                             <StackPanel Orientation="Horizontal">
@@ -448,7 +458,12 @@
                 <MenuItem Header="Edit _Tags..." Command="{Binding Library.EditTagsCommand}" CommandParameter="{Binding SelectedVm}" />
                 <Separator />
                 <MenuItem Header="_Power" IsEnabled="False" />
-                <MenuItem Header="_Snapshot" IsEnabled="False" />
+                <MenuItem Header="_Snapshot">
+                    <MenuItem Header="_Take Snapshot..." Command="{x:Static local:MainWindow.TakeSnapshotCommand}" />
+                    <MenuItem Header="_Revert to Snapshot" Command="{x:Static local:MainWindow.RevertSnapshotCommand}" />
+                    <Separator />
+                    <MenuItem Header="Snapshot _Manager..." Command="{x:Static local:MainWindow.SnapshotManagerCommand}" />
+                </MenuItem>
                 <MenuItem Header="S_ettings..." Click="OnVmSettingsClick" InputGestureText="Ctrl+D" />
                 <Separator />
                 <MenuItem Header="_Install Guest Additions..." Command="{Binding GuestAdditions.InstallCommand}" />
@@ -475,6 +490,16 @@
                 </Button>
                 <Button Style="{StaticResource ToolButton}" IsEnabled="False" ToolTip="Restart (not available yet)">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE777;" />
+                </Button>
+                <Rectangle Width="1" Margin="6,4" Fill="{StaticResource BorderBrush}" />
+                <Button Style="{StaticResource ToolButton}" Command="{x:Static local:MainWindow.TakeSnapshotCommand}" ToolTip="Take a snapshot of this virtual machine">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE722;" />
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Command="{x:Static local:MainWindow.RevertSnapshotCommand}" ToolTip="Revert this virtual machine to its current snapshot">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7A7;" />
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Command="{x:Static local:MainWindow.SnapshotManagerCommand}" ToolTip="Manage the snapshots of this virtual machine (Ctrl+M)">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE81C;" />
                 </Button>
                 <Rectangle Width="1" Margin="6,4" Fill="{StaticResource BorderBrush}" />
                 <Button Style="{StaticResource ToolButton}" Command="{Binding ToggleLibraryCommand}" ToolTip="Show or hide the library (F9)">
