@@ -1,4 +1,5 @@
 using System.Windows.Media;
+using HyperVmware.Consoles;
 using HyperVmware.Models;
 
 namespace HyperVmware.ViewModels;
@@ -11,6 +12,8 @@ public sealed class VmItemViewModel : ObservableObject
 {
     private VirtualMachine _model;
     private ImageSource? _screenshot;
+    private VmConsoleBase? _console;
+    private bool _showSummary;
 
     /// <summary>
     /// Makes a view model for one virtual machine.
@@ -19,7 +22,54 @@ public sealed class VmItemViewModel : ObservableObject
     public VmItemViewModel(VirtualMachine model)
     {
         _model = model;
+        ShowSummaryCommand = new RelayCommand(_ => ShowSummary = true);
+        ShowConsoleCommand = new RelayCommand(_ => ShowSummary = false, _ => _console is not null);
     }
+
+    /// <summary>
+    /// The live console. It exists only while the virtual machine runs and its tab is open. Null in other cases.
+    /// </summary>
+    public VmConsoleBase? Console
+    {
+        get => _console;
+        set
+        {
+            if (SetProperty(ref _console, value))
+            {
+                OnPropertyChanged(nameof(IsConsoleVisible));
+                OnPropertyChanged(nameof(IsSummaryVisible));
+            }
+        }
+    }
+
+    /// <summary>
+    /// True when the user selects the summary page while the console is available.
+    /// As in VMware Workstation, the tab shows the console when the virtual machine runs.
+    /// </summary>
+    public bool ShowSummary
+    {
+        get => _showSummary;
+        set
+        {
+            if (SetProperty(ref _showSummary, value))
+            {
+                OnPropertyChanged(nameof(IsConsoleVisible));
+                OnPropertyChanged(nameof(IsSummaryVisible));
+            }
+        }
+    }
+
+    /// <summary>True when the tab shows the live console.</summary>
+    public bool IsConsoleVisible => _console is not null && !_showSummary;
+
+    /// <summary>True when the tab shows the summary page.</summary>
+    public bool IsSummaryVisible => !IsConsoleVisible;
+
+    /// <summary>Shows the summary page in place of the console.</summary>
+    public RelayCommand ShowSummaryCommand { get; }
+
+    /// <summary>Shows the console in place of the summary page.</summary>
+    public RelayCommand ShowConsoleCommand { get; }
 
     /// <summary>The Hyper-V identifier of the virtual machine.</summary>
     public string Id => _model.Id;

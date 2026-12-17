@@ -1,4 +1,5 @@
 using System.Windows;
+using HyperVmware.Consoles;
 using HyperVmware.Services;
 using HyperVmware.ViewModels;
 
@@ -31,7 +32,8 @@ public partial class App : Application
             ? _ => new DemoHyperVService()
             : c => new WmiHyperVService(c);
 
-        var viewModel = new MainViewModel(factory);
+        IConsoleFactory consoles = demo ? new ThumbnailConsoleFactory() : new RdpConsoleFactory();
+        var viewModel = new MainViewModel(factory, consoleFactory: consoles);
         var window = new MainWindow(viewModel);
         MainWindow = window;
         window.Show();
