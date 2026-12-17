@@ -6,4 +6,6 @@ This first version connects to a local or remote Hyper-V host and shows its virt
 
 Run it with `dotnet run --project src/HyperVmware`. Add `-- --demo` to see sample data on a computer without Hyper-V.
 
+Click Edit > Virtual Network Editor to make, change and remove virtual switches: bridged (external), NAT, host-only (internal) and private. See [docs/NETWORK-EDITOR.md](docs/NETWORK-EDITOR.md).
+
 For full instructions, see [docs/USER-GUIDE.md](docs/USER-GUIDE.md). For the Guest Additions, see [docs/GUEST-ADDITIONS.md](docs/GUEST-ADDITIONS.md). For the design, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

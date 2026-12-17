@@ -22,9 +22,11 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `src/HyperVmware/Views` | Dialogs and windows, for example `ConnectDialog`, `RemoteAccessDialog` and `FullScreenWindow`. |
 | `src/HyperVmware/Converters` | WPF value converters. |
 | `src/HyperVmware/Themes` | `Workstation.xaml`: colors and styles. |
+| `src/HyperVmware/Networking` | Virtual network model and logic without WPF or WMI. See [NETWORK-EDITOR.md](NETWORK-EDITOR.md). |
 | `src/HyperVmware.GuestAdditions` | `GuestAdditionsImage`: writes the Guest Additions ISO image. This library does not need Windows. |
 | `guest-additions` | The guest installers. They go into the ISO image. |
-| `tests/HyperVmware.Tests` | Unit tests (xUnit). |
+| `tests/HyperVmware.Tests` | Unit tests (xUnit) for the application. |
+| `tests/HyperVmware.Networking.Tests` | Unit tests for `Networking`. They run on Linux and Windows without WPF. |
 | `tests/HyperVmware.GuestAdditions.Tests` | Tests for the ISO image. |
 | `tools/GuestAdditionsIso` | Command-line tool that writes the ISO image and its checksum. The release workflow uses it. |
 | `docs` | Documentation. |
@@ -121,3 +123,4 @@ The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions C
 | `build.yml` | Each push and pull request | Builds the solution and runs the `HyperVmware.Tests` unit tests on Windows. |
 | `guest-additions.yml` | Pull requests that change the Guest Additions, and each push to main | Runs the ISO tests, the ISO tool, ShellCheck and PSScriptAnalyzer. |
 | `release.yml` | Each published release, or by hand | Writes the Guest Additions ISO and its checksum, and attaches them to the release. |
+| `test.yml` | Pull requests that change `src/HyperVmware/Networking` or its tests, and each push to main | Runs the `Networking` unit tests on Linux. |

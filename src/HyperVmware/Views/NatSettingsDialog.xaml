@@ -1,0 +1,63 @@
+<!--
+  The NAT Settings dialog. It is like the VMware "NAT Settings" dialog: it shows the
+  gateway of the NAT network and lets the user edit the port forwarding rules.
+-->
+<Window x:Class="HyperVmware.Views.NatSettingsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vmn="clr-namespace:HyperVmware.ViewModels.Network"
+        Title="NAT Settings"
+        Width="640" Height="460" MinWidth="520" MinHeight="360"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource FrameBrush}" Foreground="{StaticResource TextBrush}"
+        FontFamily="Segoe UI" FontSize="12">
+    <DockPanel Margin="12">
+        <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="110" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition />
+                <RowDefinition />
+                <RowDefinition />
+            </Grid.RowDefinitions>
+            <TextBlock Text="Network:" Style="{StaticResource DetailLabel}" />
+            <TextBlock Grid.Column="1" x:Name="NetworkText" Style="{StaticResource DetailValue}" />
+            <TextBlock Grid.Row="1" Text="Subnet:" Style="{StaticResource DetailLabel}" />
+            <TextBlock Grid.Row="1" Grid.Column="1" x:Name="SubnetText" Style="{StaticResource DetailValue}" />
+            <TextBlock Grid.Row="2" Text="Gateway IP:" Style="{StaticResource DetailLabel}" />
+            <TextBlock Grid.Row="2" Grid.Column="1" x:Name="GatewayText" Style="{StaticResource DetailValue}" />
+        </Grid>
+
+        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+            <Button Content="OK" Width="84" IsDefault="True" Click="OnOkClick" />
+            <Button Content="Cancel" Width="84" IsCancel="True" Margin="8,0,0,0" />
+        </StackPanel>
+
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="_Add" Width="74" Click="OnAddClick" />
+                <Button Content="_Remove" Width="74" Margin="8,0,0,0" Click="OnRemoveClick" />
+            </StackPanel>
+            <TextBlock Foreground="{StaticResource SubtleTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"
+                       Text="Traffic to the host port goes to the port of the virtual machine. Windows does not keep the descriptions." />
+        </DockPanel>
+
+        <TextBlock DockPanel.Dock="Top" Text="Port Forwarding" Style="{StaticResource SectionHeader}" Margin="0,0,0,6" />
+
+        <DataGrid x:Name="RulesGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="True"
+                  HeadersVisibility="Column" SelectionMode="Single" GridLinesVisibility="Horizontal"
+                  BorderBrush="{StaticResource BorderBrush}" Background="{StaticResource PaneBrush}">
+            <DataGrid.Columns>
+                <DataGridComboBoxColumn Header="Type" Width="70"
+                                        ItemsSource="{x:Static vmn:PortForwardItemViewModel.Protocols}"
+                                        SelectedItemBinding="{Binding Protocol}" />
+                <DataGridTextColumn Header="Host Port" Width="80" Binding="{Binding ExternalPort, ValidatesOnExceptions=True}" />
+                <DataGridTextColumn Header="Virtual Machine IP Address" Width="170" Binding="{Binding InternalAddress}" />
+                <DataGridTextColumn Header="Virtual Machine Port" Width="130" Binding="{Binding InternalPort, ValidatesOnExceptions=True}" />
+                <DataGridTextColumn Header="Description" Width="*" Binding="{Binding Description}" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</Window>

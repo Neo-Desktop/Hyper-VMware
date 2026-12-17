@@ -326,6 +326,9 @@
                 <Separator />
                 <MenuItem Header="E_xit" Click="OnExitClick" />
             </MenuItem>
+            <MenuItem Header="_Edit">
+                <MenuItem Header="Virtual _Network Editor..." Click="OnNetworkEditorClick" IsEnabled="{Binding IsConnected}" />
+            </MenuItem>
             <MenuItem Header="_View">
                 <MenuItem Header="_Library" IsCheckable="True" IsChecked="{Binding IsLibraryVisible}" InputGestureText="F9" />
                 <MenuItem Header="_Home" Command="{Binding GoHomeCommand}" />

@@ -157,6 +157,12 @@ For the procedures, the import types and the limits, see [EXPORT-IMPORT.md](EXPO
 
 For the supported systems and the details, see [GUEST-ADDITIONS.md](GUEST-ADDITIONS.md).
 
+### 4.13 Edit the virtual networks
+
+1. Click Edit > Virtual Network Editor.
+
+For the full procedures, see [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |
