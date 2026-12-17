@@ -6,4 +6,6 @@ This first version connects to a local or remote Hyper-V host and shows its virt
 
 Run it with `dotnet run --project src/HyperVmware`. Add `-- --demo` to see sample data on a computer without Hyper-V.
 
+The New Virtual Machine wizard creates virtual machines, with Easy Install (unattended setup) for Windows, Ubuntu and the Red Hat family. See [docs/NEW-VM-WIZARD.md](docs/NEW-VM-WIZARD.md).
+
 For full instructions, see [docs/USER-GUIDE.md](docs/USER-GUIDE.md). For the design, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

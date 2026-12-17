@@ -1,9 +1,17 @@
-
+﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 17
 VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "HyperVmware", "src\HyperVmware\HyperVmware.csproj", "{6F1D3C1E-2B7A-4E43-9B53-0B8A7C1E5A11}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{CC971A1C-58D0-4297-A277-259C1E9600EE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.EasyInstall", "src\HyperVmware.EasyInstall\HyperVmware.EasyInstall.csproj", "{D85E2612-5BFF-4BD9-AF93-6AB555BD6A3A}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{395690FC-7A6A-4216-9942-A0C4A41E945A}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.EasyInstall.Tests", "tests\HyperVmware.EasyInstall.Tests\HyperVmware.EasyInstall.Tests.csproj", "{1B6126C8-AE64-4F9E-94E1-2704AD553B11}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -15,5 +23,17 @@ Global
 		{6F1D3C1E-2B7A-4E43-9B53-0B8A7C1E5A11}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6F1D3C1E-2B7A-4E43-9B53-0B8A7C1E5A11}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6F1D3C1E-2B7A-4E43-9B53-0B8A7C1E5A11}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D85E2612-5BFF-4BD9-AF93-6AB555BD6A3A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D85E2612-5BFF-4BD9-AF93-6AB555BD6A3A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D85E2612-5BFF-4BD9-AF93-6AB555BD6A3A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D85E2612-5BFF-4BD9-AF93-6AB555BD6A3A}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1B6126C8-AE64-4F9E-94E1-2704AD553B11}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{1B6126C8-AE64-4F9E-94E1-2704AD553B11}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{1B6126C8-AE64-4F9E-94E1-2704AD553B11}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{1B6126C8-AE64-4F9E-94E1-2704AD553B11}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{D85E2612-5BFF-4BD9-AF93-6AB555BD6A3A} = {CC971A1C-58D0-4297-A277-259C1E9600EE}
+		{1B6126C8-AE64-4F9E-94E1-2704AD553B11} = {395690FC-7A6A-4216-9942-A0C4A41E945A}
 	EndGlobalSection
 EndGlobal

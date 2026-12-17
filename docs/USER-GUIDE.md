@@ -141,6 +141,13 @@ If the connection is good, the dialog closes and the application shows the virtu
 
 1. Push F9, or click View > Library.
 
+### 4.11 Create a new virtual machine
+
+1. Click **File > New Virtual Machine**, or push **Ctrl+N**.
+2. Complete the pages of the wizard.
+
+For the full procedure and Easy Install, see [NEW-VM-WIZARD.md](NEW-VM-WIZARD.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |
