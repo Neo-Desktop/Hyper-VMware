@@ -81,9 +81,13 @@ public sealed class RdpVmConsole : VmConsoleBase
         _poll.Stop();
         try
         {
-            if (_ax.Ocx is { } ocx && ((dynamic)ocx).Connected != 0)
+            if (_ax.Ocx is { } ocx)
             {
-                ((dynamic)ocx).Disconnect();
+                dynamic client = ocx;
+                if ((int)client.Connected != 0)
+                {
+                    client.Disconnect();
+                }
             }
         }
         catch (System.Runtime.InteropServices.COMException)
