@@ -1,0 +1,273 @@
+using HyperVmware.EasyInstall.Answers;
+using HyperVmware.EasyInstall.GuestOs;
+using HyperVmware.EasyInstall.Provisioning;
+
+namespace HyperVmware.EasyInstall.Tests;
+
+/// <summary>
+/// Tests for <see cref="NewVmDraft"/> and <see cref="VmProvisionerBase"/>.
+/// </summary>
+public class ProvisioningTests
+{
+    /// <summary>
+    /// Checks that a new profile applies its recommended hardware.
+    /// </summary>
+    [Fact]
+    public void ProfileChangeAppliesDefaults()
+    {
+        var draft = new NewVmDraft { MaxProcessors = 1 };
+        draft.Profile = GuestOsCatalog.Ubuntu;
+        Assert.Equal(4096, draft.MemoryMB);
+        Assert.Equal(1, draft.Processors);
+        Assert.Equal(SecureBootTemplate.MicrosoftUefiCertificateAuthority, draft.SecureBoot);
+        Assert.Equal(32, draft.DiskGB);
+    }
+
+    /// <summary>
+    /// Checks the page validation of the wizard.
+    /// </summary>
+    [Fact]
+    public void PageValidation()
+    {
+        var draft = new NewVmDraft { Profile = GuestOsCatalog.Ubuntu };
+        Assert.NotNull(draft.ValidateInstallSource());
+        draft.IsoPath = @"D:\ISO\ubuntu.iso";
+        Assert.Null(draft.ValidateInstallSource());
+
+        draft.UserName = "ada";
+        draft.Password = "pw";
+        draft.ConfirmPassword = "other";
+        Assert.Equal("The passwords are not the same.", draft.ValidateEasyInstall());
+        draft.ConfirmPassword = "pw";
+        Assert.Null(draft.ValidateEasyInstall());
+
+        Assert.NotNull(draft.ValidateName());
+        draft.Name = "Ubuntu Dev";
+        draft.Location = @"D:\VMs";
+        Assert.Null(draft.ValidateName());
+
+        draft.MemoryMB = 1001;
+        Assert.NotNull(draft.ValidateHardware());
+
+        // Without Easy Install, the Easy Install page has no errors.
+        draft.UseEasyInstall = false;
+        draft.Password = string.Empty;
+        Assert.Null(draft.ValidateEasyInstall());
+    }
+
+    /// <summary>
+    /// Checks the plan of an Ubuntu Easy Install.
+    /// </summary>
+    [Fact]
+    public void BuildsEasyInstallPlan()
+    {
+        NewVmDraft draft = UbuntuDraft();
+        NewVmPlan plan = draft.BuildPlan(TestData.Salt);
+
+        Assert.Equal(@"D:\VMs\Ubuntu Dev\Virtual Hard Disks\Ubuntu Dev.vhdx", plan.DiskPath);
+        Assert.Equal(@"D:\VMs\Ubuntu Dev\Easy Install\easy-install.iso", plan.AnswerIsoPath);
+        Assert.Equal("CIDATA", plan.Answer!.VolumeLabel);
+        Assert.Equal(@"D:\ISO\ubuntu.iso", plan.InstallerIsoPath);
+        Assert.Equal("Default Switch", plan.SwitchName);
+        Assert.Contains("ubuntu-dev", System.Text.Encoding.UTF8.GetString(plan.Answer.Files[1].Content), StringComparison.Ordinal);
+        Assert.Empty(plan.Validate());
+    }
+
+    /// <summary>
+    /// Checks the plan when the user installs the operating system later: no disc, no answer disc, no start.
+    /// </summary>
+    [Fact]
+    public void BuildsInstallLaterPlan()
+    {
+        NewVmDraft draft = UbuntuDraft();
+        draft.Source = InstallSource.Later;
+        draft.Generation = 1;
+        NewVmPlan plan = draft.BuildPlan();
+        Assert.Null(plan.InstallerIsoPath);
+        Assert.Null(plan.Answer);
+        Assert.False(plan.StartAfterCreate);
+        Assert.Equal(SecureBootTemplate.Off, plan.SecureBoot);
+    }
+
+    /// <summary>
+    /// Checks the order of the steps, the progress reports and the boot command.
+    /// </summary>
+    [Fact]
+    public async Task CreateRunsAllSteps()
+    {
+        var fake = new FakeProvisioner();
+        var reports = new List<ProvisioningProgress>();
+        NewVmPlan plan = UbuntuDraft().BuildPlan(TestData.Salt);
+
+        ProvisioningResult result = await fake.CreateAsync(plan, new SyncProgress(reports.Add));
+
+        Assert.Equal("vm-1", result.VmId);
+        Assert.Null(result.Warning);
+        Assert.Equal(
+            new[] { "write", "define", "compute", "folder", "disk", "attach", "network", "boot", "start" },
+            fake.Calls.Where(c => !c.StartsWith("key", StringComparison.Ordinal) && !c.StartsWith("text", StringComparison.Ordinal)).ToArray());
+        Assert.Contains("text:linux /casper/vmlinuz autoinstall ---", fake.Calls);
+        Assert.Equal(9, reports.Count);
+        Assert.Equal(Enumerable.Range(1, 9), reports.Select(r => r.Step));
+        Assert.Equal(TimeSpan.FromSeconds(14), fake.Waited);
+    }
+
+    /// <summary>
+    /// Checks that a failed step removes the virtual machine, the disk and the answer disc.
+    /// </summary>
+    [Fact]
+    public async Task FailureCleansUp()
+    {
+        var fake = new FakeProvisioner { FailAt = "attach" };
+        NewVmPlan plan = UbuntuDraft().BuildPlan(TestData.Salt);
+
+        var error = await Assert.ThrowsAsync<ProvisioningException>(() => fake.CreateAsync(plan));
+
+        Assert.StartsWith("Attaching the disk and the DVD drives failed: attach broke", error.Message, StringComparison.Ordinal);
+        Assert.Contains("delete-vm:vm-1", fake.Calls);
+        Assert.Contains(@"delete-file:D:\VMs\Ubuntu Dev\Virtual Hard Disks\Ubuntu Dev.vhdx", fake.Calls);
+        Assert.Contains(@"delete-file:D:\VMs\Ubuntu Dev\Easy Install\easy-install.iso", fake.Calls);
+        Assert.DoesNotContain("start", fake.Calls);
+    }
+
+    /// <summary>
+    /// Checks that a failed boot command gives a warning and keeps the virtual machine.
+    /// </summary>
+    [Fact]
+    public async Task BootCommandFailureIsWarning()
+    {
+        var fake = new FakeProvisioner { FailAt = "text" };
+        ProvisioningResult result = await fake.CreateAsync(UbuntuDraft().BuildPlan(TestData.Salt));
+        Assert.NotNull(result.Warning);
+        Assert.DoesNotContain(fake.Calls, c => c.StartsWith("delete", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Checks that a plan with errors stops before the first step.
+    /// </summary>
+    [Fact]
+    public async Task InvalidPlanStops()
+    {
+        var fake = new FakeProvisioner();
+        var plan = new NewVmPlan { Name = "a", Location = "relative" };
+        await Assert.ThrowsAsync<ProvisioningException>(() => fake.CreateAsync(plan));
+        Assert.Empty(fake.Calls);
+    }
+
+    /// <summary>
+    /// Makes a valid Ubuntu Easy Install draft.
+    /// </summary>
+    /// <returns>The draft.</returns>
+    private static NewVmDraft UbuntuDraft() => new()
+    {
+        Profile = GuestOsCatalog.Ubuntu,
+        IsoPath = @"D:\ISO\ubuntu.iso",
+        FullName = "Ada Lovelace",
+        UserName = "ada",
+        Password = "pw",
+        ConfirmPassword = "pw",
+        Name = "Ubuntu Dev",
+        Location = @"D:\VMs",
+        SwitchName = "Default Switch",
+        Locale = TestData.Locale,
+    };
+
+    /// <summary>
+    /// An <see cref="IProgress{T}"/> that reports on the calling thread, so that the test sees all reports at once.
+    /// </summary>
+    /// <param name="action">The action for each report.</param>
+    private sealed class SyncProgress(Action<ProvisioningProgress> action) : IProgress<ProvisioningProgress>
+    {
+        /// <inheritdoc />
+        public void Report(ProvisioningProgress value) => action(value);
+    }
+
+    /// <summary>
+    /// A provisioner that records the calls and can fail at one step.
+    /// </summary>
+    private sealed class FakeProvisioner : VmProvisionerBase
+    {
+        /// <summary>The recorded calls.</summary>
+        public List<string> Calls { get; } = new();
+
+        /// <summary>The call that throws an exception. Null for no failure.</summary>
+        public string? FailAt { get; init; }
+
+        /// <summary>The total time of the waits.</summary>
+        public TimeSpan Waited { get; private set; }
+
+        /// <inheritdoc />
+        public override Task<ProvisioningDefaults> GetDefaultsAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult(new ProvisioningDefaults(@"D:\VMs", new[] { "Default Switch" }, "Default Switch", 4));
+
+        /// <inheritdoc />
+        protected override Stream OpenHostFile(string hostPath) => new MemoryStream();
+
+        /// <inheritdoc />
+        protected override Task WriteHostFileAsync(string hostPath, byte[] data, CancellationToken cancellationToken) => Record("write");
+
+        /// <inheritdoc />
+        protected override Task EnsureHostFolderAsync(string hostPath, CancellationToken cancellationToken) => Record("folder");
+
+        /// <inheritdoc />
+        protected override Task DeleteHostFileAsync(string hostPath, CancellationToken cancellationToken) => Record("delete-file:" + hostPath);
+
+        /// <inheritdoc />
+        protected override async Task<string> DefineSystemAsync(NewVmPlan plan, CancellationToken cancellationToken)
+        {
+            await Record("define");
+            return "vm-1";
+        }
+
+        /// <inheritdoc />
+        protected override Task SetComputeAsync(string vmId, NewVmPlan plan, CancellationToken cancellationToken) => Record("compute");
+
+        /// <inheritdoc />
+        protected override Task CreateDiskAsync(string path, long sizeBytes, CancellationToken cancellationToken) => Record("disk");
+
+        /// <inheritdoc />
+        protected override Task AttachStorageAsync(string vmId, NewVmPlan plan, string? answerIsoPath, CancellationToken cancellationToken) => Record("attach");
+
+        /// <inheritdoc />
+        protected override Task ConnectNetworkAsync(string vmId, string switchName, CancellationToken cancellationToken) => Record("network");
+
+        /// <inheritdoc />
+        protected override Task SetBootOrderAsync(string vmId, NewVmPlan plan, CancellationToken cancellationToken) => Record("boot");
+
+        /// <inheritdoc />
+        protected override Task StartAsync(string vmId, CancellationToken cancellationToken) => Record("start");
+
+        /// <inheritdoc />
+        protected override Task TypeTextAsync(string vmId, string text, CancellationToken cancellationToken) =>
+            FailAt == "text" ? throw new InvalidOperationException("no keyboard") : Record("text:" + text);
+
+        /// <inheritdoc />
+        protected override Task PressKeyAsync(string vmId, ushort virtualKey, CancellationToken cancellationToken) => Record("key:" + virtualKey);
+
+        /// <inheritdoc />
+        protected override Task DeleteSystemAsync(string vmId, CancellationToken cancellationToken) => Record("delete-vm:" + vmId);
+
+        /// <inheritdoc />
+        protected override Task DelayAsync(TimeSpan delay, CancellationToken cancellationToken)
+        {
+            Waited += delay;
+            return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// Records a call, or throws when the call is <see cref="FailAt"/>.
+        /// </summary>
+        /// <param name="call">The call name.</param>
+        /// <returns>A completed task.</returns>
+        private Task Record(string call)
+        {
+            if (call == FailAt)
+            {
+                throw new InvalidOperationException(call + " broke");
+            }
+
+            Calls.Add(call);
+            return Task.CompletedTask;
+        }
+    }
+}
