@@ -33,7 +33,8 @@ public partial class MainWindow
     /// <param name="e">The command data.</param>
     private void OnSnapshotCommandCanExecute(object sender, CanExecuteRoutedEventArgs e)
     {
-        e.CanExecute = _viewModel.Connection is not null && SnapshotTarget() is not null;
+        // WPF asks during InitializeComponent, before the constructor sets the view model.
+        e.CanExecute = _viewModel is not null && _viewModel.Connection is not null && SnapshotTarget() is not null;
     }
 
     /// <summary>
