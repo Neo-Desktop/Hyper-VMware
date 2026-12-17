@@ -1,0 +1,20 @@
+name: settings-screenshots-temp
+on:
+  push:
+    branches: [claude/project-thread-zcmzfo]
+jobs:
+  shots:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet build HyperVmware.sln -c Release
+      - run: dotnet test tests/HyperVmware.Tests -c Release --no-build
+      - run: dotnet build tools/SettingsScreenshot/SettingsScreenshot.csproj -c Release
+      - run: dotnet run --project tools/SettingsScreenshot/SettingsScreenshot.csproj -c Release --no-build -- shots
+      - uses: actions/upload-artifact@v6
+        with:
+          name: shots
+          path: shots/

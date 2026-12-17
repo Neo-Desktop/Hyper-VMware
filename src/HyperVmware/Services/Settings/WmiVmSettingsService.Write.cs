@@ -1,0 +1,703 @@
+using System.Management;
+using HyperVmware.Models.Settings;
+using static HyperVmware.Services.Settings.WmiObjects;
+
+namespace HyperVmware.Services.Settings;
+
+/// <summary>
+/// This part of the class sends the changes to the host.
+/// </summary>
+public sealed partial class WmiVmSettingsService
+{
+    private const string IdeControllerType = "Microsoft:Hyper-V:Emulated IDE Controller";
+    private const string ScsiControllerType = "Microsoft:Hyper-V:Synthetic SCSI Controller";
+    private const string DiskDriveType = "Microsoft:Hyper-V:Synthetic Disk Drive";
+    private const string DvdDriveType = "Microsoft:Hyper-V:Synthetic DVD Drive";
+    private const string HardDiskMediaType = "Microsoft:Hyper-V:Virtual Hard Disk";
+    private const string DvdMediaType = "Microsoft:Hyper-V:Virtual CD/DVD Disk";
+    private const string SyntheticPortType = "Microsoft:Hyper-V:Synthetic Ethernet Port";
+    private const string EmulatedPortType = "Microsoft:Hyper-V:Emulated Ethernet Port";
+    private const string ConnectionType = "Microsoft:Hyper-V:Ethernet Connection";
+    private const string VlanClass = "Msvm_EthernetSwitchPortVlanSettingData";
+    private const string BandwidthClass = "Msvm_EthernetSwitchPortBandwidthSettingData";
+    private const string SecurityClass = "Msvm_EthernetSwitchPortSecuritySettingData";
+    private const string OffloadClass = "Msvm_EthernetSwitchPortOffloadSettingData";
+    private const long BitsPerMegabit = 1_000_000;
+    private const ushort EnabledStateOn = 2;
+    private const ushort EnabledStateOff = 3;
+
+    /// <summary>
+    /// The switch port features that the dialog can change. Each feature tells when the adapter needs it,
+    /// when it changed, and how to fill its settings object. One code path adds, changes and removes all the features.
+    /// </summary>
+    private static readonly PortFeature[] PortFeatures =
+    {
+        new(
+            VlanClass,
+            n => n.VlanId > 0,
+            (a, b) => a.VlanId != b.VlanId,
+            (o, n) =>
+            {
+                Write(o, "OperationMode", 1);
+                Write(o, "AccessVlanId", n.VlanId);
+            }),
+        new(
+            BandwidthClass,
+            n => n.MinimumBandwidthMbps > 0 || n.MaximumBandwidthMbps > 0,
+            (a, b) => a.MinimumBandwidthMbps != b.MinimumBandwidthMbps || a.MaximumBandwidthMbps != b.MaximumBandwidthMbps,
+            (o, n) =>
+            {
+                Write(o, "Reservation", n.MinimumBandwidthMbps * BitsPerMegabit);
+                Write(o, "Limit", n.MaximumBandwidthMbps * BitsPerMegabit);
+            }),
+        new(
+            SecurityClass,
+            n => n.MacSpoofing || n.DhcpGuard || n.RouterGuard || n.AllowTeaming || n.Mirroring != PortMirroringMode.None,
+            (a, b) => a.MacSpoofing != b.MacSpoofing || a.DhcpGuard != b.DhcpGuard || a.RouterGuard != b.RouterGuard
+                || a.AllowTeaming != b.AllowTeaming || a.Mirroring != b.Mirroring,
+            (o, n) =>
+            {
+                Write(o, "AllowMacSpoofing", n.MacSpoofing);
+                Write(o, "EnableDhcpGuard", n.DhcpGuard);
+                Write(o, "EnableRouterGuard", n.RouterGuard);
+                Write(o, "AllowTeaming", n.AllowTeaming);
+                Write(o, "MonitorMode", (byte)n.Mirroring);
+            }),
+        new(
+            OffloadClass,
+            n => !n.VmqEnabled || n.SriovEnabled,
+            (a, b) => a.VmqEnabled != b.VmqEnabled || a.SriovEnabled != b.SriovEnabled,
+            (o, n) =>
+            {
+                Write(o, "VMQOffloadWeight", n.VmqEnabled ? 100 : 0);
+                Write(o, "IOVOffloadWeight", n.SriovEnabled ? 100 : 0);
+            }),
+    };
+
+    /// <inheritdoc />
+    public Task ApplyAsync(VmHardwareSettings original, VmHardwareSettings edited, CancellationToken cancellationToken = default)
+    {
+        VmSettingsChangePlan plan = VmSettingsChangePlan.Create(original, edited);
+        if (plan.IsEmpty)
+        {
+            return Task.CompletedTask;
+        }
+
+        return Task.Run(() =>
+        {
+            ManagementScope scope = RequireScope();
+            string id = RequireGuid(edited.VmId);
+            try
+            {
+                new ApplyRun(scope, id, plan, edited, cancellationToken).Run();
+            }
+            catch (Exception ex) when (ex is ManagementException or System.Runtime.InteropServices.COMException)
+            {
+                throw new HyperVServiceException($"Cannot change the settings on {_hostName}: {ex.Message}", ex);
+            }
+        }, cancellationToken);
+    }
+
+    /// <summary>
+    /// One switch port feature that the dialog can change.
+    /// </summary>
+    /// <param name="ClassName">The WMI class of the feature settings.</param>
+    /// <param name="IsNeeded">Tells if the adapter needs a feature object. When not needed, the host default applies.</param>
+    /// <param name="HasChanged">Tells if the feature values are different between two adapters.</param>
+    /// <param name="Fill">Puts the adapter values into the feature object.</param>
+    private sealed record PortFeature(
+        string ClassName,
+        Func<NetworkAdapterSettings, bool> IsNeeded,
+        Func<NetworkAdapterSettings, NetworkAdapterSettings, bool> HasChanged,
+        Action<ManagementBaseObject, NetworkAdapterSettings> Fill);
+
+    /// <summary>
+    /// Does the steps of one apply operation. The class keeps the management services
+    /// and the map from temporary identifiers to the paths that the host gives.
+    /// </summary>
+    private sealed class ApplyRun
+    {
+        private readonly ManagementScope _scope;
+        private readonly string _vmId;
+        private readonly VmSettingsChangePlan _plan;
+        private readonly VmHardwareSettings _edited;
+        private readonly CancellationToken _token;
+        private readonly Dictionary<string, string> _newPaths = new(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Makes the run.
+        /// </summary>
+        /// <param name="scope">The connected WMI scope.</param>
+        /// <param name="vmId">The virtual machine GUID.</param>
+        /// <param name="plan">The changes.</param>
+        /// <param name="edited">The settings after the edit.</param>
+        /// <param name="token">Token to stop the operation.</param>
+        public ApplyRun(ManagementScope scope, string vmId, VmSettingsChangePlan plan, VmHardwareSettings edited, CancellationToken token)
+        {
+            _scope = scope;
+            _vmId = vmId;
+            _plan = plan;
+            _edited = edited;
+            _token = token;
+        }
+
+        /// <summary>
+        /// Does all the steps: first the removals, then the system, processor, memory and security settings,
+        /// then the integration services, then the new and changed devices.
+        /// </summary>
+        public void Run()
+        {
+            using ManagementObject service = Single(_scope, "SELECT * FROM Msvm_VirtualSystemManagementService", "the management service");
+
+            RemoveDevices(service);
+            if (_plan.SystemChanged)
+            {
+                ApplySystem(service);
+            }
+
+            ApplyProcessorAndMemory(service);
+            if (_plan.SecurityChanged)
+            {
+                ApplySecurity();
+            }
+
+            ModifyEach(service, _plan.ChangedIntegrationServices, s => s.Id, (o, s) => Write(o, "EnabledState", s.Enabled ? EnabledStateOn : EnabledStateOff), "Change the integration services");
+            ModifyEach(service, _plan.ChangedComPorts, p => p.Id, (o, p) => Write(o, "Connection", new[] { p.PipePath }), "Change the COM ports");
+
+            AddControllers(service);
+            AddDrives(service);
+            ChangeDrives(service);
+            AddAdapters(service);
+            ChangeAdapters(service);
+        }
+
+        /// <summary>
+        /// Removes the devices that the user removed. Media go first, then drives, then controllers,
+        /// because Hyper-V does not remove a parent that has children.
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        private void RemoveDevices(ManagementObject service)
+        {
+            Remove(service, _plan.RemovedDrives.Where(d => d.MediaId is not null).Select(d => d.MediaId!), "Remove the disk media");
+            Remove(service, _plan.RemovedDrives.Select(d => d.Id), "Remove the drives");
+            Remove(service, _plan.RemovedControllers.Select(c => c.Id), "Remove the controllers");
+            Remove(service, _plan.RemovedAdapters.Where(n => n.ConnectionId is not null).Select(n => n.ConnectionId!), "Disconnect the network adapters");
+            Remove(service, _plan.RemovedAdapters.Select(n => n.Id), "Remove the network adapters");
+        }
+
+        /// <summary>
+        /// Writes the values of Msvm_VirtualSystemSettingData: name, notes, file locations, automatic actions, checkpoints and firmware.
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        private void ApplySystem(ManagementObject service)
+        {
+            using ManagementObject vssd = GetSystemSettings(_scope, _vmId);
+            GeneralSettings general = _edited.General;
+            Write(vssd, "ElementName", general.Name);
+            Write(vssd, "Notes", new[] { general.Notes });
+            Write(vssd, "SwapFileDataRoot", general.SmartPagingPath);
+
+            AutomaticActionSettings actions = _edited.AutomaticActions;
+            Write(vssd, "AutomaticStartupAction", (ushort)actions.StartAction);
+            Write(vssd, "AutomaticStartupActionDelay", ManagementDateTimeConverter.ToDmtfTimeInterval(TimeSpan.FromSeconds(actions.StartDelaySeconds)));
+            Write(vssd, "AutomaticShutdownAction", (ushort)actions.StopAction);
+
+            CheckpointSettings checkpoints = _edited.Checkpoints;
+            Write(vssd, "UserSnapshotType", (ushort)checkpoints.Type);
+            Write(vssd, "SnapshotDataRoot", checkpoints.CheckpointPath);
+            if (checkpoints.AutomaticCheckpoints is bool automatic)
+            {
+                TryWrite(vssd, "AutomaticSnapshotsEnabled", automatic);
+            }
+
+            FirmwareSettings firmware = _edited.Firmware;
+            if (_edited.Generation == 1)
+            {
+                Write(vssd, "BootOrder", firmware.BootOrder.Select(b => ushort.Parse(b.Id, System.Globalization.CultureInfo.InvariantCulture)).ToArray());
+                TryWrite(vssd, "BIOSNumLock", firmware.NumLock);
+            }
+            else
+            {
+                Write(vssd, "BootSourceOrder", firmware.BootOrder.Select(b => b.Id).ToArray());
+                Write(vssd, "SecureBootEnabled", firmware.SecureBoot);
+                if (firmware.SecureBootTemplateId.Length > 0)
+                {
+                    TryWrite(vssd, "SecureBootTemplateId", firmware.SecureBootTemplateId);
+                }
+            }
+
+            Call(_scope, service, "ModifySystemSettings", p => p["SystemSettings"] = Text(vssd), "Change the virtual machine options", _token);
+        }
+
+        /// <summary>
+        /// Writes the processor and the memory settings in one call.
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        private void ApplyProcessorAndMemory(ManagementObject service)
+        {
+            var texts = new List<string>(2);
+            if (_plan.ProcessorChanged)
+            {
+                ProcessorSettings cpu = _edited.Processor;
+                using ManagementObject item = Single(_scope, $"SELECT * FROM Msvm_ProcessorSettingData WHERE InstanceID LIKE 'Microsoft:{_vmId}%'", "the processor settings");
+                Write(item, "VirtualQuantity", cpu.Count);
+                Write(item, "Reservation", (long)Math.Round(cpu.ReservePercent * 1000));
+                Write(item, "Limit", (long)Math.Round(cpu.LimitPercent * 1000));
+                Write(item, "Weight", cpu.Weight);
+                Write(item, "LimitProcessorFeatures", cpu.CompatibilityForMigration);
+                TryWrite(item, "ExposeVirtualizationExtensions", cpu.NestedVirtualization);
+                TryWrite(item, "HwThreadsPerCore", cpu.ThreadsPerCore);
+                TryWrite(item, "EnableHostResourceProtection", cpu.HostResourceProtection);
+                texts.Add(Text(item));
+            }
+
+            if (_plan.MemoryChanged)
+            {
+                MemorySettings mem = _edited.Memory;
+                using ManagementObject item = Single(_scope, $"SELECT * FROM Msvm_MemorySettingData WHERE InstanceID LIKE 'Microsoft:{_vmId}%'", "the memory settings");
+                Write(item, "VirtualQuantity", mem.StartupMB);
+                Write(item, "DynamicMemoryEnabled", mem.DynamicMemory);
+
+                // With static memory, Hyper-V needs the minimum and the maximum to be the startup value.
+                Write(item, "Reservation", mem.DynamicMemory ? mem.MinimumMB : mem.StartupMB);
+                Write(item, "Limit", mem.DynamicMemory ? mem.MaximumMB : mem.StartupMB);
+                Write(item, "TargetMemoryBuffer", mem.BufferPercent);
+                Write(item, "Weight", mem.Weight);
+                texts.Add(Text(item));
+            }
+
+            if (texts.Count > 0)
+            {
+                Call(_scope, service, "ModifyResourceSettings", p => p["ResourceSettings"] = texts.ToArray(), "Change the processor and memory", _token);
+            }
+        }
+
+        /// <summary>
+        /// Writes the TPM and encryption settings through the security service.
+        /// </summary>
+        /// <exception cref="HyperVServiceException">The change failed. The message tells how to add a key protector when that is the cause.</exception>
+        private void ApplySecurity()
+        {
+            using ManagementObject security = Single(_scope, "SELECT * FROM Msvm_SecurityService", "the security service");
+            using ManagementObject vssd = GetSystemSettings(_scope, _vmId);
+            using ManagementObjectCollection items = vssd.GetRelated("Msvm_SecuritySettingData");
+            ManagementObject? settings = items.Cast<ManagementObject>().FirstOrDefault()
+                ?? throw new HyperVServiceException("The host has no security settings for this virtual machine.");
+
+            using (settings)
+            {
+                Write(settings, "TpmEnabled", _edited.Security.TpmEnabled);
+                Write(settings, "EncryptStateAndVmMigrationTraffic", _edited.Security.EncryptStateAndMigration);
+                try
+                {
+                    Call(_scope, security, "ModifySecuritySettings", p => p["SecuritySettingData"] = Text(settings), "Change the security settings", _token);
+                }
+                catch (HyperVServiceException ex) when (_edited.Security.TpmEnabled)
+                {
+                    throw new HyperVServiceException(
+                        ex.Message + " A TPM needs a key protector. In PowerShell on the host, run: "
+                        + $"Set-VMKeyProtector -VMName '{_edited.General.Name}' -NewLocalKeyProtector",
+                        ex);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Adds the new SCSI controllers and keeps the paths that the host gives.
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        private void AddControllers(ManagementObject service)
+        {
+            foreach (StorageControllerSettings controller in _plan.AddedControllers)
+            {
+                using ManagementObject template = GetDefault(_scope, "Msvm_ResourceAllocationSettingData", ScsiControllerType);
+                _newPaths[controller.Id] = AddResource(service, template, "Add a SCSI controller");
+            }
+        }
+
+        /// <summary>
+        /// Adds the new drives. For a new virtual disk, the method makes the file first.
+        /// Then it adds the drive, and then the media (the disk or ISO file).
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        private void AddDrives(ManagementObject service)
+        {
+            foreach (DriveSettings drive in _plan.AddedDrives)
+            {
+                if (drive.Kind == DriveKind.HardDisk && drive.NewDiskBytes > 0)
+                {
+                    CreateDisk(drive);
+                }
+
+                using ManagementObject template = GetDefault(
+                    _scope, "Msvm_ResourceAllocationSettingData", drive.Kind == DriveKind.HardDisk ? DiskDriveType : DvdDriveType);
+                Write(template, "Parent", Resolve(drive.ControllerId));
+                Write(template, "AddressOnParent", drive.Location.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                string drivePath = AddResource(service, template, $"Add the {(drive.Kind == DriveKind.HardDisk ? "hard disk" : "DVD drive")}");
+                _newPaths[drive.Id] = drivePath;
+
+                if (drive.MediaPath.Length > 0)
+                {
+                    AddMedia(service, drive.Kind, drivePath, drive.MediaPath);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Changes the media of drives that exist, and expands virtual disks.
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        private void ChangeDrives(ManagementObject service)
+        {
+            foreach ((DriveSettings old, DriveSettings now) in _plan.ChangedDrives)
+            {
+                if (!string.Equals(old.MediaPath, now.MediaPath, StringComparison.OrdinalIgnoreCase))
+                {
+                    if (old.MediaId is null && now.MediaPath.Length > 0)
+                    {
+                        AddMedia(service, now.Kind, now.Id, now.MediaPath);
+                    }
+                    else if (old.MediaId is not null && now.MediaPath.Length == 0)
+                    {
+                        Remove(service, new[] { old.MediaId }, "Remove the media");
+                    }
+                    else if (old.MediaId is not null)
+                    {
+                        using ManagementObject media = Get(_scope, old.MediaId);
+                        Write(media, "HostResource", new[] { now.MediaPath });
+                        Call(_scope, service, "ModifyResourceSettings", p => p["ResourceSettings"] = new[] { Text(media) }, "Change the media", _token);
+                    }
+                }
+
+                if (now.Kind == DriveKind.HardDisk && now.ExpandToBytes > 0 && now.MediaPath.Length > 0)
+                {
+                    using ManagementObject images = Single(_scope, "SELECT * FROM Msvm_ImageManagementService", "the image management service");
+                    Call(
+                        _scope,
+                        images,
+                        "ResizeVirtualHardDisk",
+                        p =>
+                        {
+                            p["Path"] = now.MediaPath;
+                            p["MaxInternalSize"] = (ulong)now.ExpandToBytes;
+                        },
+                        "Expand the virtual disk",
+                        _token);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Adds the new network adapters, connects them to their switch and sets their port features.
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        private void AddAdapters(ManagementObject service)
+        {
+            foreach (NetworkAdapterSettings adapter in _plan.AddedAdapters)
+            {
+                using ManagementObject template = adapter.Legacy
+                    ? GetDefault(_scope, "Msvm_EmulatedEthernetPortSettingData", EmulatedPortType)
+                    : GetDefault(_scope, "Msvm_SyntheticEthernetPortSettingData", SyntheticPortType);
+                Write(template, "ElementName", adapter.Name);
+                if (!adapter.Legacy)
+                {
+                    Write(template, "VirtualSystemIdentifiers", new[] { "{" + Guid.NewGuid().ToString("D") + "}" });
+                }
+
+                FillPort(template, adapter);
+                string portPath = AddResource(service, template, "Add the network adapter");
+
+                if (adapter.SwitchName.Length > 0)
+                {
+                    string connection = Connect(service, portPath, adapter.SwitchName);
+                    ApplyFeatures(service, connection, null, adapter);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Changes the network adapters that exist: the port values, the switch connection and the port features.
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        private void ChangeAdapters(ManagementObject service)
+        {
+            foreach ((NetworkAdapterSettings old, NetworkAdapterSettings now) in _plan.ChangedAdapters)
+            {
+                if (old.Name != now.Name || old.StaticMac != now.StaticMac || !string.Equals(old.MacAddress, now.MacAddress, StringComparison.OrdinalIgnoreCase))
+                {
+                    using ManagementObject port = Get(_scope, now.Id);
+                    Write(port, "ElementName", now.Name);
+                    FillPort(port, now);
+                    Call(_scope, service, "ModifyResourceSettings", p => p["ResourceSettings"] = new[] { Text(port) }, "Change the network adapter", _token);
+                }
+
+                string? connection = old.ConnectionId;
+                if (old.SwitchName != now.SwitchName)
+                {
+                    if (connection is null)
+                    {
+                        connection = Connect(service, now.Id, now.SwitchName);
+                    }
+                    else
+                    {
+                        using ManagementObject item = Get(_scope, connection);
+                        if (now.SwitchName.Length == 0)
+                        {
+                            // Disconnect, but keep the connection object, so that the port features stay.
+                            Write(item, "EnabledState", EnabledStateOff);
+                        }
+                        else
+                        {
+                            Write(item, "HostResource", new[] { SwitchPath(now.SwitchName) });
+                            Write(item, "EnabledState", EnabledStateOn);
+                        }
+
+                        Call(_scope, service, "ModifyResourceSettings", p => p["ResourceSettings"] = new[] { Text(item) }, "Change the switch connection", _token);
+                    }
+                }
+
+                if (connection is not null)
+                {
+                    ApplyFeatures(service, connection, old, now);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Adds, changes or removes the switch port features of one connection, as necessary.
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        /// <param name="connectionPath">The WMI path of the Msvm_EthernetPortAllocationSettingData.</param>
+        /// <param name="old">The adapter before the edit, or null for a new adapter.</param>
+        /// <param name="now">The adapter after the edit.</param>
+        private void ApplyFeatures(ManagementObject service, string connectionPath, NetworkAdapterSettings? old, NetworkAdapterSettings now)
+        {
+            PortFeature[] changed = PortFeatures.Where(f => old is null ? f.IsNeeded(now) : f.HasChanged(old, now)).ToArray();
+            if (changed.Length == 0)
+            {
+                return;
+            }
+
+            // The feature objects that the connection has now, keyed by class.
+            var existing = new Dictionary<string, ManagementObject>(StringComparer.OrdinalIgnoreCase);
+            using ManagementObject connection = Get(_scope, connectionPath);
+            using ManagementObjectCollection related = connection.GetRelated();
+            foreach (ManagementObject item in related)
+            {
+                if (PortFeatures.Any(f => f.ClassName == item.ClassPath.ClassName))
+                {
+                    existing[item.ClassPath.ClassName] = item;
+                }
+                else
+                {
+                    item.Dispose();
+                }
+            }
+
+            try
+            {
+                foreach (PortFeature feature in changed)
+                {
+                    existing.TryGetValue(feature.ClassName, out ManagementObject? current);
+                    bool needed = feature.IsNeeded(now);
+                    if (current is null && needed)
+                    {
+                        using ManagementObject template = GetDefault(_scope, feature.ClassName, null);
+                        feature.Fill(template, now);
+                        Call(
+                            _scope,
+                            service,
+                            "AddFeatureSettings",
+                            p =>
+                            {
+                                p["AffectedConfiguration"] = connectionPath;
+                                p["FeatureSettings"] = new[] { Text(template) };
+                            },
+                            "Add a network adapter feature",
+                            _token);
+                    }
+                    else if (current is not null && needed)
+                    {
+                        feature.Fill(current, now);
+                        Call(_scope, service, "ModifyFeatureSettings", p => p["FeatureSettings"] = new[] { Text(current) }, "Change a network adapter feature", _token);
+                    }
+                    else if (current is not null)
+                    {
+                        Call(_scope, service, "RemoveFeatureSettings", p => p["FeatureSettings"] = new[] { current.Path.Path }, "Remove a network adapter feature", _token);
+                    }
+                }
+            }
+            finally
+            {
+                foreach (ManagementObject item in existing.Values)
+                {
+                    item.Dispose();
+                }
+            }
+        }
+
+        /// <summary>
+        /// Makes a new VHD or VHDX file. The file name extension selects the format.
+        /// </summary>
+        /// <param name="drive">The new drive with the path and the size.</param>
+        private void CreateDisk(DriveSettings drive)
+        {
+            using ManagementObject images = Single(_scope, "SELECT * FROM Msvm_ImageManagementService", "the image management service");
+            using var diskClass = new ManagementClass(_scope, new ManagementPath("Msvm_VirtualHardDiskSettingData"), null);
+            using ManagementObject disk = diskClass.CreateInstance();
+            bool vhd = drive.MediaPath.EndsWith(".vhd", StringComparison.OrdinalIgnoreCase);
+            Write(disk, "Type", drive.NewDiskDynamic ? 3 : 2);
+            Write(disk, "Format", vhd ? 2 : 3);
+            Write(disk, "Path", drive.MediaPath);
+            Write(disk, "MaxInternalSize", drive.NewDiskBytes);
+            Write(disk, "BlockSize", 0);
+            Write(disk, "LogicalSectorSize", 0);
+            Write(disk, "PhysicalSectorSize", 0);
+
+            Call(_scope, images, "CreateVirtualHardDisk", p => p["VirtualDiskSettingData"] = Text(disk), "Create the virtual disk", _token);
+        }
+
+        /// <summary>
+        /// Puts the disk or ISO file into a drive.
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        /// <param name="kind">The drive type.</param>
+        /// <param name="drivePath">The WMI path of the drive.</param>
+        /// <param name="mediaPath">The file path on the host.</param>
+        private void AddMedia(ManagementObject service, DriveKind kind, string drivePath, string mediaPath)
+        {
+            using ManagementObject media = GetDefault(_scope, "Msvm_StorageAllocationSettingData", kind == DriveKind.HardDisk ? HardDiskMediaType : DvdMediaType);
+            Write(media, "Parent", drivePath);
+            Write(media, "HostResource", new[] { mediaPath });
+            AddResource(service, media, kind == DriveKind.HardDisk ? "Attach the virtual disk" : "Insert the ISO file");
+        }
+
+        /// <summary>
+        /// Connects a network adapter port to a virtual switch.
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        /// <param name="portPath">The WMI path of the adapter port.</param>
+        /// <param name="switchName">The switch name.</param>
+        /// <returns>The WMI path of the new connection.</returns>
+        private string Connect(ManagementObject service, string portPath, string switchName)
+        {
+            using ManagementObject connection = GetDefault(_scope, "Msvm_EthernetPortAllocationSettingData", ConnectionType);
+            Write(connection, "Parent", portPath);
+            Write(connection, "HostResource", new[] { SwitchPath(switchName) });
+            return AddResource(service, connection, "Connect the network adapter");
+        }
+
+        /// <summary>
+        /// Sets the MAC address values of an adapter port. Hyper-V keeps the address as 12 hexadecimal digits.
+        /// </summary>
+        /// <param name="port">The port object.</param>
+        /// <param name="adapter">The adapter settings.</param>
+        private static void FillPort(ManagementBaseObject port, NetworkAdapterSettings adapter)
+        {
+            Write(port, "StaticMacAddress", adapter.StaticMac);
+            if (adapter.StaticMac)
+            {
+                Write(port, "Address", MacAddress.Normalize(adapter.MacAddress));
+            }
+        }
+
+        /// <summary>
+        /// Gets the WMI path of a virtual switch from its name.
+        /// </summary>
+        /// <param name="name">The switch name.</param>
+        /// <returns>The WMI path.</returns>
+        /// <exception cref="HyperVServiceException">The switch does not exist.</exception>
+        private string SwitchPath(string name)
+        {
+            foreach (ManagementObject sw in Query(_scope, "SELECT * FROM Msvm_VirtualEthernetSwitch"))
+            {
+                using (sw)
+                {
+                    if (string.Equals(ReadString(sw, "ElementName"), name, StringComparison.Ordinal))
+                    {
+                        return sw.Path.Path;
+                    }
+                }
+            }
+
+            throw new HyperVServiceException($"The virtual switch \"{name}\" does not exist.");
+        }
+
+        /// <summary>
+        /// Gives the host path of a device. For a device that this run added, the method gives the path that the host gave.
+        /// </summary>
+        /// <param name="id">The device identifier.</param>
+        /// <returns>The WMI path.</returns>
+        private string Resolve(string id) => _newPaths.TryGetValue(id, out string? path) ? path : id;
+
+        /// <summary>
+        /// Adds one resource to the virtual machine.
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        /// <param name="settings">The filled settings object.</param>
+        /// <param name="step">A short description of the step, for the error message.</param>
+        /// <returns>The WMI path of the new resource.</returns>
+        private string AddResource(ManagementObject service, ManagementBaseObject settings, string step)
+        {
+            using ManagementObject vssd = GetSystemSettings(_scope, _vmId);
+            using ManagementBaseObject output = Invoke(
+                _scope,
+                service,
+                "AddResourceSettings",
+                p =>
+                {
+                    p["AffectedConfiguration"] = vssd.Path.Path;
+                    p["ResourceSettings"] = new[] { Text(settings) };
+                },
+                step,
+                _token);
+
+            return output["ResultingResourceSettings"] is string[] { Length: > 0 } paths
+                ? paths[0]
+                : throw new HyperVServiceException($"{step} failed: the host did not give the new device.");
+        }
+
+        /// <summary>
+        /// Modifies a list of resources. Each item gets its object from the host, the caller fills it, and one call sends all the items.
+        /// </summary>
+        /// <typeparam name="T">The settings record type.</typeparam>
+        /// <param name="service">The management service.</param>
+        /// <param name="items">The changed items.</param>
+        /// <param name="path">Gives the WMI path of an item.</param>
+        /// <param name="fill">Puts the item values into the object.</param>
+        /// <param name="step">A short description of the step, for the error message.</param>
+        private void ModifyEach<T>(
+            ManagementObject service, IReadOnlyList<T> items, Func<T, string> path, Action<ManagementBaseObject, T> fill, string step)
+        {
+            if (items.Count == 0)
+            {
+                return;
+            }
+
+            var texts = new string[items.Count];
+            for (int i = 0; i < items.Count; i++)
+            {
+                using ManagementObject item = Get(_scope, path(items[i]));
+                fill(item, items[i]);
+                texts[i] = Text(item);
+            }
+
+            Call(_scope, service, "ModifyResourceSettings", p => p["ResourceSettings"] = texts, step, _token);
+        }
+
+        /// <summary>
+        /// Removes a list of resources in one call. The method does nothing when the list is empty.
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        /// <param name="paths">The WMI paths of the resources.</param>
+        /// <param name="step">A short description of the step, for the error message.</param>
+        private void Remove(ManagementObject service, IEnumerable<string> paths, string step)
+        {
+            string[] list = paths.ToArray();
+            if (list.Length > 0)
+            {
+                Call(_scope, service, "RemoveResourceSettings", p => p["ResourceSettings"] = list, step, _token);
+            }
+        }
+    }
+}

@@ -78,6 +78,9 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>The display name of the connected host. "Not connected" when there is no connection.</summary>
     public string HostName => _service?.HostDisplayName ?? "Not connected";
 
+    /// <summary>The service of the connected host. Null when there is no connection.</summary>
+    public IHyperVService? Service => _service;
+
     /// <summary>True when a host is connected.</summary>
     public bool IsConnected => _service is not null;
 
