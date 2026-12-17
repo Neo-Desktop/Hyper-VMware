@@ -79,8 +79,8 @@ if (-not (Test-Administrator)) {
 }
 
 if ($Undo) {
-    Clear-RegistryValue $AllowListKey 'fDisabledAllowList'
-    Clear-RegistryValue $PolicyKey 'fAllowUnlistedRemotePrograms'
+    Clear-RegistryValue -Key $AllowListKey -Name 'fDisabledAllowList'
+    Clear-RegistryValue -Key $PolicyKey -Name 'fAllowUnlistedRemotePrograms'
     Write-Status 'OK' 'RemoteApp starts only the programs of the allow list again.'
     exit 0
 }
@@ -105,8 +105,8 @@ else {
     Write-Status 'OK' ("Remote Desktop Services: {0}." -f $service.StartMode)
 }
 
-Write-RegistryDword $AllowListKey 'fDisabledAllowList' 1
-Write-RegistryDword $PolicyKey 'fAllowUnlistedRemotePrograms' 1
+Write-RegistryDword -Key $AllowListKey -Name 'fDisabledAllowList' -Value 1
+Write-RegistryDword -Key $PolicyKey -Name 'fAllowUnlistedRemotePrograms' -Value 1
 Write-Status 'OK' 'RemoteApp can start programs that are not in the allow list.'
 
 Write-Host ''
