@@ -4,6 +4,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using HyperVmware;
+using HyperVmware.Library;
 using HyperVmware.Services;
 using HyperVmware.ViewModels;
 
@@ -27,7 +28,7 @@ public static class Program
         var app = new App();
         app.InitializeComponent();
 
-        var vm = new MainViewModel(_ => new DemoHyperVService());
+        var vm = new MainViewModel(_ => new DemoHyperVService(), libraryStore: new MemoryLibraryStore());
         var window = new MainWindow(vm)
         {
             WindowStartupLocation = WindowStartupLocation.Manual,
@@ -40,6 +41,7 @@ public static class Program
         };
         window.Show();
         vm.ConnectAsync(HostConnection.Local).GetAwaiter().GetResult();
+        DemoLibrary.Seed(vm.Library, vm.VirtualMachines);
         Pump();
 
         vm.SelectedVm = vm.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu"));
@@ -54,6 +56,16 @@ public static class Program
         vm.OpenVmCommand.Execute(vm.VirtualMachines.First(v => v.Name.StartsWith("Legacy")));
         Pump();
         Render(window, Path.Combine(outDir, "vm-tab-saved.png"));
+
+        // The library with the tag group open, then a search.
+        vm.GoHomeCommand.Execute(null);
+        vm.Library.TagGroup.IsExpanded = true;
+        Pump();
+        Render(window, Path.Combine(outDir, "library-tags.png"));
+
+        vm.Library.SearchText = "tag:windows -is:off";
+        Pump();
+        Render(window, Path.Combine(outDir, "library-search.png"));
 
         window.Close();
     }

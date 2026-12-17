@@ -1,0 +1,25 @@
+name: usb
+
+# Unit tests of the USB passthrough library (src/HyperVmware.Usb).
+# A pull request runs them only when the library, its tests or this file change.
+# A push to main always runs them.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - 'src/HyperVmware.Usb/**'
+      - 'tests/HyperVmware.Usb.Tests/**'
+      - '.github/workflows/usb.yml'
+
+jobs:
+  test:
+    # The library targets plain net8.0, so the tests run on Linux, which starts faster than Windows.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Test
+        run: dotnet run --project tests/HyperVmware.Usb.Tests -c Release
