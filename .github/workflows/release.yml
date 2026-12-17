@@ -6,8 +6,8 @@ name: release
 #
 # Older Windows guests (XP, Server 2003, Vista, Server 2008) need Microsoft's
 # integration services from vmguest.iso. These files are not in the repository.
-# Set the repository secret VMGUEST_ISO_URL to a download URL of vmguest.iso to
-# add them to the ISO. Without the secret, the ISO does not contain them.
+# The workflow downloads vmguest.iso from the URL in .github/legacy-windows.env.
+# The repository secret VMGUEST_ISO_URL, when set, replaces that URL.
 on:
   release:
     types: [published]
@@ -29,14 +29,17 @@ jobs:
         run: dotnet test tests/HyperVmware.GuestAdditions.Tests -c Release
       - name: Get vmguest.iso
         env:
-          VMGUEST_ISO_URL: ${{ secrets.VMGUEST_ISO_URL }}
+          SECRET_URL: ${{ secrets.VMGUEST_ISO_URL }}
         run: |
-          if [ -z "$VMGUEST_ISO_URL" ]; then
-            echo "::notice::VMGUEST_ISO_URL is not set. The ISO does not contain the legacy Windows files."
+          . .github/legacy-windows.env
+          url="${SECRET_URL:-$VMGUEST_ISO_URL}"
+          if [ -z "$url" ]; then
+            echo "::notice::No vmguest.iso URL. The ISO does not contain the legacy Windows files."
             exit 0
           fi
           mkdir -p "$RUNNER_TEMP/vmguest"
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/vmguest/vmguest.iso" "$VMGUEST_ISO_URL"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/vmguest/vmguest.iso" "$url"
+          sha256sum "$RUNNER_TEMP/vmguest/vmguest.iso"
       - name: Build ISO
         env:
           # A release uses its tag in the file name. A manual run uses the commit.

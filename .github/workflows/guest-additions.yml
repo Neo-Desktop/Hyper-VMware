@@ -12,6 +12,7 @@ on:
       - tests/HyperVmware.GuestAdditions.Tests/**
       - tools/GuestAdditionsIso/**
       - .github/workflows/release.yml
+      - .github/legacy-windows.env
       - .github/linters/PSScriptAnalyzerSettings.psd1
       - .github/workflows/guest-additions.yml
 
@@ -28,6 +29,13 @@ jobs:
         run: dotnet test tests/HyperVmware.GuestAdditions.Tests -c Release
       - name: Build ISO with the release tool
         run: dotnet run --project tools/GuestAdditionsIso -c Release -- --output artifacts
+      - name: Build ISO with the legacy Windows files
+        # Makes sure that the vmguest.iso URL still gives a usable image.
+        run: |
+          . .github/legacy-windows.env
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/vmguest.iso" "$VMGUEST_ISO_URL"
+          sha256sum "$RUNNER_TEMP/vmguest.iso"
+          dotnet run --project tools/GuestAdditionsIso -c Release -- --output artifacts-legacy --legacy "$RUNNER_TEMP/vmguest.iso"
 
   scripts:
     name: Installer script checks

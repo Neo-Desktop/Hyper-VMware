@@ -43,13 +43,13 @@ The CD gets the files from a `vmguest.iso` and puts all of its contents in `wind
 
 | Where | Source of vmguest.iso |
 |---|---|
-| Release ISO | The repository secret `VMGUEST_ISO_URL`: a download URL of `vmguest.iso`. Without the secret, the release ISO does not contain the legacy files. |
+| Release ISO | The URL in `.github/legacy-windows.env`. The repository secret `VMGUEST_ISO_URL`, when set, replaces it. The workflow `guest-additions.yml` downloads the same URL to make sure that it still gives a usable image. |
 | Application | The first usable file of: `%LOCALAPPDATA%\Hyper-VMware\GuestAdditions\vmguest.iso`, then `vmguest.iso` in the System32 folder of the host (`\\HOST\ADMIN$\System32` for a remote host). |
 | ISO tool | The option `--legacy PATH`. |
 
 A file is usable when it is an ISO image with `support\x86\setup.exe` or `support\amd64\setup.exe`.
 
-**CAUTION:** The legacy files are Microsoft software. Make sure that the Microsoft license terms let you distribute them before you set `VMGUEST_ISO_URL` for a public release.
+**CAUTION:** The legacy files are Microsoft software. The release ISO contains them. Make sure that the Microsoft license terms let you distribute them in a public release.
 
 ## 3. Use the CD
 
@@ -93,7 +93,7 @@ In demo mode (`--demo`), `DemoGuestAdditionsService` writes the real image to th
 
 ## 6. Release
 
-The workflow `release.yml` runs when a GitHub release is published. It runs the ISO tests, gets `vmguest.iso` when the secret `VMGUEST_ISO_URL` is set, writes `HyperVmware-GuestAdditions-<tag>.iso` and a `.sha256` checksum file, and attaches both to the release. To get the ISO without a release, run the workflow by hand (Actions > release > Run workflow). The files are then a workflow artifact.
+The workflow `release.yml` runs when a GitHub release is published. It runs the ISO tests, gets `vmguest.iso` (see section 2.2), writes `HyperVmware-GuestAdditions-<tag>.iso` and a `.sha256` checksum file, and attaches both to the release. To get the ISO without a release, run the workflow by hand (Actions > release > Run workflow). The files are then a workflow artifact.
 
 To write the ISO on your computer, type:
 
