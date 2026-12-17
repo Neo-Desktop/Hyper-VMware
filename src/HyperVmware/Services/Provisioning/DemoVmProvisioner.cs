@@ -1,3 +1,4 @@
+using System.IO;
 using HyperVmware.EasyInstall.Provisioning;
 using HyperVmware.Models;
 
