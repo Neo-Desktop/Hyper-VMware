@@ -20,5 +20,7 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: 8.0.x
+      # An xunit v3 test project is an executable. "dotnet run" works with each SDK; the
+      # VSTest bridge of "dotnet test" is not supported by the .NET 10 SDK on the runner.
       - name: Test
-        run: dotnet test tests/HyperVmware.Tests/HyperVmware.Tests.csproj -c Release
+        run: dotnet run --project tests/HyperVmware.Tests/HyperVmware.Tests.csproj -c Release
