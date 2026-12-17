@@ -23,9 +23,11 @@
 
   <ItemGroup>
     <PackageReference Include="System.Management" Version="8.0.0" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\HyperVmware.Usb\HyperVmware.Usb.csproj" />
     <ProjectReference Include="..\HyperVmware.GuestAdditions\HyperVmware.GuestAdditions.csproj" />
     <ProjectReference Include="..\HyperVmware.EasyInstall\HyperVmware.EasyInstall.csproj" />
   </ItemGroup>

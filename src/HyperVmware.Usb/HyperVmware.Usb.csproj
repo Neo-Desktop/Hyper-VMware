@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    USB passthrough logic without UI types: the usbipd-win client, the guest commands and the host address choice.
+    It targets plain net8.0, so that the tests run on each operating system.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>HyperVmware.Usb</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HyperVmware.Usb.Tests" />
+  </ItemGroup>
+
+</Project>

@@ -35,7 +35,7 @@ The main window has these parts:
 |---|---|
 | Menu bar | Gives the commands File, View, VM and Help. VM > Install Guest Additions puts the Guest Additions CD into the virtual machine. |
 | Toolbar | Gives the power buttons, the library button and the refresh button. The power buttons are not available in this version. |
-| Library | Shows the host and its virtual machines in a tree. A colored dot shows the power state. |
+| Library | Shows the host, its folders and its virtual machines in a tree, and a "Tags" node. A colored dot shows the power state. |
 | Tabs | Shows the Home tab and one tab for each virtual machine that you open. |
 | Status bar | Shows the connection, the time of the last update and the number of virtual machines. |
 
@@ -118,11 +118,11 @@ Sign in with an account that has Hyper-V permissions on the host. The host firew
 
 You cannot close the Home tab.
 
-### 4.7 Find a virtual machine in the library
+### 4.7 Organize and find virtual machines in the library
 
-1. Type part of the name in the search box at the top of the library.
+The library has folders, tags and a search box. You can put virtual machines in folders, give them tags, and search by name, notes, tag, folder or power state. The Home list does not change when you search.
 
-The library shows only the virtual machines with names that contain the text. The Home list does not change.
+For the procedures, see [LIBRARY.md](LIBRARY.md).
 
 ### 4.8 Connect to a remote host
 
@@ -181,7 +181,20 @@ You can change memory, processors, hard disks, CD/DVD drives, network adapters, 
 
 The library shows a lock on the icon of an encrypted virtual machine. The Home list and the Virtual Machine Details show the encryption state. For the details, see [VM-ENCRYPTION.md](VM-ENCRYPTION.md).
 
-### 4.16 Create a new virtual machine
+### 4.16 Connect to a console with VNC
+
+1. Select the virtual machine.
+2. Click VM > Remote Console Access.
+3. Under VNC, select "Enable VNC access to this virtual machine", type a port and a password, then click Apply.
+4. On the other computer, connect a VNC client to `<host>:<port>`.
+
+For the full procedure and the limits, see [VNC.md](VNC.md).
+
+### 4.17 Connect a USB device to a virtual machine
+
+On the tab of the virtual machine, click **Connect USB devices...**. For the full procedure and the requirements, see [USB-PASSTHROUGH.md](USB-PASSTHROUGH.md).
+
+### 4.18 Create a new virtual machine
 
 1. Click **File > New Virtual Machine**, or push **Ctrl+N**.
 2. Complete the pages of the wizard.
@@ -200,6 +213,5 @@ For the full procedure and Easy Install, see [NEW-VM-WIZARD.md](NEW-VM-WIZARD.md
 
 - Power control (power on, suspend, power off, restart) is not available.
 - Snapshots are not available.
-- VNC access to the console is not available.
 - Import with copy does not copy a virtual machine that has snapshots. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 - The guest operating system name is not shown.

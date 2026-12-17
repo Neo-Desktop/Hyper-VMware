@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    A synthetic load test for the library logic. It is not part of CI.
+    Run it with "dotnet run" in Release configuration from this folder.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\..\src\HyperVmware\Library\*.cs" Link="Linked\Library\%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

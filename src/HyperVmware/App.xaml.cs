@@ -1,6 +1,8 @@
 using System.Windows;
 using HyperVmware.Consoles;
+using HyperVmware.Library;
 using HyperVmware.Services;
+using HyperVmware.Usb;
 using HyperVmware.ViewModels;
 using HyperVmware.Views;
 
@@ -18,6 +20,9 @@ namespace HyperVmware;
 /// </remarks>
 public partial class App : Application
 {
+    /// <summary>The USB passthrough services. Set at startup, before the main window opens.</summary>
+    public static UsbContext? Usb { get; private set; }
+
     /// <summary>
     /// Makes the network service for a host connection. The Virtual Network Editor uses it.
     /// The value is set at startup: the demo service with --demo, otherwise the WMI service.
@@ -47,15 +52,25 @@ public partial class App : Application
             ? _ => new DemoGuestAdditionsService()
             : c => new WmiGuestAdditionsService(c);
 
+        Usb = demo ? UsbContext.CreateDemo() : UsbContext.CreateDefault();
         IConsoleFactory consoles = demo ? new ThumbnailConsoleFactory() : new RdpConsoleFactory();
-        var viewModel = new MainViewModel(factory, consoleFactory: consoles);
+        Func<HostConnection, IVmInputService> inputs = demo
+            ? _ => new DemoVmInputService()
+            : c => new WmiVmInputService(c);
+        // Demo mode keeps the library in memory, so that the sample folders do not go into the files of the user.
+        ILibraryStore? library = demo ? new MemoryLibraryStore() : null;
+        var viewModel = new MainViewModel(factory, consoleFactory: consoles, inputFactory: inputs, libraryStore: library);
         viewModel.GuestAdditions = new GuestAdditionsViewModel(
             viewModel, guestAdditionsFactory, new MessageBoxPrompt(() => MainWindow));
         var window = new MainWindow(viewModel);
         MainWindow = window;
         window.Show();
 
-        await viewModel.ConnectAsync(new HostConnection(host));
+        bool connected = await viewModel.ConnectAsync(new HostConnection(host));
+        if (demo && connected)
+        {
+            DemoLibrary.Seed(viewModel.Library, viewModel.VirtualMachines);
+        }
     }
 
     /// <summary>
