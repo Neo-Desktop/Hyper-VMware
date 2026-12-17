@@ -172,7 +172,16 @@ For the full procedures, see [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
 
 You can change memory, processors, hard disks, CD/DVD drives, network adapters, SCSI controllers, serial ports, firmware, secure boot, TPM, integration services, snapshots and the automatic start and stop actions. Some settings are read-only while the virtual machine is on. For all the settings, see [VM-SETTINGS.md](VM-SETTINGS.md).
 
-### 4.15 Connect a USB device to a virtual machine
+### 4.15 Encrypt or shield a virtual machine
+
+1. Shut down the virtual machine. It must be generation 2.
+2. Click VM > Settings, then the Options tab, then Access Control.
+3. Click Encrypt. To block the console and other host access too, select "Enable restrictions (shielded virtual machine)".
+4. Click OK.
+
+The library shows a lock on the icon of an encrypted virtual machine. The Home list and the Virtual Machine Details show the encryption state. For the details, see [VM-ENCRYPTION.md](VM-ENCRYPTION.md).
+
+### 4.16 Connect a USB device to a virtual machine
 
 On the tab of the virtual machine, click **Connect USB devices...**. For the full procedure and the requirements, see [USB-PASSTHROUGH.md](USB-PASSTHROUGH.md).
 

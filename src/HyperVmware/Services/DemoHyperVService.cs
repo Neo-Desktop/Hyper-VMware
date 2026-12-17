@@ -23,9 +23,9 @@ public sealed class DemoHyperVService : IHyperVService
 
         IReadOnlyList<VirtualMachine> list = new[]
         {
-            Sample("Domain Controller", VmState.Running, TimeSpan.FromDays(12) + elapsed, 2, 4096, false, 2, "Windows Server 2022 domain controller."),
+            Sample("Domain Controller", VmState.Running, TimeSpan.FromDays(12) + elapsed, 2, 4096, false, 2, "Windows Server 2022 domain controller.") with { Protection = VmProtection.Shielded },
             Sample("Ubuntu 24.04 Dev", VmState.Running, TimeSpan.FromHours(3) + elapsed, 4, 8192, true, 2, "Build box."),
-            Sample("Windows 11 Test", VmState.Off, TimeSpan.Zero, 4, 8192, true, 2, string.Empty),
+            Sample("Windows 11 Test", VmState.Off, TimeSpan.Zero, 4, 8192, true, 2, string.Empty) with { Protection = VmProtection.Encrypted },
             Sample("Legacy XP", VmState.Saved, TimeSpan.Zero, 1, 512, false, 1, "Old line-of-business app."),
             Sample("pfSense Router", VmState.Paused, TimeSpan.Zero, 2, 2048, false, 1, string.Empty),
         };

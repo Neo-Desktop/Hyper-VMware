@@ -54,6 +54,7 @@ public sealed class WmiHyperVService : IHyperVService
                 var settings = ReadSystemSettings(scope);
                 var memory = ReadResourceSettings(scope, "Msvm_MemorySettingData");
                 var processors = ReadResourceSettings(scope, "Msvm_ProcessorSettingData");
+                var security = ReadOptionalSettings(scope, "Msvm_SecuritySettingData");
 
                 var result = new List<VirtualMachine>();
                 foreach (ManagementObject system in Query(scope, "SELECT * FROM Msvm_ComputerSystem"))
@@ -69,7 +70,7 @@ public sealed class WmiHyperVService : IHyperVService
                             continue;
                         }
 
-                        result.Add(BuildVirtualMachine(id, system, settings, memory, processors));
+                        result.Add(BuildVirtualMachine(id, system, settings, memory, processors, security));
                     }
                 }
 
@@ -162,17 +163,20 @@ public sealed class WmiHyperVService : IHyperVService
     /// <param name="settings">The realized system settings, keyed by virtual machine GUID.</param>
     /// <param name="memory">The memory settings, keyed by virtual machine GUID.</param>
     /// <param name="processors">The processor settings, keyed by virtual machine GUID.</param>
+    /// <param name="security">The security settings, keyed by virtual machine GUID. Empty on hosts without them.</param>
     /// <returns>The virtual machine data.</returns>
     private static VirtualMachine BuildVirtualMachine(
         string id,
         ManagementBaseObject system,
         IReadOnlyDictionary<string, SystemSettings> settings,
         IReadOnlyDictionary<string, ManagementBaseObject> memory,
-        IReadOnlyDictionary<string, ManagementBaseObject> processors)
+        IReadOnlyDictionary<string, ManagementBaseObject> processors,
+        IReadOnlyDictionary<string, ManagementBaseObject> security)
     {
         settings.TryGetValue(id, out SystemSettings? vssd);
         memory.TryGetValue(id, out ManagementBaseObject? mem);
         processors.TryGetValue(id, out ManagementBaseObject? cpu);
+        security.TryGetValue(id, out ManagementBaseObject? sec);
 
         var state = (VmState)ToUInt16(system["EnabledState"]);
         ulong onTimeMs = ToUInt64(system["OnTimeInMilliseconds"]);
@@ -190,6 +194,10 @@ public sealed class WmiHyperVService : IHyperVService
             ConfigurationVersion = vssd?.Version ?? string.Empty,
             Notes = vssd?.Notes ?? string.Empty,
             Health = HealthText(ToUInt16(system["HealthState"])),
+            Protection = VmProtectionRules.From(
+                sec?["TpmEnabled"] is true,
+                sec?["EncryptStateAndVmMigrationTraffic"] is true,
+                ReadOptional(sec, "ShieldingRequested") is true),
         };
     }
 
@@ -250,6 +258,48 @@ public sealed class WmiHyperVService : IHyperVService
         }
 
         return map;
+    }
+
+    /// <summary>
+    /// Reads a class of setting data like <see cref="ReadResourceSettings"/>, but gives an empty map when the host
+    /// does not have the class (for example, an older host or a host without the security service).
+    /// </summary>
+    /// <param name="scope">The connected WMI scope.</param>
+    /// <param name="className">The WMI class name, for example Msvm_SecuritySettingData.</param>
+    /// <returns>The settings, keyed by virtual machine GUID.</returns>
+    private static Dictionary<string, ManagementBaseObject> ReadOptionalSettings(ManagementScope scope, string className)
+    {
+        try
+        {
+            return ReadResourceSettings(scope, className);
+        }
+        catch (ManagementException ex) when (ex.ErrorCode is ManagementStatus.InvalidClass or ManagementStatus.NotFound)
+        {
+            return new Dictionary<string, ManagementBaseObject>(StringComparer.OrdinalIgnoreCase);
+        }
+    }
+
+    /// <summary>
+    /// Reads a property that older hosts do not have.
+    /// </summary>
+    /// <param name="item">The WMI object, or null.</param>
+    /// <param name="name">The property name.</param>
+    /// <returns>The value, or null when the object or the property does not exist.</returns>
+    private static object? ReadOptional(ManagementBaseObject? item, string name)
+    {
+        if (item is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return item[name];
+        }
+        catch (ManagementException)
+        {
+            return null;
+        }
     }
 
     /// <summary>

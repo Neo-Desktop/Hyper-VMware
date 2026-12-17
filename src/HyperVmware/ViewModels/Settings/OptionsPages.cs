@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using HyperVmware.Models;
 using HyperVmware.Models.Settings;
 using HyperVmware.Services.Settings;
 
@@ -522,12 +523,15 @@ public sealed class FirmwarePageViewModel : SettingsPageViewModel
 }
 
 /// <summary>
-/// The "Security" options page: virtual TPM and encryption. VMware calls this "Access Control" and "Encryption".
+/// The "Access Control" options page: key protector, virtual TPM, encryption and shielding (restrictions).
+/// It has the layout of the VMware Workstation "Access Control" page. Generation 2 only.
 /// </summary>
 public sealed class SecurityPageViewModel : SettingsPageViewModel
 {
     private bool _tpmEnabled;
     private bool _encrypt;
+    private bool _shielded;
+    private bool _createKeyProtector;
 
     /// <summary>
     /// Makes the page.
@@ -536,18 +540,24 @@ public sealed class SecurityPageViewModel : SettingsPageViewModel
     public SecurityPageViewModel(VmHardwareSettings original)
         : base(original)
     {
-        _tpmEnabled = original.Security.TpmEnabled;
-        _encrypt = original.Security.EncryptStateAndMigration;
+        SecuritySettings security = original.Security;
+        _tpmEnabled = security.TpmEnabled;
+        _encrypt = security.EncryptStateAndMigration;
+        _shielded = security.Shielded;
+        _createKeyProtector = security.CreateLocalKeyProtector;
+        EncryptCommand = new DelegateCommand(_ => Encrypt(), _ => IsEditable && Protection == VmProtection.None);
+        RemoveEncryptionCommand = new DelegateCommand(_ => RemoveEncryption(), _ => IsEditable && Protection != VmProtection.None);
+        AddKeyProtectorCommand = new DelegateCommand(_ => CreateKeyProtector = true, _ => IsEditable && CanAddKeyProtector);
     }
 
     /// <inheritdoc />
-    public override string Title => "Security";
+    public override string Title => "Access Control";
 
     /// <inheritdoc />
     public override string Glyph => "\uE72E";
 
     /// <inheritdoc />
-    public override string Summary => TpmEnabled ? "Trusted Platform Module on" : "Trusted Platform Module off";
+    public override string Summary => VmProtectionRules.Text(Protection);
 
     /// <inheritdoc />
     public override int SortRank => 5;
@@ -555,21 +565,161 @@ public sealed class SecurityPageViewModel : SettingsPageViewModel
     /// <inheritdoc />
     protected override bool LockedWhileRunning => true;
 
+    /// <summary>Makes the virtual machine encrypted, as the VMware "Encrypt..." button does: key protector, TPM and state encryption.</summary>
+    public DelegateCommand EncryptCommand { get; }
+
+    /// <summary>Turns off shielding, the TPM and the state encryption. The key protector stays.</summary>
+    public DelegateCommand RemoveEncryptionCommand { get; }
+
+    /// <summary>Adds a new local key protector when the dialog applies the changes.</summary>
+    public DelegateCommand AddKeyProtectorCommand { get; }
+
     /// <summary>True when the virtual TPM is on.</summary>
     public bool TpmEnabled
     {
         get => _tpmEnabled;
-        set => Edit(ref _tpmEnabled, value);
+        set
+        {
+            if (Edit(ref _tpmEnabled, value) && value)
+            {
+                EnsureKeyProtector();
+            }
+
+            OnStateChanged();
+        }
     }
 
     /// <summary>True when the saved state and the live migration traffic are encrypted.</summary>
     public bool EncryptStateAndMigration
     {
         get => _encrypt;
-        set => Edit(ref _encrypt, value);
+        set
+        {
+            Edit(ref _encrypt, value);
+            OnStateChanged();
+        }
     }
+
+    /// <summary>
+    /// True when the virtual machine is shielded. VMware calls this "Enable restrictions".
+    /// Shielding needs the TPM and the state encryption, so the page turns them on too.
+    /// </summary>
+    public bool Shielded
+    {
+        get => _shielded;
+        set
+        {
+            if (Edit(ref _shielded, value) && value)
+            {
+                TpmEnabled = true;
+                EncryptStateAndMigration = true;
+            }
+
+            OnStateChanged();
+        }
+    }
+
+    /// <summary>True when the dialog adds a new local key protector when it applies the changes.</summary>
+    public bool CreateKeyProtector
+    {
+        get => _createKeyProtector;
+        private set
+        {
+            Edit(ref _createKeyProtector, value);
+            OnStateChanged();
+        }
+    }
+
+    /// <summary>True when the TPM and the state encryption check boxes can change. Shielding keeps them on.</summary>
+    public bool CanEditEncryptionParts => IsEditable && !Shielded;
+
+    /// <summary>True when the virtual machine has a key protector now, or gets one when the dialog applies the changes.</summary>
+    public bool HasKeyProtector => Original.Security.KeyProtector.Exists || CreateKeyProtector;
+
+    /// <summary>True when the user can ask for a new key protector: there is none and the host can make one.</summary>
+    public bool CanAddKeyProtector => !HasKeyProtector && Original.Security.CanCreateKeyProtector;
+
+    /// <summary>The protection level that the current values give.</summary>
+    public VmProtection Protection => VmProtectionRules.From(TpmEnabled, EncryptStateAndMigration, Shielded);
+
+    /// <summary>The encryption state, as on the VMware page, for example "Encrypted".</summary>
+    public string EncryptionText => VmProtectionRules.Text(Protection);
+
+    /// <summary>The key protector text, for example "Local key protector (owner: UntrustedGuardian)".</summary>
+    public string KeyProtectorText => CreateKeyProtector && !Original.Security.KeyProtector.Exists
+        ? "A new local key protector is added when you click OK or Apply."
+        : Original.Security.KeyProtector.Describe();
+
+    /// <summary>The HGS client state of the host.</summary>
+    public string HostText => Original.Security.Host.Describe();
+
+    /// <summary>A warning when shielding is on but secure boot is off. Empty when there is no warning.</summary>
+    public string ShieldingWarning => Shielded && !Original.Firmware.SecureBoot
+        ? "Shielding needs secure boot. Turn on secure boot on the Firmware page."
+        : string.Empty;
 
     /// <inheritdoc />
     public override void Contribute(VmSettingsBuilder builder) =>
-        builder.Security = new SecuritySettings(TpmEnabled, EncryptStateAndMigration);
+        builder.Security = Original.Security with
+        {
+            TpmEnabled = TpmEnabled,
+            EncryptStateAndMigration = EncryptStateAndMigration,
+            Shielded = Shielded,
+            CreateLocalKeyProtector = CreateKeyProtector && !Original.Security.KeyProtector.Exists,
+        };
+
+    /// <inheritdoc />
+    protected override string? Validate() =>
+        (TpmEnabled || Shielded) && !HasKeyProtector
+            ? "The TPM and shielding need a key protector, and this host cannot make one. On the host, run Set-VMKeyProtector."
+            : null;
+
+    /// <summary>
+    /// Turns on the key protector, the TPM and the state encryption.
+    /// </summary>
+    private void Encrypt()
+    {
+        EnsureKeyProtector();
+        TpmEnabled = true;
+        EncryptStateAndMigration = true;
+    }
+
+    /// <summary>
+    /// Turns off shielding, the TPM and the state encryption.
+    /// </summary>
+    private void RemoveEncryption()
+    {
+        Shielded = false;
+        TpmEnabled = false;
+        EncryptStateAndMigration = false;
+    }
+
+    /// <summary>
+    /// Asks for a new local key protector when the virtual machine has none and the host can make one.
+    /// Hyper-V Manager does the same when the user turns on the TPM.
+    /// </summary>
+    private void EnsureKeyProtector()
+    {
+        if (CanAddKeyProtector)
+        {
+            CreateKeyProtector = true;
+        }
+    }
+
+    /// <summary>
+    /// Sends the change events of the calculated properties and updates the commands.
+    /// </summary>
+    private void OnStateChanged()
+    {
+        OnPropertyChanged(nameof(CanEditEncryptionParts));
+        OnPropertyChanged(nameof(HasKeyProtector));
+        OnPropertyChanged(nameof(CanAddKeyProtector));
+        OnPropertyChanged(nameof(Protection));
+        OnPropertyChanged(nameof(EncryptionText));
+        OnPropertyChanged(nameof(KeyProtectorText));
+        OnPropertyChanged(nameof(ShieldingWarning));
+        EncryptCommand.RaiseCanExecuteChanged();
+        RemoveEncryptionCommand.RaiseCanExecuteChanged();
+        AddKeyProtectorCommand.RaiseCanExecuteChanged();
+    }
 }
