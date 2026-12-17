@@ -6,7 +6,7 @@ namespace HyperVmware.Vnc;
 /// <summary>
 /// Changes X11 keysyms (which VNC clients send) to Windows virtual-key codes (which Hyper-V accepts).
 /// </summary>
-public static partial class KeysymMap
+public static class KeysymMap
 {
     /// <summary>The keysyms for keys that are not characters.</summary>
     private static readonly FrozenDictionary<uint, int> Special = new Dictionary<uint, int>
@@ -115,6 +115,6 @@ public static partial class KeysymMap
     /// </summary>
     /// <param name="ch">The character.</param>
     /// <returns>The virtual-key code in the low byte and the shift state in the high byte, or -1.</returns>
-    [LibraryImport("user32.dll")]
-    private static partial short VkKeyScanW(char ch);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+    private static extern short VkKeyScanW(char ch);
 }
