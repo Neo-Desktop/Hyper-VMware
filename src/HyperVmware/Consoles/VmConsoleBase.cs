@@ -114,6 +114,13 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
     /// <summary>Sends Ctrl+Alt+Del to the guest.</summary>
     public RelayCommand CtrlAltDelCommand { get; }
 
+    /// <summary>
+    /// Occurs when the user drops files or folders from the host on the console. The argument is the list of paths.
+    /// A subclass whose view is not a WPF element (for example an ActiveX control) raises it with <see cref="OnFilesDropped"/>.
+    /// For WPF views, the drop behavior of the tab handles the drop.
+    /// </summary>
+    public event EventHandler<IReadOnlyList<string>>? FilesDropped;
+
     /// <summary>Shows the console in full screen.</summary>
     public RelayCommand FullScreenCommand { get; }
 
@@ -132,6 +139,18 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
     /// Stops the connection. The view stays, so <see cref="Connect"/> can start again.
     /// </summary>
     public abstract void Disconnect();
+
+    /// <summary>
+    /// Raises <see cref="FilesDropped"/>. Empty lists are ignored.
+    /// </summary>
+    /// <param name="paths">The dropped paths.</param>
+    protected void OnFilesDropped(IReadOnlyList<string> paths)
+    {
+        if (paths.Count > 0)
+        {
+            FilesDropped?.Invoke(this, paths);
+        }
+    }
 
     /// <summary>
     /// Sends Ctrl+Alt+Del to the guest. The default does nothing.

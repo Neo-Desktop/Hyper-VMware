@@ -1,0 +1,19 @@
+#!/sbin/openrc-run
+# Hyper-VMware guest agent (shared folders) for OpenRC (Alpine Linux).
+
+name="hyper-vmware-agent"
+description="Hyper-VMware guest agent (shared folders)"
+command="/usr/bin/python3"
+command_args="/usr/local/lib/hyper-vmware/hyper-vmware-agent daemon"
+command_background="yes"
+pidfile="/run/${RC_SVCNAME}.pid"
+output_log="/var/log/hyper-vmware-agent.log"
+error_log="/var/log/hyper-vmware-agent.log"
+
+depend() {
+    need net
+}
+
+start_pre() {
+    modprobe hv_sock 2>/dev/null || true
+}

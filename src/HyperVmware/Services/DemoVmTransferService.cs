@@ -40,29 +40,12 @@ public sealed class DemoVmTransferService : VmTransferServiceBase
     }
 
     /// <summary>
-    /// Sends sample progress for each step. Each step has ten parts of <see cref="_stepDelay"/> divided by ten.
+    /// Sends sample progress for each step. See <see cref="DemoProgress.SimulateAsync"/>.
     /// </summary>
     /// <param name="steps">The step texts.</param>
     /// <param name="progress">Gets the progress. Can be null.</param>
     /// <param name="cancellationToken">Token to stop the operation.</param>
     /// <returns>A task that completes after all steps.</returns>
-    private async Task SimulateAsync(IReadOnlyList<string> steps, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken)
-    {
-        const int parts = 10;
-        TimeSpan delay = _stepDelay / parts;
-
-        for (int s = 0; s < steps.Count; s++)
-        {
-            for (int p = 0; p < parts; p++)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                int percent = ((s * parts) + p) * 99 / (steps.Count * parts);
-                progress?.Report(new VmTransferProgress(percent, steps[s]));
-                if (delay > TimeSpan.Zero)
-                {
-                    await Task.Delay(delay, cancellationToken);
-                }
-            }
-        }
-    }
+    private Task SimulateAsync(IReadOnlyList<string> steps, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken) =>
+        DemoProgress.SimulateAsync(steps, _stepDelay, progress, cancellationToken);
 }

@@ -12,6 +12,9 @@ namespace HyperVmware.Services;
 /// </remarks>
 public sealed class DemoHyperVService : IHyperVService
 {
+    /// <summary>The virtual machines that the New Virtual Machine wizard made in demo mode, by GUID.</summary>
+    private static readonly Dictionary<string, VirtualMachine> Added = new(StringComparer.OrdinalIgnoreCase);
+
     private static readonly DateTime Started = DateTime.UtcNow;
     private readonly HostConnection _connection;
 
@@ -22,6 +25,30 @@ public sealed class DemoHyperVService : IHyperVService
     public DemoHyperVService(HostConnection? connection = null)
     {
         _connection = connection ?? HostConnection.Local;
+    }
+
+    /// <summary>
+    /// Adds a virtual machine to the demo list, or replaces it when it is already in the list.
+    /// </summary>
+    /// <param name="machine">The virtual machine.</param>
+    public static void AddMachine(VirtualMachine machine)
+    {
+        lock (Added)
+        {
+            Added[machine.Id] = machine;
+        }
+    }
+
+    /// <summary>
+    /// Removes a virtual machine that <see cref="AddMachine"/> added.
+    /// </summary>
+    /// <param name="id">The GUID.</param>
+    public static void RemoveMachine(string id)
+    {
+        lock (Added)
+        {
+            Added.Remove(id);
+        }
     }
 
     /// <inheritdoc />
@@ -54,12 +81,22 @@ public sealed class DemoHyperVService : IHyperVService
 
         IReadOnlyList<VirtualMachine> list = new[]
         {
-            Sample("Domain Controller", VmState.Running, TimeSpan.FromDays(12) + elapsed, 2, 4096, false, 2, "Windows Server 2022 domain controller."),
+            Sample("Domain Controller", VmState.Running, TimeSpan.FromDays(12) + elapsed, 2, 4096, false, 2, "Windows Server 2022 domain controller.") with { Protection = VmProtection.Shielded },
             Sample("Ubuntu 24.04 Dev", VmState.Running, TimeSpan.FromHours(3) + elapsed, 4, 8192, true, 2, "Build box."),
-            Sample("Windows 11 Test", VmState.Off, TimeSpan.Zero, 4, 8192, true, 2, string.Empty),
+            Sample("Windows 11 Test", VmState.Off, TimeSpan.Zero, 4, 8192, true, 2, string.Empty) with { Protection = VmProtection.Encrypted },
             Sample("Legacy XP", VmState.Saved, TimeSpan.Zero, 1, 512, false, 1, "Old line-of-business app."),
             Sample("pfSense Router", VmState.Paused, TimeSpan.Zero, 2, 2048, false, 1, string.Empty),
         };
+
+        lock (Added)
+        {
+            if (Added.Count > 0)
+            {
+                list = list.Concat(Added.Values)
+                    .OrderBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase)
+                    .ToList();
+            }
+        }
 
         return Task.FromResult(list);
     }

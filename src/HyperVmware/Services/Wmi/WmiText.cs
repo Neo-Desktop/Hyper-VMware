@@ -83,4 +83,54 @@ public static class WmiText
         32779 => "File not found or file in use",
         _ => $"Error {code}",
     };
+
+    /// <summary>
+    /// Reads one key value from a WMI object path, for example the InstanceID in
+    /// "\\HOST\root\virtualization\v2:Msvm_VirtualSystemSettingData.InstanceID=\"Microsoft:1234\"".
+    /// The method removes the WMI escape characters from the value.
+    /// </summary>
+    /// <param name="path">The object path.</param>
+    /// <param name="key">The key name.</param>
+    /// <returns>The value, or null when the path does not have the key.</returns>
+    public static string? ReadPathKey(string path, string key)
+    {
+        string marker = key + "=";
+        int start = path.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
+        while (start > 0 && path[start - 1] is not ('.' or ','))
+        {
+            start = path.IndexOf(marker, start + 1, StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (start < 0)
+        {
+            return null;
+        }
+
+        int i = start + marker.Length;
+        if (i >= path.Length || path[i] is not ('"' or '\''))
+        {
+            return null;
+        }
+
+        char quote = path[i++];
+        var value = new System.Text.StringBuilder();
+        for (; i < path.Length; i++)
+        {
+            char c = path[i];
+            if (c == '\\' && i + 1 < path.Length)
+            {
+                value.Append(path[++i]);
+            }
+            else if (c == quote)
+            {
+                return value.ToString();
+            }
+            else
+            {
+                value.Append(c);
+            }
+        }
+
+        return null;
+    }
 }

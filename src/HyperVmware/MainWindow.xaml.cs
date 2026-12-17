@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using HyperVmware.Services.Settings;
 using HyperVmware.ViewModels;
+using HyperVmware.ViewModels.Library;
 using HyperVmware.ViewModels.Network;
 using HyperVmware.ViewModels.Settings;
 using HyperVmware.Views;
@@ -30,6 +31,7 @@ public partial class MainWindow : Window
 
         _viewModel = viewModel;
         DataContext = viewModel;
+        viewModel.Library.Dialogs = new WindowLibraryDialogs(this);
 
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         Closing += (_, _) => viewModel.Shutdown();
@@ -104,7 +106,7 @@ public partial class MainWindow : Window
             _viewModel.SelectedVm = vm;
             _viewModel.OpenVmCommand.Execute(vm);
         }
-        else if (e.NewValue is HostViewModel host)
+        else if (e.NewValue is HostNodeViewModel { Host: { } host })
         {
             // A host node is selected. The host commands now use this host.
             _viewModel.SelectedVm = null;
@@ -181,9 +183,60 @@ public partial class MainWindow : Window
     /// <param name="e">Not used.</param>
     private void OnConnectAsClick(object sender, RoutedEventArgs e)
     {
-        HostViewModel? host = (sender as FrameworkElement)?.DataContext as HostViewModel ?? _viewModel.CurrentHost;
+        HostViewModel? host = HostOf(sender) ?? _viewModel.CurrentHost;
         new ConnectDialog(_viewModel, host?.Connection) { Owner = this }.ShowDialog();
     }
+
+    /// <summary>
+    /// Connects again to the host of a host node, with its saved credentials.
+    /// </summary>
+    /// <param name="sender">The menu item of the host node.</param>
+    /// <param name="e">Not used.</param>
+    private void OnHostConnectClick(object sender, RoutedEventArgs e) => _viewModel.ReconnectHostCommand.Execute(HostOf(sender));
+
+    /// <summary>
+    /// Disconnects the host of a host node. The host stays in the library.
+    /// </summary>
+    /// <param name="sender">The menu item of the host node.</param>
+    /// <param name="e">Not used.</param>
+    private void OnHostDisconnectClick(object sender, RoutedEventArgs e) => _viewModel.DisconnectHostCommand.Execute(HostOf(sender));
+
+    /// <summary>
+    /// Removes the host of a host node from the library, after the user agrees.
+    /// </summary>
+    /// <param name="sender">The menu item of the host node, or the File menu item.</param>
+    /// <param name="e">Not used.</param>
+    private void OnHostRemoveClick(object sender, RoutedEventArgs e)
+    {
+        HostViewModel? host = HostOf(sender) ?? _viewModel.CurrentHost;
+        if (host is null)
+        {
+            return;
+        }
+
+        MessageBoxResult answer = MessageBox.Show(
+            this,
+            $"Remove \"{host.DisplayName}\" from the library?\n\nThe virtual machines on the host do not change. The saved password of the host is deleted.",
+            "Remove Server",
+            MessageBoxButton.OKCancel,
+            MessageBoxImage.Question);
+        if (answer == MessageBoxResult.OK)
+        {
+            _viewModel.RemoveHostCommand.Execute(host);
+        }
+    }
+
+    /// <summary>
+    /// Gives the host of the data of a menu item: a host node or a host.
+    /// </summary>
+    /// <param name="sender">The menu item.</param>
+    /// <returns>The host, or null when the menu item has no host.</returns>
+    private static HostViewModel? HostOf(object sender) => (sender as FrameworkElement)?.DataContext switch
+    {
+        HostNodeViewModel node => node.Host,
+        HostViewModel host => host,
+        _ => null,
+    };
 
     /// <summary>
     /// Opens the Virtual Network Editor for the connected host.
@@ -215,7 +268,24 @@ public partial class MainWindow : Window
             return;
         }
 
-        new RemoteAccessDialog(vm, host.Connection) { Owner = this }.ShowDialog();
+        new RemoteAccessDialog(vm, host.Connection, host.Vnc) { Owner = this }.ShowDialog();
+    }
+
+    /// <summary>
+    /// Shows the "Removable Devices" window for a virtual machine: the one of the clicked link, or else the selected one.
+    /// </summary>
+    /// <param name="sender">The link or the menu item.</param>
+    /// <param name="e">Not used.</param>
+    private void OnUsbDevicesClick(object sender, RoutedEventArgs e)
+    {
+        VmItemViewModel? vm = (sender as FrameworkElement)?.DataContext as VmItemViewModel ?? _viewModel.SelectedVm;
+        if (vm is null || _viewModel.ConnectionFor(vm) is not { } connection || App.Usb is not { } usb)
+        {
+            return;
+        }
+
+        var viewModel = new ViewModels.Usb.UsbDevicesViewModel(vm, usb, connection);
+        new UsbDevicesDialog(viewModel) { Owner = this }.ShowDialog();
     }
 
     /// <summary>

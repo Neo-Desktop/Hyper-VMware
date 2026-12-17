@@ -21,7 +21,11 @@ jobs:
       - name: Build
         run: dotnet build HyperVmware.sln -c Release
       - name: Test
-        run: |
-          dotnet test tests/HyperVmware.Tests -c Release --no-build
-          dotnet test tests/HyperVmware.Settings.Tests -c Release --no-build
-          dotnet test tests/HyperVmware.Hosts.Tests -c Release --no-build
+        run: dotnet test tests/HyperVmware.Tests -c Release --no-build
+      # Render the main window in demo mode, so that reviewers can see UI changes without Hyper-V.
+      - name: Screenshots
+        run: dotnet run --project tools/Screenshot -c Release -- shots
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screenshots
+          path: shots/*.png

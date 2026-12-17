@@ -1,0 +1,92 @@
+<views:TransferDialogWindow x:Class="HyperVmware.Views.CloneWizard"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:HyperVmware.Views"
+        xmlns:conv="clr-namespace:HyperVmware.Converters"
+        Title="{Binding Title}" Width="560"
+        Background="{StaticResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
+    <Window.Resources>
+        <conv:EqualsToVisibilityConverter x:Key="PageVisibility" />
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Margin" Value="20,2,0,10" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{StaticResource SubtleTextBrush}" />
+        </Style>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- Header band: the page title and its question, as in the VMware Workstation wizards. -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource PaneBrush}" BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="0,0,0,1" Padding="18,12">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE8C8;" FontSize="32"
+                           Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+                <StackPanel>
+                    <TextBlock Text="{Binding CurrentPage.Title}" FontSize="14" FontWeight="SemiBold" />
+                    <TextBlock Text="{Binding CurrentPage.Subtitle}" Margin="0,3,0,0" Foreground="{StaticResource SubtleTextBrush}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Footer: status and the wizard buttons. -->
+        <StackPanel DockPanel.Dock="Bottom" Margin="18,0,18,16">
+            <views:OperationStatusPanel />
+            <Separator Margin="0,12,0,0" />
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                <Button Content="&lt; _Back" Width="84" Command="{Binding BackCommand}" Margin="0,0,6,0" />
+                <Button Content="_Next &gt;" Width="84" Command="{Binding NextCommand}" IsDefault="{Binding IsNotLastPage}"
+                        Visibility="{Binding IsNotLastPage, Converter={StaticResource BoolToVisibility}}" />
+                <Button Content="{Binding StartText}" Width="84" Command="{Binding StartCommand}" IsDefault="{Binding IsLastPage}"
+                        Visibility="{Binding IsLastPage, Converter={StaticResource BoolToVisibility}}" />
+                <Button Content="{Binding CancelText}" Width="84" Command="{Binding CancelCommand}" Margin="8,0,0,0" />
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Pages. -->
+        <Grid Margin="18,14,18,0" MinHeight="230" IsEnabled="{Binding IsEditable}">
+
+            <!-- Page 1: Clone Source. -->
+            <StackPanel Visibility="{Binding PageIndex, Converter={StaticResource PageVisibility}, ConverterParameter=0}">
+                <TextBlock Text="{Binding SourceName, StringFormat='Clone from:  {0}'}" FontWeight="SemiBold" Margin="0,0,0,12" />
+                <RadioButton Content="The _current state in the virtual machine" IsChecked="{Binding FromCurrentState}" />
+                <TextBlock Style="{StaticResource Hint}"
+                           Text="For a linked clone, or when the virtual machine is not off, the wizard makes a snapshot first." />
+                <RadioButton Content="An _existing snapshot:" IsChecked="{Binding FromSnapshot}" IsEnabled="{Binding HasSnapshots}" />
+                <ComboBox Margin="20,6,0,0" ItemsSource="{Binding Snapshots}" SelectedItem="{Binding SelectedSnapshot}"
+                          DisplayMemberPath="DisplayText" IsEnabled="{Binding HasSnapshots}" FontFamily="Segoe UI" />
+                <TextBlock Style="{StaticResource Hint}" Text="{Binding SnapshotListText}" />
+                <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0"
+                           Text="The clone does not get the saved memory of a snapshot. It starts from off." />
+            </StackPanel>
+
+            <!-- Page 2: Clone Type. -->
+            <StackPanel Visibility="{Binding PageIndex, Converter={StaticResource PageVisibility}, ConverterParameter=1}">
+                <RadioButton Content="Create a _linked clone" IsChecked="{Binding IsLinked}" FontWeight="SemiBold" />
+                <TextBlock Style="{StaticResource Hint}"
+                           Text="A linked clone is a reference to the source. Each disk of the clone is a differencing disk whose parent is a snapshot disk of the source. It uses less disk space and is ready in seconds, but it cannot run without the source and its snapshot." />
+                <RadioButton Content="Create a _full clone" IsChecked="{Binding IsFull}" FontWeight="SemiBold" Margin="0,6,0,0" />
+                <TextBlock Style="{StaticResource Hint}"
+                           Text="A full clone is a complete copy of the source at its current state or snapshot. It does not need the source, but the copy takes more time and more disk space." />
+            </StackPanel>
+
+            <!-- Page 3: Name of the New Virtual Machine. -->
+            <StackPanel Visibility="{Binding PageIndex, Converter={StaticResource PageVisibility}, ConverterParameter=2}">
+                <Label Content="_Virtual machine name:" Target="{Binding ElementName=NameBox}" Padding="0,0,0,4" />
+                <TextBox x:Name="NameBox" Text="{Binding Name, UpdateSourceTrigger=PropertyChanged}" Padding="2" />
+                <Label Content="_Location (a folder on the host):" Target="{Binding ElementName=LocationBox}" Padding="0,12,0,4" />
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="B_rowse..." Width="84" Margin="8,0,0,0" Click="OnBrowseClick"
+                            IsEnabled="{Binding CanBrowse}"
+                            ToolTip="Browse is available only for this computer. For a remote host, type the path on the host." />
+                    <TextBox x:Name="LocationBox" Text="{Binding Location, UpdateSourceTrigger=PropertyChanged}" Padding="2" />
+                </DockPanel>
+                <Border Background="{StaticResource AccentLightBrush}" Padding="10,8" Margin="0,16,0,0">
+                    <DockPanel>
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" Foreground="{StaticResource AccentDarkBrush}" Margin="0,1,8,0" VerticalAlignment="Top" />
+                        <TextBlock Text="{Binding SummaryText}" TextWrapping="Wrap" />
+                    </DockPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </DockPanel>
+</views:TransferDialogWindow>

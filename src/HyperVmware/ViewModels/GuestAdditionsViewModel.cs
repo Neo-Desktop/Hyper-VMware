@@ -12,10 +12,8 @@ public sealed class GuestAdditionsViewModel : ObservableObject
     private const string Title = "Install Guest Additions";
 
     private readonly MainViewModel _main;
-    private readonly Func<HostConnection, IGuestAdditionsService> _serviceFactory;
+    private readonly ConnectionScoped<IGuestAdditionsService> _services;
     private readonly IUserPrompt _prompt;
-    private IGuestAdditionsService? _service;
-    private HostConnection? _serviceConnection;
     private bool _isBusy;
 
     /// <summary>
@@ -28,11 +26,11 @@ public sealed class GuestAdditionsViewModel : ObservableObject
         MainViewModel main, Func<HostConnection, IGuestAdditionsService> serviceFactory, IUserPrompt prompt)
     {
         _main = main;
-        _serviceFactory = serviceFactory;
+        _services = new ConnectionScoped<IGuestAdditionsService>(serviceFactory);
         _prompt = prompt;
         InstallCommand = new RelayCommand(
-            async p => await InstallAsync(Target(p)),
-            p => !IsBusy && _main.Connection is not null && Target(p) is not null);
+            async p => await InstallAsync(_main.ResolveTarget(p)),
+            p => !IsBusy && _main.Connection is not null && _main.ResolveTarget(p) is not null);
     }
 
     /// <summary>
@@ -63,13 +61,13 @@ public sealed class GuestAdditionsViewModel : ObservableObject
     public async Task InstallAsync(VmItemViewModel? vm)
     {
         // Use the host of the virtual machine, so that the command works for each host in the library.
-        HostConnection? connection = vm?.Host?.Connection ?? _main.Connection;
+        HostConnection? connection = _main.ConnectionFor(vm);
         if (vm is null || connection is null || IsBusy)
         {
             return;
         }
 
-        IGuestAdditionsService service = GetService(connection);
+        IGuestAdditionsService service = _services.Get(connection);
         IsBusy = true;
         try
         {
@@ -109,28 +107,4 @@ public sealed class GuestAdditionsViewModel : ObservableObject
             + "  Linux, FreeBSD, Solaris: mount the CD and run \"sudo sh install.sh\" from it.\n\n"
             + $"Image on the host: {result.HostIsoPath}";
     }
-
-    /// <summary>
-    /// Gets the service for a connection. The method makes a new service when the connection changed.
-    /// </summary>
-    /// <param name="connection">The current connection.</param>
-    /// <returns>The service.</returns>
-    private IGuestAdditionsService GetService(HostConnection connection)
-    {
-        if (_service is null || !Equals(_serviceConnection, connection))
-        {
-            _service = _serviceFactory(connection);
-            _serviceConnection = connection;
-        }
-
-        return _service;
-    }
-
-    /// <summary>
-    /// Finds the virtual machine for the command: the parameter, the open virtual machine tab, or the selected virtual machine.
-    /// </summary>
-    /// <param name="parameter">The command parameter.</param>
-    /// <returns>The virtual machine, or null when there is none.</returns>
-    private VmItemViewModel? Target(object? parameter) =>
-        parameter as VmItemViewModel ?? _main.SelectedTab as VmItemViewModel ?? _main.SelectedVm;
 }

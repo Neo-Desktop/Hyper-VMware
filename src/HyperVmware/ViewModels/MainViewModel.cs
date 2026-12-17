@@ -1,9 +1,12 @@
 using System.Collections.ObjectModel;
 using System.Windows.Threading;
 using HyperVmware.Consoles;
+using HyperVmware.Library;
 using HyperVmware.Models;
 using HyperVmware.Services;
 using HyperVmware.Services.Hosts;
+using HyperVmware.ViewModels.Library;
+using HyperVmware.Vnc;
 
 namespace HyperVmware.ViewModels;
 
@@ -15,11 +18,9 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
 {
     private static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(5);
 
-    private readonly ScreenshotStore _screenshots;
-    private readonly IConsoleFactory _consoleFactory;
+    private readonly HostServices _hostServices;
     private readonly HostListStore? _hostStore;
     private readonly ICredentialStore _credentials;
-    private readonly Func<HostConnection, IHyperVService> _serviceFactory;
     private readonly DispatcherTimer _timer;
     private readonly List<VmItemViewModel> _allScratch = new();
     private object? _selectedTab;
@@ -29,7 +30,6 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
     private string? _errorText;
     private bool _isRefreshing;
     private bool _isLibraryVisible = true;
-    private string _librarySearchText = string.Empty;
 
     /// <summary>
     /// Makes the main view model.
@@ -37,20 +37,31 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
     /// <param name="serviceFactory">Makes a service for a host connection.</param>
     /// <param name="screenshots">The disk store for suspend screenshots. Null to use the default folder.</param>
     /// <param name="consoleFactory">Makes the live consoles. Null to use snapshot consoles.</param>
+    /// <param name="inputFactory">Makes the input service for the VNC servers. Null to use the demo input service.</param>
+    /// <param name="vncSettings">The VNC settings store. Null to use the default file.</param>
+    /// <param name="libraryStore">The store for the library folders and tags. Null to use the JSON files of the current user.</param>
     /// <param name="hostStore">Keeps the host list between sessions. Null to keep nothing (demo mode).</param>
     /// <param name="credentials">Keeps the saved passwords. Null to keep them in memory only.</param>
     public MainViewModel(
         Func<HostConnection, IHyperVService> serviceFactory,
         ScreenshotStore? screenshots = null,
         IConsoleFactory? consoleFactory = null,
+        Func<HostConnection, IVmInputService>? inputFactory = null,
+        VncSettingsStore? vncSettings = null,
+        ILibraryStore? libraryStore = null,
         HostListStore? hostStore = null,
         ICredentialStore? credentials = null)
     {
-        _serviceFactory = serviceFactory;
-        _screenshots = screenshots ?? new ScreenshotStore();
-        _consoleFactory = consoleFactory ?? new ThumbnailConsoleFactory();
+        _hostServices = new HostServices(
+            serviceFactory,
+            screenshots ?? new ScreenshotStore(),
+            consoleFactory ?? new ThumbnailConsoleFactory(),
+            inputFactory ?? (_ => new DemoVmInputService()),
+            vncSettings ?? new VncSettingsStore(),
+            libraryStore ?? new JsonLibraryStore());
         _hostStore = hostStore;
         _credentials = credentials ?? new MemoryCredentialStore();
+        Library = new LibraryPaneViewModel(Hosts, () => CurrentHost);
 
         Home = new HomeTabViewModel(this);
         Tabs.Add(Home);
@@ -81,6 +92,9 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
 
     /// <summary>All virtual machines on all hosts: the virtual machines of the first host, then of the second host, and so on.</summary>
     public ObservableCollection<VmItemViewModel> VirtualMachines { get; } = new();
+
+    /// <summary>The library pane: the hosts with their folders and tags, and the search.</summary>
+    public LibraryPaneViewModel Library { get; }
 
     /// <summary>The open tabs: the Home tab first, then one tab for each open virtual machine.</summary>
     public ObservableCollection<object> Tabs { get; } = new();
@@ -149,6 +163,32 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
     /// <summary>The service of the current host. Null when the current host is not connected.</summary>
     public IHyperVService? Service => CurrentHost?.Service;
 
+    /// <summary>The VNC servers of the current host. Null when the current host is not connected.</summary>
+    public VncManager? Vnc => CurrentHost?.Vnc;
+
+    /// <summary>The shared folders, drag and drop and file copy commands. The application sets it at startup.</summary>
+    public SharingViewModel? Sharing { get; set; }
+
+    /// <summary>Occurs when the user drops files on a live console. The target of the request is the virtual machine.</summary>
+    public event EventHandler<FileDropRequest>? ConsoleFilesDropped;
+
+    /// <summary>
+    /// Finds the virtual machine for a menu command: the command parameter, then the open virtual machine tab,
+    /// then the selected virtual machine.
+    /// </summary>
+    /// <param name="parameter">The command parameter.</param>
+    /// <returns>The virtual machine, or null when there is none.</returns>
+    public VmItemViewModel? ResolveTarget(object? parameter) =>
+        parameter as VmItemViewModel ?? SelectedTab as VmItemViewModel ?? SelectedVm;
+
+    /// <summary>
+    /// Gives the connection of the host of a virtual machine. Use this, not <see cref="Connection"/>, for a command on a virtual machine,
+    /// because the virtual machine can be on a host that is not the current host.
+    /// </summary>
+    /// <param name="vm">The virtual machine. Null to use the current host.</param>
+    /// <returns>The connection, or null when there is no host.</returns>
+    public HostConnection? ConnectionFor(VmItemViewModel? vm) => vm?.Host?.Connection ?? Connection;
+
     /// <summary>True when at least one host is connected.</summary>
     public bool IsConnected => Hosts.Any(h => h.IsConnected);
 
@@ -186,23 +226,6 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
     {
         get => _isLibraryVisible;
         set => SetProperty(ref _isLibraryVisible, value);
-    }
-
-    /// <summary>The library search text. The library shows only the virtual machines with this text in the name.</summary>
-    public string LibrarySearchText
-    {
-        get => _librarySearchText;
-        set
-        {
-            if (SetProperty(ref _librarySearchText, value ?? string.Empty))
-            {
-                string text = _librarySearchText.Trim();
-                foreach (HostViewModel host in Hosts)
-                {
-                    host.ApplyFilter(text);
-                }
-            }
-        }
     }
 
     /// <summary>The summary text for the Home tab, for example "5 virtual machines on 2 hosts, 2 powered on".</summary>
@@ -290,7 +313,7 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
     {
         HostViewModel? host = FindHost(connection.Host);
         bool isNew = host is null;
-        host ??= new HostViewModel(this, connection, _serviceFactory, _screenshots, _consoleFactory);
+        host ??= new HostViewModel(this, connection, _hostServices);
 
         if (isNew)
         {
@@ -353,7 +376,7 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
         _timer.Stop();
         foreach (HostViewModel host in Hosts)
         {
-            host.CloseAllConsoles();
+            host.Shutdown();
         }
     }
 
@@ -387,6 +410,9 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
     /// <inheritdoc />
     void IHostOwner.OnHostChanged(HostViewModel host) => SyncAll();
 
+    /// <inheritdoc />
+    void IHostOwner.OnConsoleFilesDropped(FileDropRequest request) => ConsoleFilesDropped?.Invoke(this, request);
+
     /// <summary>
     /// Updates the list of all virtual machines, the error banner and the status bar from the hosts.
     /// </summary>
@@ -419,6 +445,7 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
             _ => $"Connected to {connected} of {Hosts.Count} hosts. Updated {last:T}.",
         };
 
+        Library.UpdateSearchStatus();
         OnPropertyChanged(nameof(SummaryText));
         OnPropertyChanged(nameof(IsConnected));
         OnPropertyChanged(nameof(IsBusy));
@@ -434,6 +461,7 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
         OnPropertyChanged(nameof(HostName));
         OnPropertyChanged(nameof(Connection));
         OnPropertyChanged(nameof(Service));
+        OnPropertyChanged(nameof(Vnc));
     }
 
     /// <summary>
@@ -455,7 +483,7 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
     /// <returns>The host.</returns>
     private HostViewModel AddHostNode(HostConnection connection)
     {
-        var host = new HostViewModel(this, connection, _serviceFactory, _screenshots, _consoleFactory);
+        var host = new HostViewModel(this, connection, _hostServices);
         InsertHost(host);
         return host;
     }
@@ -466,7 +494,6 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
     /// <param name="host">The host.</param>
     private void InsertHost(HostViewModel host)
     {
-        host.ApplyFilter(_librarySearchText.Trim());
         Hosts.Add(host);
         SyncAll();
     }
@@ -504,17 +531,14 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
     }
 
     /// <summary>
-    /// Selects a host node in the library and shows the Home tab.
+    /// Makes a host the current host, so that the host commands use it.
     /// </summary>
     /// <param name="host">The host.</param>
     private void SelectHost(HostViewModel host)
     {
-        foreach (HostViewModel other in Hosts)
-        {
-            other.IsSelected = other == host;
-        }
-
+        SelectedVm = null;
         SelectedHost = host;
+        SelectedTab = Home;
     }
 
     /// <summary>

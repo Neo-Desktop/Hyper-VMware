@@ -1,10 +1,12 @@
 using System.Collections.ObjectModel;
-using System.Windows.Data;
 using System.Windows.Media.Imaging;
 using HyperVmware.Consoles;
+using HyperVmware.Library;
 using HyperVmware.Models;
 using HyperVmware.Services;
 using HyperVmware.Services.Hosts;
+using HyperVmware.ViewModels.Library;
+using HyperVmware.Vnc;
 
 namespace HyperVmware.ViewModels;
 
@@ -39,11 +41,34 @@ public interface IHostOwner
     /// </summary>
     /// <param name="host">The host.</param>
     void OnHostChanged(HostViewModel host);
+
+    /// <summary>
+    /// Tells the owner that the user dropped files on the live console of a virtual machine.
+    /// </summary>
+    /// <param name="request">The virtual machine and the files.</param>
+    void OnConsoleFilesDropped(FileDropRequest request);
 }
 
 /// <summary>
+/// The factories and stores that each <see cref="HostViewModel"/> uses. All the hosts share one instance.
+/// </summary>
+/// <param name="ServiceFactory">Makes a service for a connection.</param>
+/// <param name="Screenshots">The disk store for suspend screenshots.</param>
+/// <param name="ConsoleFactory">Makes the live consoles.</param>
+/// <param name="InputFactory">Makes the input service for the VNC servers of a host.</param>
+/// <param name="VncSettings">The store of the VNC settings.</param>
+/// <param name="LibraryStore">The store of the library folders and tags.</param>
+public sealed record HostServices(
+    Func<HostConnection, IHyperVService> ServiceFactory,
+    ScreenshotStore Screenshots,
+    IConsoleFactory ConsoleFactory,
+    Func<HostConnection, IVmInputService> InputFactory,
+    VncSettingsStore VncSettings,
+    ILibraryStore LibraryStore);
+
+/// <summary>
 /// The view model of one Hyper-V host in the library. It holds the connection, the service,
-/// the virtual machines of the host, their screenshots and their live consoles.
+/// the virtual machines of the host, their screenshots, their live consoles, their VNC servers and the library folders and tags.
 /// Each host connects, refreshes and fails independently of the other hosts.
 /// </summary>
 public sealed class HostViewModel : ObservableObject
@@ -55,19 +80,17 @@ public sealed class HostViewModel : ObservableObject
     private const int ScreenshotHeight = 480;
 
     private readonly IHostOwner _owner;
-    private readonly Func<HostConnection, IHyperVService> _serviceFactory;
-    private readonly ScreenshotStore _screenshots;
-    private readonly IConsoleFactory _consoleFactory;
+    private readonly HostServices _services;
     private readonly RetryBackoff _backoff = new(RetryMinDelay, RetryMaxDelay);
     private readonly Dictionary<string, (BitmapSource Frame, DateTime Time)> _lastFrames = new(StringComparer.OrdinalIgnoreCase);
 
     private HostConnection _connection;
     private IHyperVService? _service;
+    private IVmInputService? _input;
+    private VncManager? _vnc;
     private HostState _state = HostState.Disconnected;
     private string? _errorText;
     private bool _isBusy;
-    private bool _isExpanded = true;
-    private bool _isSelected;
     private DateTime? _lastRefresh;
 
     /// <summary>
@@ -75,24 +98,13 @@ public sealed class HostViewModel : ObservableObject
     /// </summary>
     /// <param name="owner">The main view model.</param>
     /// <param name="connection">The host and the credentials.</param>
-    /// <param name="serviceFactory">Makes a service for a connection.</param>
-    /// <param name="screenshots">The disk store for suspend screenshots.</param>
-    /// <param name="consoleFactory">Makes the live consoles.</param>
-    public HostViewModel(
-        IHostOwner owner,
-        HostConnection connection,
-        Func<HostConnection, IHyperVService> serviceFactory,
-        ScreenshotStore screenshots,
-        IConsoleFactory consoleFactory)
+    /// <param name="services">The factories and stores.</param>
+    public HostViewModel(IHostOwner owner, HostConnection connection, HostServices services)
     {
         _owner = owner;
         _connection = connection;
-        _serviceFactory = serviceFactory;
-        _screenshots = screenshots;
-        _consoleFactory = consoleFactory;
-
-        // The library has its own view of the list, so that its search filter does not change the Home tab list.
-        LibraryItems = new ListCollectionView(VirtualMachines);
+        _services = services;
+        Library = new LibraryViewModel(VirtualMachines, services.LibraryStore) { Host = this };
     }
 
     /// <summary>The host and the credentials.</summary>
@@ -113,8 +125,11 @@ public sealed class HostViewModel : ObservableObject
     /// <summary>The virtual machines of the host, sorted by name.</summary>
     public ObservableCollection<VmItemViewModel> VirtualMachines { get; } = new();
 
-    /// <summary>The filtered view of <see cref="VirtualMachines"/> for the library tree.</summary>
-    public ListCollectionView LibraryItems { get; }
+    /// <summary>The library of the host: folders, tags and search. The host node of the library tree is <see cref="LibraryViewModel.HostNode"/>.</summary>
+    public LibraryViewModel Library { get; }
+
+    /// <summary>The VNC servers of the host. Null when the host is not connected.</summary>
+    public VncManager? Vnc => _vnc;
 
     /// <summary>The connection state.</summary>
     public HostState State
@@ -128,6 +143,7 @@ public sealed class HostViewModel : ObservableObject
                 OnPropertyChanged(nameof(StateText));
                 OnPropertyChanged(nameof(StateGlyph));
                 OnPropertyChanged(nameof(ToolTipText));
+                Library.HostNode.RefreshText();
             }
         }
     }
@@ -163,6 +179,7 @@ public sealed class HostViewModel : ObservableObject
             {
                 OnPropertyChanged(nameof(HasError));
                 OnPropertyChanged(nameof(ToolTipText));
+                Library.HostNode.RefreshText();
             }
         }
     }
@@ -191,20 +208,6 @@ public sealed class HostViewModel : ObservableObject
         private set => SetProperty(ref _isBusy, value);
     }
 
-    /// <summary>True when the host node is open in the library tree.</summary>
-    public bool IsExpanded
-    {
-        get => _isExpanded;
-        set => SetProperty(ref _isExpanded, value);
-    }
-
-    /// <summary>True when the host node is selected in the library tree.</summary>
-    public bool IsSelected
-    {
-        get => _isSelected;
-        set => SetProperty(ref _isSelected, value);
-    }
-
     /// <summary>The time of the last good read. Null before the first read.</summary>
     public DateTime? LastRefresh => _lastRefresh;
 
@@ -222,7 +225,7 @@ public sealed class HostViewModel : ObservableObject
     public async Task<bool> ConnectAsync(HostConnection? connection = null)
     {
         HostConnection target = connection ?? _connection;
-        IHyperVService service = _serviceFactory(target);
+        IHyperVService service = _services.ServiceFactory(target);
         bool wasConnected = IsConnected;
 
         IsBusy = true;
@@ -238,7 +241,7 @@ public sealed class HostViewModel : ObservableObject
             await service.ConnectAsync();
             IReadOnlyList<VirtualMachine> list = await service.GetVirtualMachinesAsync();
 
-            // A new service for the same host: the consoles of the old service must close.
+            // A new service for the same host: the consoles and the VNC servers of the old service must close.
             CloseAllConsoles();
             _service = service;
             _connection = target;
@@ -246,9 +249,14 @@ public sealed class HostViewModel : ObservableObject
             OnPropertyChanged(nameof(Connection));
             OnPropertyChanged(nameof(Service));
             OnPropertyChanged(nameof(DisplayName));
+            if (Library.HostName != DisplayName || !Library.IsLoaded)
+            {
+                Library.Load(DisplayName);
+            }
 
-            await ApplyAsync(list);
             State = HostState.Connected;
+            await ApplyAsync(list);
+            StartVnc(service, target);
             return true;
         }
         catch (HyperVServiceException ex)
@@ -319,7 +327,9 @@ public sealed class HostViewModel : ObservableObject
     /// </summary>
     public void Disconnect()
     {
+        StopVnc();
         ClearVirtualMachines();
+        Library.Sync();
         _service = null;
         _backoff.Reset();
         ErrorText = null;
@@ -330,17 +340,6 @@ public sealed class HostViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Sets the filter of <see cref="LibraryItems"/>. The filter ignores case.
-    /// </summary>
-    /// <param name="text">The search text. Empty to show all the virtual machines.</param>
-    public void ApplyFilter(string text)
-    {
-        LibraryItems.Filter = text.Length == 0
-            ? null
-            : item => item is VmItemViewModel vm && vm.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase);
-    }
-
-    /// <summary>
     /// Opens a live console for each running virtual machine with an open tab, and closes each console
     /// that is not necessary (the virtual machine stopped, or its tab closed).
     /// </summary>
@@ -348,7 +347,8 @@ public sealed class HostViewModel : ObservableObject
     {
         foreach (VmItemViewModel vm in VirtualMachines)
         {
-            bool wanted = vm.IsRunning && _owner.IsTabOpen(vm);
+            // A shielded virtual machine blocks the console connection, so the tab shows the summary.
+            bool wanted = vm.IsRunning && !vm.IsShielded && _owner.IsTabOpen(vm);
             if (wanted && vm.Console is null)
             {
                 OpenConsole(vm);
@@ -366,7 +366,16 @@ public sealed class HostViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Closes all the live consoles of the host. Call this when the window closes or the host is removed.
+    /// Stops the VNC servers and closes all the live consoles of the host. Call this when the window closes.
+    /// </summary>
+    public void Shutdown()
+    {
+        StopVnc();
+        CloseAllConsoles();
+    }
+
+    /// <summary>
+    /// Closes all the live consoles of the host.
     /// </summary>
     public void CloseAllConsoles()
     {
@@ -459,6 +468,7 @@ public sealed class HostViewModel : ObservableObject
                 _owner.OnVmRemoved(gone);
             });
 
+        Library.Sync();
         _lastRefresh = DateTime.Now;
         ErrorText = null;
         OnPropertyChanged(nameof(LastRefresh));
@@ -467,6 +477,36 @@ public sealed class HostViewModel : ObservableObject
 
         await UpdateScreenshotsAsync(changes);
         UpdateConsoles();
+    }
+
+    /// <summary>
+    /// Stops the VNC servers of the old service, then starts the saved VNC servers of the host.
+    /// </summary>
+    /// <param name="service">The connected service.</param>
+    /// <param name="connection">The connection.</param>
+    private void StartVnc(IHyperVService service, HostConnection connection)
+    {
+        StopVnc();
+        _input = _services.InputFactory(connection);
+        _vnc = new VncManager(service, _input, _services.VncSettings, service.HostDisplayName);
+        _vnc.StartSaved(VirtualMachines.ToDictionary(v => v.Id, v => v.Name, StringComparer.OrdinalIgnoreCase));
+        OnPropertyChanged(nameof(Vnc));
+    }
+
+    /// <summary>
+    /// Stops all the VNC servers of the host and releases the input service.
+    /// </summary>
+    private void StopVnc()
+    {
+        bool had = _vnc is not null;
+        _vnc?.Dispose();
+        _vnc = null;
+        _input?.Dispose();
+        _input = null;
+        if (had)
+        {
+            OnPropertyChanged(nameof(Vnc));
+        }
     }
 
     /// <summary>
@@ -480,7 +520,8 @@ public sealed class HostViewModel : ObservableObject
             return;
         }
 
-        VmConsoleBase console = _consoleFactory.Create(_service, _connection, vm.Id, vm.Name);
+        VmConsoleBase console = _services.ConsoleFactory.Create(_service, _connection, vm.Id, vm.Name);
+        console.FilesDropped += (_, paths) => _owner.OnConsoleFilesDropped(new FileDropRequest(vm, paths));
         vm.ShowSummary = false;
         vm.Console = console;
         console.Connect();
@@ -516,7 +557,7 @@ public sealed class HostViewModel : ObservableObject
                 }
 
                 // At startup, use the file from an earlier session if there is one.
-                if (previous is null && _screenshots.Load(host, item.Id) is { } saved)
+                if (previous is null && _services.Screenshots.Load(host, item.Id) is { } saved)
                 {
                     item.Screenshot = saved;
                     continue;
@@ -531,7 +572,7 @@ public sealed class HostViewModel : ObservableObject
                 if (picture is not null)
                 {
                     item.Screenshot = picture;
-                    _screenshots.Save(host, item.Id, picture);
+                    _services.Screenshots.Save(host, item.Id, picture);
                 }
             }
             else if (item.State == VmState.Off)
@@ -540,7 +581,7 @@ public sealed class HostViewModel : ObservableObject
                 _lastFrames.Remove(item.Id);
                 if (previous != VmState.Off)
                 {
-                    _screenshots.Delete(host, item.Id);
+                    _services.Screenshots.Delete(host, item.Id);
                 }
             }
             else

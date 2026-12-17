@@ -1,6 +1,6 @@
 # Remote Hosts
 
-This document is written in ASD-STE100 Simplified Technical English. It gives the details of the multi-host function. For the overview, see [USER-GUIDE.md](USER-GUIDE.md) section 4.8 and [ARCHITECTURE.md](ARCHITECTURE.md) section 11.
+This document is written in ASD-STE100 Simplified Technical English. It gives the details of the multi-host function. For the overview, see [USER-GUIDE.md](USER-GUIDE.md) section 4.8 and [ARCHITECTURE.md](ARCHITECTURE.md) section 16.
 
 ## 1. Function
 
@@ -27,14 +27,23 @@ Right-click a host node in the library:
 
 | Command | Function |
 |---|---|
+| New Folder | Makes a library folder on this host. |
 | Connect | Connects to the host again with the saved credentials. |
 | Connect As | Opens the "Connect to Server" dialog with the host name and the user name, so that you can type other credentials. If the new credentials fail, a connected host keeps its old connection. |
 | Disconnect | Closes the consoles and the tabs of the host and removes its virtual machines from the lists. The host stays in the library. |
-| Remove from Library | Disconnects the host, removes it from the saved list and deletes its saved password. |
+| Remove from Library | Asks for confirmation. Then disconnects the host, removes it from the saved list and deletes its saved password. The library folders and tags of the host stay on the disk, so they come back if you add the host again. |
 
 The File menu has "Disconnect from Server" and "Remove Server from Library". These commands use the current host: the host of the open virtual machine tab, else the host of the selected virtual machine, else the selected host node.
 
 You can also remove this computer from the library. To add it again, connect to `localhost`.
+
+## 3.1 Folders, tags and search with more than one host
+
+- Each host has its own folders and tags. The library keeps them in one file for each host (see [LIBRARY.md](LIBRARY.md)).
+- Each host node shows its folders and virtual machines. After the host nodes, each host that has tags shows a "Tags" node. When the library has more than one host, the name is "Tags (host name)".
+- You cannot move a virtual machine or a folder to a different host. The library does not let you drop it there.
+- The search box searches all the hosts. The text under the box gives the total for all the hosts.
+- When a host is not connected, its folders stay in the tree without virtual machines.
 
 ## 4. Saved data
 
@@ -43,6 +52,7 @@ You can also remove this computer from the library. To add it again, connect to 
 | Host list | `%LOCALAPPDATA%\HyperVmware\hosts.json` | The host names and the user names, in the library order. No passwords. |
 | Passwords | Windows Credential Manager, generic credentials with the name `HyperVmware:<host>` | Only when you select "Remember the password". Windows encrypts them with your logon data. |
 | Screenshots | `%LOCALAPPDATA%\HyperVmware\Screenshots\<host>\` | One folder for each host. |
+| Library folders and tags | `%LOCALAPPDATA%\HyperVmware\Library\` | One file for each host. |
 
 The application writes the host list when you add or remove a host. It writes a temporary file first, so that a failure does not damage the old list. If the file is damaged, the library starts with this computer only.
 
