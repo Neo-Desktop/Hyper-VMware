@@ -1,0 +1,237 @@
+using HyperVmware.Models;
+using HyperVmware.Models.Settings;
+
+namespace HyperVmware.Services.Settings;
+
+/// <summary>
+/// Gives sample settings for the virtual machines of the demo mode.
+/// The service keeps the changes in memory while the application runs. Hyper-V is not necessary.
+/// </summary>
+public sealed class DemoVmSettingsService : IVmSettingsService
+{
+    private static readonly string[] Switches = { "Default Switch", "External (Intel I225-V)", "Lab Internal" };
+
+    private readonly object _lock = new();
+    private readonly Dictionary<string, VmHardwareSettings> _store = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Func<CancellationToken, Task<IReadOnlyList<VirtualMachine>>> _source;
+    private int _nextId;
+
+    /// <summary>
+    /// Makes the service.
+    /// </summary>
+    /// <param name="source">Gives the sample virtual machines, for example DemoHyperVService.GetVirtualMachinesAsync.</param>
+    public DemoVmSettingsService(Func<CancellationToken, Task<IReadOnlyList<VirtualMachine>>> source)
+    {
+        _source = source;
+    }
+
+    /// <inheritdoc />
+    public async Task<VmHardwareSettings> GetSettingsAsync(string vmId, CancellationToken cancellationToken = default)
+    {
+        lock (_lock)
+        {
+            if (_store.TryGetValue(vmId, out VmHardwareSettings? stored))
+            {
+                return stored;
+            }
+        }
+
+        IReadOnlyList<VirtualMachine> list = await _source(cancellationToken).ConfigureAwait(false);
+        VirtualMachine vm = list.FirstOrDefault(v => string.Equals(v.Id, vmId, StringComparison.OrdinalIgnoreCase))
+            ?? throw new HyperVServiceException($"The virtual machine {vmId} was not found.");
+
+        VmHardwareSettings settings = Build(vm);
+        lock (_lock)
+        {
+            _store.TryAdd(vmId, settings);
+            return _store[vmId];
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task ApplyAsync(VmHardwareSettings original, VmHardwareSettings edited, CancellationToken cancellationToken = default)
+    {
+        VmSettingsChangePlan plan = VmSettingsChangePlan.Create(original, edited);
+        if (plan.IsEmpty)
+        {
+            return;
+        }
+
+        // A short delay, so that the busy state of the dialog is visible.
+        await Task.Delay(300, cancellationToken).ConfigureAwait(false);
+        CheckSecurity(edited.Security);
+
+        lock (_lock)
+        {
+            _store[edited.VmId] = Realize(edited);
+        }
+    }
+
+    /// <summary>
+    /// Refuses the security changes that Hyper-V refuses: a TPM or shielding without a key protector.
+    /// </summary>
+    /// <param name="security">The edited security settings.</param>
+    /// <exception cref="HyperVServiceException">The change needs a key protector.</exception>
+    private static void CheckSecurity(SecuritySettings security)
+    {
+        if ((security.TpmEnabled || security.Shielded) && !security.HasKeyProtector)
+        {
+            throw new HyperVServiceException("Change the security settings failed: the virtual machine has no key protector.");
+        }
+    }
+
+    /// <summary>
+    /// Adds the requested local key protector, as the host does.
+    /// </summary>
+    /// <param name="security">The edited security settings.</param>
+    /// <returns>The security settings as the host keeps them.</returns>
+    private static SecuritySettings RealizeSecurity(SecuritySettings security) =>
+        security.CreateLocalKeyProtector
+            ? security with { KeyProtector = KeyProtectorInfo.NewLocal, CreateLocalKeyProtector = false }
+            : security;
+
+    /// <summary>
+    /// Changes the temporary identifiers of new devices to permanent identifiers, as the host does.
+    /// New disks get their capacity, and expanded disks get their new size.
+    /// </summary>
+    /// <param name="edited">The settings after the edit.</param>
+    /// <returns>The settings as the host keeps them.</returns>
+    private VmHardwareSettings Realize(VmHardwareSettings edited)
+    {
+        var map = new Dictionary<string, string>(StringComparer.Ordinal);
+        string Fix(string id)
+        {
+            if (!DeviceIds.IsNew(id))
+            {
+                return id;
+            }
+
+            if (!map.TryGetValue(id, out string? real))
+            {
+                real = $"demo:{Interlocked.Increment(ref _nextId)}";
+                map[id] = real;
+            }
+
+            return real;
+        }
+
+        return edited with
+        {
+            Security = RealizeSecurity(edited.Security),
+            Controllers = edited.Controllers.Select(c => c with { Id = Fix(c.Id) }).ToList(),
+            Drives = edited.Drives.Select(d => d with
+            {
+                Id = Fix(d.Id),
+                ControllerId = Fix(d.ControllerId),
+                MediaId = string.IsNullOrEmpty(d.MediaPath) ? null : d.MediaId ?? $"demo:{Interlocked.Increment(ref _nextId)}",
+                CapacityBytes = d.ExpandToBytes > 0 ? d.ExpandToBytes : d.NewDiskBytes > 0 ? d.NewDiskBytes : d.CapacityBytes,
+                NewDiskBytes = 0,
+                ExpandToBytes = 0,
+            }).ToList(),
+            NetworkAdapters = edited.NetworkAdapters.Select(n => n with
+            {
+                Id = Fix(n.Id),
+                ConnectionId = n.ConnectionId ?? $"demo:{Interlocked.Increment(ref _nextId)}",
+                MacAddress = n.MacAddress.Length == 0 ? $"00155D01{_nextId:X4}" : n.MacAddress,
+            }).ToList(),
+        };
+    }
+
+    /// <summary>
+    /// Makes sample settings that agree with a demo virtual machine.
+    /// </summary>
+    /// <param name="vm">The demo virtual machine.</param>
+    /// <returns>The sample settings.</returns>
+    private VmHardwareSettings Build(VirtualMachine vm)
+    {
+        bool gen2 = vm.Generation == 2;
+        string root = $@"C:\ProgramData\Microsoft\Windows\Hyper-V\{vm.Name}";
+        string disks = @"C:\ProgramData\Microsoft\Windows\Virtual Hard Disks";
+        string Id(string part) => $"demo:{vm.Id}:{part}";
+
+        var controllers = new List<StorageControllerSettings>();
+        var drives = new List<DriveSettings>();
+        if (gen2)
+        {
+            controllers.Add(new StorageControllerSettings(Id("scsi0"), ControllerKind.Scsi, 0));
+            drives.Add(new DriveSettings(Id("disk0"), DriveKind.HardDisk, Id("scsi0"), 0, Id("vhd0"), $@"{disks}\{vm.Name}.vhdx") { CapacityBytes = 127L << 30 });
+            drives.Add(new DriveSettings(Id("dvd0"), DriveKind.Dvd, Id("scsi0"), 1, null, string.Empty));
+        }
+        else
+        {
+            controllers.Add(new StorageControllerSettings(Id("ide0"), ControllerKind.Ide, 0));
+            controllers.Add(new StorageControllerSettings(Id("ide1"), ControllerKind.Ide, 1));
+            drives.Add(new DriveSettings(Id("disk0"), DriveKind.HardDisk, Id("ide0"), 0, Id("vhd0"), $@"{disks}\{vm.Name}.vhd") { CapacityBytes = 40L << 30 });
+            drives.Add(new DriveSettings(Id("dvd0"), DriveKind.Dvd, Id("ide1"), 0, Id("iso0"), @"D:\ISO\setup.iso"));
+        }
+
+        IReadOnlyList<BootEntry> boot = gen2
+            ? new[]
+            {
+                new BootEntry(Id("boot-disk"), "EFI SCSI Device (hard disk)"),
+                new BootEntry(Id("boot-dvd"), "EFI SCSI Device (DVD drive)"),
+                new BootEntry(Id("boot-net"), "EFI Network (Network Adapter)"),
+            }
+            : new[]
+            {
+                new BootEntry("1", "CD"),
+                new BootEntry("2", "IDE"),
+                new BootEntry("3", "Legacy Network Adapter"),
+                new BootEntry("0", "Floppy"),
+            };
+
+        return new VmHardwareSettings
+        {
+            VmId = vm.Id,
+            State = vm.State,
+            Generation = gen2 ? 2 : 1,
+            Version = vm.ConfigurationVersion,
+            ConfigurationPath = root,
+            DefaultDiskFolder = disks,
+            HostIsLocal = true,
+            AvailableSwitches = Switches,
+            General = new GeneralSettings(vm.Name, vm.Notes, root),
+            AutomaticActions = new AutomaticActionSettings(StartupAction.RestartIfPreviouslyRunning, 0, StopAction.Save),
+            Checkpoints = new CheckpointSettings(CheckpointType.Production, false, root),
+            Firmware = new FirmwareSettings(boot, gen2, SecureBootTemplates.MicrosoftWindows, true),
+            Security = DemoSecurity(gen2, vm.Protection),
+            Processor = new ProcessorSettings(vm.ProcessorCount, 0, 100, 100, false, false, 0, false),
+            Memory = new MemorySettings(vm.MemoryMB, vm.DynamicMemory, 512, vm.DynamicMemory ? vm.MemoryMB * 2 : 1048576, 20, 5000),
+            IntegrationServices = Enum.GetValues<IntegrationServiceKind>()
+                .Select(k => new IntegrationServiceSetting(Id(k.ToString()), k, k != IntegrationServiceKind.GuestServices))
+                .ToList(),
+            Controllers = controllers,
+            Drives = drives,
+            NetworkAdapters = new[]
+            {
+                new NetworkAdapterSettings(Id("nic0"), Id("nic0-port"), "Network Adapter", false, Switches[0])
+                {
+                    MacAddress = "00155D010A" + (vm.Name.Length % 256).ToString("X2"),
+                },
+            },
+            ComPorts = new[]
+            {
+                new ComPortSettings(Id("com1"), 1, string.Empty),
+                new ComPortSettings(Id("com2"), 2, string.Empty),
+            },
+        };
+    }
+
+    /// <summary>
+    /// Makes the sample security settings. The host is in local mode, as on Windows 11.
+    /// An encrypted or shielded sample has a local key protector.
+    /// </summary>
+    /// <param name="gen2">True for a generation 2 virtual machine.</param>
+    /// <param name="protection">The protection level of the sample.</param>
+    /// <returns>The security settings.</returns>
+    private static SecuritySettings DemoSecurity(bool gen2, VmProtection protection)
+    {
+        bool encrypted = gen2 && protection != VmProtection.None;
+        return new SecuritySettings(encrypted, encrypted)
+        {
+            Shielded = gen2 && protection == VmProtection.Shielded,
+            KeyProtector = encrypted ? KeyProtectorInfo.NewLocal : KeyProtectorInfo.None,
+            Host = gen2 ? HostGuardianInfo.LocalMode : HostGuardianInfo.Unavailable,
+        };
+    }
+}

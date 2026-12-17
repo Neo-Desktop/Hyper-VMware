@@ -42,9 +42,6 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
     /// <summary>The Secure Boot template "Microsoft UEFI Certificate Authority".</summary>
     private const string UefiCaTemplateId = "272e7447-90a4-4563-a4b9-8e4ab00526ce";
 
-    /// <summary>The return value of a WMI method that started a job.</summary>
-    private const uint JobStarted = 4096;
-
     /// <summary>The SCSI target and LUN in a UEFI device path, for example "Scsi(0,1)".</summary>
     private static readonly Regex ScsiLocation = new(@"Scsi\(\s*\d+\s*,\s*(\d+)\s*\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -60,7 +57,7 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
     {
         _connection = connection;
         _hostDisplayName = connection.IsLocal ? Environment.MachineName : connection.Host;
-        _scope = new Lazy<ManagementScope>(() => WmiScope.Connect(_connection, _hostDisplayName), LazyThreadSafetyMode.ExecutionAndPublication);
+        _scope = new Lazy<ManagementScope>(() => WmiHost.Connect(_connection, _hostDisplayName), LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     /// <summary>The connected scope.</summary>
@@ -72,7 +69,7 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
         return Run(() =>
         {
             string location = @"C:\ProgramData\Microsoft\Windows\Hyper-V";
-            using (ManagementObject? service = WmiScope.First(Scope, "SELECT * FROM Msvm_VirtualSystemManagementServiceSettingData"))
+            using (ManagementObject? service = WmiSession.First(Scope, "SELECT * FROM Msvm_VirtualSystemManagementServiceSettingData"))
             {
                 if (service?["DefaultExternalDataRoot"] is string root && root.Length > 0)
                 {
@@ -81,7 +78,7 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
             }
 
             var switches = new List<string>();
-            foreach (ManagementObject item in WmiScope.Query(Scope, "SELECT ElementName FROM Msvm_VirtualEthernetSwitch"))
+            foreach (ManagementObject item in WmiHost.Query(Scope, "SELECT ElementName FROM Msvm_VirtualEthernetSwitch"))
             {
                 using (item)
                 {
@@ -148,7 +145,7 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
                 }
             }
 
-            using ManagementObject service = ManagementService();
+            using ManagementObject service = WmiHost.GetManagementService(Scope);
             using ManagementBaseObject output = Call(service, "DefineSystem", p => p["SystemSettings"] = settings.GetText(TextFormat.WmiDtd20), cancellationToken);
             string systemPath = output["ResultingSystem"] as string
                 ?? throw new ProvisioningException("Hyper-V did not give the path of the new virtual machine.");
@@ -174,7 +171,7 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
             memory["Limit"] = plan.DynamicMemory ? 1048576UL : startup;
             processor["VirtualQuantity"] = (ulong)plan.Processors;
 
-            using ManagementObject service = ManagementService();
+            using ManagementObject service = WmiHost.GetManagementService(Scope);
             Call(service, "ModifyResourceSettings", p => p["ResourceSettings"] = new[]
             {
                 memory.GetText(TextFormat.WmiDtd20),
@@ -198,7 +195,7 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
             disk["LogicalSectorSize"] = 0u;
             disk["PhysicalSectorSize"] = 0u;
 
-            using ManagementObject? images = WmiScope.First(Scope, "SELECT * FROM Msvm_ImageManagementService")
+            using ManagementObject? images = WmiSession.First(Scope, "SELECT * FROM Msvm_ImageManagementService")
                 ?? throw new ProvisioningException("The host has no Msvm_ImageManagementService.");
             Call(images, "CreateVirtualHardDisk", p => p["VirtualDiskSettingData"] = disk.GetText(TextFormat.WmiDtd20), cancellationToken).Dispose();
         }, "create the virtual hard disk", cancellationToken);
@@ -218,7 +215,7 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
             string[] dvdAddresses;
             if (plan.Generation == 2)
             {
-                using ManagementObject scsi = DefaultSettings(ScsiControllerType);
+                using ManagementObject scsi = WmiHost.GetDefaultSettings(Scope, ScsiControllerType);
                 diskController = Add(configuration, scsi, cancellationToken);
                 dvdController = diskController;
                 dvdAddresses = new[] { "1", "2" };
@@ -253,18 +250,18 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
     {
         return Run(() =>
         {
-            using ManagementObject virtualSwitch = WmiScope.First(Scope, $"SELECT * FROM Msvm_VirtualEthernetSwitch WHERE ElementName = {WmiScope.Literal(switchName)}")
+            using ManagementObject virtualSwitch = WmiSession.First(Scope, $"SELECT * FROM Msvm_VirtualEthernetSwitch WHERE ElementName = {Literal(switchName)}")
                 ?? throw new ProvisioningException($"The host has no virtual switch with the name \"{switchName}\".");
             using ManagementObject settings = SystemSettings(vmId);
             string configuration = settings.Path.Path;
 
-            using ManagementObject port = DefaultSettings(EthernetPortType);
+            using ManagementObject port = WmiHost.GetDefaultSettings(Scope, EthernetPortType);
             port["ElementName"] = "Network Adapter";
             port["VirtualSystemIdentifiers"] = new[] { "{" + Guid.NewGuid().ToString().ToUpperInvariant() + "}" };
             port["StaticMacAddress"] = false;
             string portPath = Add(configuration, port, cancellationToken);
 
-            using ManagementObject connection = DefaultSettings(EthernetConnectionType);
+            using ManagementObject connection = WmiHost.GetDefaultSettings(Scope, EthernetConnectionType);
             connection["Parent"] = portPath;
             connection["HostResource"] = new[] { virtualSwitch.Path.Path };
             Add(configuration, connection, cancellationToken);
@@ -297,7 +294,7 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
                     .ToArray();
             }
 
-            using ManagementObject service = ManagementService();
+            using ManagementObject service = WmiHost.GetManagementService(Scope);
             Call(service, "ModifySystemSettings", p => p["SystemSettings"] = settings.GetText(TextFormat.WmiDtd20), cancellationToken).Dispose();
         }, "set the boot order", cancellationToken);
     }
@@ -326,7 +323,7 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
         return Run(() =>
         {
             using ManagementObject system = ComputerSystem(vmId);
-            using ManagementObject service = ManagementService();
+            using ManagementObject service = WmiHost.GetManagementService(Scope);
             Call(service, "DestroySystem", p => p["AffectedSystem"] = system.Path.Path, cancellationToken).Dispose();
         }, "delete the virtual machine", cancellationToken);
     }
@@ -364,7 +361,7 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
         DateTime end = DateTime.UtcNow.AddSeconds(10);
         while (true)
         {
-            using ManagementObject? keyboard = WmiScope.First(Scope, $"SELECT * FROM Msvm_Keyboard WHERE SystemName = {WmiScope.Literal(vmId)}");
+            using ManagementObject? keyboard = WmiSession.First(Scope, $"SELECT * FROM Msvm_Keyboard WHERE SystemName = {Literal(vmId)}");
             if (keyboard is not null)
             {
                 using ManagementBaseObject input = keyboard.GetMethodParameters(method);
@@ -401,7 +398,7 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
     /// <returns>The WMI path of the new drive.</returns>
     private string AddDrive(string configuration, string driveType, string controller, string address, CancellationToken cancellationToken)
     {
-        using ManagementObject drive = DefaultSettings(driveType);
+        using ManagementObject drive = WmiHost.GetDefaultSettings(Scope, driveType);
         drive["Parent"] = controller;
         drive["AddressOnParent"] = address;
         return Add(configuration, drive, cancellationToken);
@@ -417,7 +414,7 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
     /// <param name="cancellationToken">Token to stop the operation.</param>
     private void AddMedia(string configuration, string mediaType, string drive, string path, CancellationToken cancellationToken)
     {
-        using ManagementObject media = DefaultSettings(mediaType);
+        using ManagementObject media = WmiHost.GetDefaultSettings(Scope, mediaType);
         media["Parent"] = drive;
         media["HostResource"] = new[] { path };
         Add(configuration, media, cancellationToken);
@@ -432,7 +429,7 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
     /// <returns>The WMI path of the new resource.</returns>
     private string Add(string configuration, ManagementObject resource, CancellationToken cancellationToken)
     {
-        using ManagementObject service = ManagementService();
+        using ManagementObject service = WmiHost.GetManagementService(Scope);
         using ManagementBaseObject output = Call(service, "AddResourceSettings", p =>
         {
             p["AffectedConfiguration"] = configuration;
@@ -442,39 +439,6 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
         return output["ResultingResourceSettings"] is string[] { Length: > 0 } paths
             ? paths[0]
             : throw new ProvisioningException($"Hyper-V did not give the path of the new {resource["ResourceSubType"]}.");
-    }
-
-    /// <summary>
-    /// Gets the default settings of a resource type from its primordial resource pool.
-    /// </summary>
-    /// <param name="subType">The resource subtype, for example "Microsoft:Hyper-V:Synthetic DVD Drive".</param>
-    /// <returns>A copy of the default settings to change and add.</returns>
-    private ManagementObject DefaultSettings(string subType)
-    {
-        using ManagementObject pool = WmiScope.First(Scope, $"SELECT * FROM Msvm_ResourcePool WHERE ResourceSubType = {WmiScope.Literal(subType)} AND Primordial = True")
-            ?? throw new ProvisioningException($"The host has no resource pool for {subType}.");
-
-        foreach (ManagementObject capabilities in pool.GetRelated("Msvm_AllocationCapabilities", "Msvm_ElementCapabilities", null, null, null, null, false, null))
-        {
-            using (capabilities)
-            {
-                foreach (ManagementObject relation in capabilities.GetRelationships("Msvm_SettingsDefineCapabilities"))
-                {
-                    using (relation)
-                    {
-                        // ValueRole 0 is the default settings.
-                        if (Convert.ToUInt16(relation["ValueRole"]) == 0)
-                        {
-                            var settings = new ManagementObject(Scope, new ManagementPath((string)relation["PartComponent"]), null);
-                            settings.Get();
-                            return settings;
-                        }
-                    }
-                }
-            }
-        }
-
-        throw new ProvisioningException($"The host has no default settings for {subType}.");
     }
 
     /// <summary>
@@ -516,20 +480,12 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
     }
 
     /// <summary>
-    /// Gets the Msvm_VirtualSystemManagementService of the host.
-    /// </summary>
-    /// <returns>The service.</returns>
-    private ManagementObject ManagementService() =>
-        WmiScope.First(Scope, "SELECT * FROM Msvm_VirtualSystemManagementService")
-        ?? throw new ProvisioningException("The host has no Msvm_VirtualSystemManagementService.");
-
-    /// <summary>
     /// Gets the Msvm_ComputerSystem of a virtual machine.
     /// </summary>
     /// <param name="vmId">The virtual machine GUID.</param>
     /// <returns>The computer system.</returns>
     private ManagementObject ComputerSystem(string vmId) =>
-        WmiScope.First(Scope, $"SELECT * FROM Msvm_ComputerSystem WHERE Name = {WmiScope.Literal(vmId)}")
+        WmiSession.First(Scope, $"SELECT * FROM Msvm_ComputerSystem WHERE Name = {Literal(vmId)}")
         ?? throw new ProvisioningException($"The virtual machine {vmId} is not on the host.");
 
     /// <summary>
@@ -538,72 +494,30 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
     /// <param name="vmId">The virtual machine GUID.</param>
     /// <returns>The settings.</returns>
     private ManagementObject SystemSettings(string vmId) =>
-        WmiScope.First(Scope,
-            $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemType = '{RealizedSystemType}' AND VirtualSystemIdentifier = {WmiScope.Literal(vmId)}")
+        WmiSession.First(Scope,
+            $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemType = '{RealizedSystemType}' AND VirtualSystemIdentifier = {Literal(vmId)}")
         ?? throw new ProvisioningException($"The settings of the virtual machine {vmId} are not on the host.");
 
     /// <summary>
-    /// Calls a WMI method and waits for its job. A return value of 0 is a success, and 4096 starts a job.
+    /// Calls a WMI method and waits for its job.
     /// </summary>
     /// <param name="target">The object with the method.</param>
     /// <param name="method">The method name.</param>
     /// <param name="fill">Sets the input parameters.</param>
-    /// <param name="cancellationToken">Token to stop the wait.</param>
+    /// <param name="cancellationToken">Token to stop the operation before the call.</param>
     /// <returns>The output parameters. The caller must release them.</returns>
     private ManagementBaseObject Call(ManagementObject target, string method, Action<ManagementBaseObject> fill, CancellationToken cancellationToken)
     {
-        using ManagementBaseObject input = target.GetMethodParameters(method);
-        fill(input);
-        ManagementBaseObject output = target.InvokeMethod(method, input, null);
-        uint code = Convert.ToUInt32(output["ReturnValue"]);
-        if (code == JobStarted)
-        {
-            WaitForJob(output["Job"] as string, method, cancellationToken);
-        }
-        else if (code != 0)
-        {
-            output.Dispose();
-            throw new ProvisioningException($"{method} failed with code {code}.");
-        }
-
-        return output;
+        cancellationToken.ThrowIfCancellationRequested();
+        return WmiHost.InvokeAndWait(Scope, target, method, fill, method);
     }
 
     /// <summary>
-    /// Waits until a WMI job completes.
+    /// Makes a WQL string literal with its quotes.
     /// </summary>
-    /// <param name="jobPath">The WMI path of the job.</param>
-    /// <param name="method">The method name, for the error text.</param>
-    /// <param name="cancellationToken">Token to stop the wait.</param>
-    private void WaitForJob(string? jobPath, string method, CancellationToken cancellationToken)
-    {
-        if (string.IsNullOrEmpty(jobPath))
-        {
-            return;
-        }
-
-        using var job = new ManagementObject(Scope, new ManagementPath(jobPath), null);
-        while (true)
-        {
-            job.Get();
-            ushort state = Convert.ToUInt16(job["JobState"]);
-
-            // 2 New, 3 Starting, 4 Running, 7 Completed. The other states are errors.
-            if (state == 7)
-            {
-                return;
-            }
-
-            if (state is not (2 or 3 or 4))
-            {
-                string text = job["ErrorDescription"] as string ?? $"job state {state}";
-                throw new ProvisioningException($"{method} failed: {text}");
-            }
-
-            cancellationToken.WaitHandle.WaitOne(200);
-            cancellationToken.ThrowIfCancellationRequested();
-        }
-    }
+    /// <param name="value">The text.</param>
+    /// <returns>The literal, for example 'Default Switch'.</returns>
+    private static string Literal(string value) => "'" + WmiSession.EscapeWql(value) + "'";
 
     /// <summary>
     /// Changes a host path to a path that this computer can open: the same path for the local host,

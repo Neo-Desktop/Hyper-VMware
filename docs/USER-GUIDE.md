@@ -33,7 +33,7 @@ The main window has these parts:
 
 | Part | Function |
 |---|---|
-| Menu bar | Gives the commands File, View, VM and Help. |
+| Menu bar | Gives the commands File, View, VM and Help. VM > Install Guest Additions puts the Guest Additions CD into the virtual machine. |
 | Toolbar | Gives the power buttons, the library button and the refresh button. The power buttons are not available in this version. |
 | Library | Shows the host and its virtual machines in a tree. A colored dot shows the power state. |
 | Tabs | Shows the Home tab and one tab for each virtual machine that you open. |
@@ -141,7 +141,47 @@ If the connection is good, the dialog closes and the application shows the virtu
 
 1. Push F9, or click View > Library.
 
-### 4.11 Create a new virtual machine
+### 4.11 Export or import a virtual machine
+
+- To export, select a virtual machine, then click File > Export Virtual Machine.
+- To import, click File > Import Virtual Machine, or the "Import a Virtual Machine" tile on the Home tab.
+
+For the procedures, the import types and the limits, see [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
+
+### 4.12 Install the Guest Additions
+
+1. Select the virtual machine, or open its tab.
+2. Click VM > Install Guest Additions.
+3. If the DVD drive contains a different disc, click Yes to replace it.
+4. In the guest, run `setup.cmd` (Windows) or `sudo sh install.sh` (Linux, FreeBSD, Solaris) from the CD.
+
+For the supported systems and the details, see [GUEST-ADDITIONS.md](GUEST-ADDITIONS.md).
+
+### 4.13 Edit the virtual networks
+
+1. Click Edit > Virtual Network Editor.
+
+For the full procedures, see [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
+
+### 4.14 Change the settings of a virtual machine
+
+1. Select the virtual machine.
+2. Click VM > Settings, or push Ctrl+D.
+3. On the Hardware tab or the Options tab, select an item and change its settings.
+4. Click OK.
+
+You can change memory, processors, hard disks, CD/DVD drives, network adapters, SCSI controllers, serial ports, firmware, secure boot, TPM, integration services, snapshots and the automatic start and stop actions. Some settings are read-only while the virtual machine is on. For all the settings, see [VM-SETTINGS.md](VM-SETTINGS.md).
+
+### 4.15 Encrypt or shield a virtual machine
+
+1. Shut down the virtual machine. It must be generation 2.
+2. Click VM > Settings, then the Options tab, then Access Control.
+3. Click Encrypt. To block the console and other host access too, select "Enable restrictions (shielded virtual machine)".
+4. Click OK.
+
+The library shows a lock on the icon of an encrypted virtual machine. The Home list and the Virtual Machine Details show the encryption state. For the details, see [VM-ENCRYPTION.md](VM-ENCRYPTION.md).
+
+### 4.16 Create a new virtual machine
 
 1. Click **File > New Virtual Machine**, or push **Ctrl+N**.
 2. Complete the pages of the wizard.
@@ -159,6 +199,7 @@ For the full procedure and Easy Install, see [NEW-VM-WIZARD.md](NEW-VM-WIZARD.md
 ## 6. Limits of this version
 
 - Power control (power on, suspend, power off, restart) is not available.
-- Settings and snapshots are not available.
+- Snapshots are not available.
 - VNC access to the console is not available.
+- Import with copy does not copy a virtual machine that has snapshots. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 - The guest operating system name is not shown.

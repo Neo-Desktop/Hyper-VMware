@@ -1,8 +1,14 @@
 name: build
 
+# A push to main always builds and tests everything.
+# Other pushes and pull requests skip the run when only documentation changed.
 on:
   push:
+    branches: [main]
   pull_request:
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
 
 jobs:
   build:
@@ -14,3 +20,5 @@ jobs:
           dotnet-version: 8.0.x
       - name: Build
         run: dotnet build HyperVmware.sln -c Release
+      - name: Test
+        run: dotnet test tests/HyperVmware.Tests -c Release --no-build
