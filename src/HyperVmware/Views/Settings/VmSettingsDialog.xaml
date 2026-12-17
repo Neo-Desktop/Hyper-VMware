@@ -21,35 +21,33 @@
                 <views:SettingsPageTemplates />
             </ResourceDictionary.MergedDictionaries>
 
-            <!-- One row of the device list: icon, name and summary. -->
+            <!-- The columns of the device lists: icon, name and summary. Each list needs its own copy, so the view is not shared. -->
+            <GridView x:Key="DeviceColumns" x:Shared="False">
+                <GridViewColumn Header="Device" Width="150">
+                    <GridViewColumn.CellTemplate>
+                        <DataTemplate>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="14" Width="18" Margin="0,0,6,0"
+                                           Foreground="{StaticResource AccentBrush}" />
+                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" FontSize="11" Margin="4,0,0,0" Foreground="{StaticResource ErrorBrush}"
+                                           Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" ToolTip="{Binding Error}" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </GridViewColumn.CellTemplate>
+                </GridViewColumn>
+                <GridViewColumn Header="Summary" Width="150">
+                    <GridViewColumn.CellTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Summary}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Summary}" />
+                        </DataTemplate>
+                    </GridViewColumn.CellTemplate>
+                </GridViewColumn>
+            </GridView>
+
+            <!-- The device lists. -->
             <Style x:Key="DeviceList" TargetType="ListView">
                 <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
-                <Setter Property="View">
-                    <Setter.Value>
-                        <GridView>
-                            <GridViewColumn Header="Device" Width="150">
-                                <GridViewColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="14" Width="18" Margin="0,0,6,0"
-                                                       Foreground="{StaticResource AccentBrush}" />
-                                            <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                            <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" FontSize="11" Margin="4,0,0,0" Foreground="{StaticResource ErrorBrush}"
-                                                       Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" ToolTip="{Binding Error}" />
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </GridViewColumn.CellTemplate>
-                            </GridViewColumn>
-                            <GridViewColumn Header="Summary" Width="150">
-                                <GridViewColumn.CellTemplate>
-                                    <DataTemplate>
-                                        <TextBlock Text="{Binding Summary}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Summary}" />
-                                    </DataTemplate>
-                                </GridViewColumn.CellTemplate>
-                            </GridViewColumn>
-                        </GridView>
-                    </Setter.Value>
-                </Setter>
                 <Setter Property="ItemContainerStyle">
                     <Setter.Value>
                         <Style TargetType="ListViewItem">
@@ -125,12 +123,12 @@
                             <Button Content="_Remove" Style="{StaticResource DialogButton}"
                                     Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
                         </StackPanel>
-                        <ListView x:Name="HardwareList" Style="{StaticResource DeviceList}" ItemsSource="{Binding HardwarePages}"
+                        <ListView x:Name="HardwareList" Style="{StaticResource DeviceList}" View="{StaticResource DeviceColumns}" ItemsSource="{Binding HardwarePages}"
                                   SelectedItem="{Binding SelectedPage, Mode=OneWay}" SelectionChanged="OnListSelectionChanged" />
                     </DockPanel>
                 </TabItem>
                 <TabItem Header="Options">
-                    <ListView x:Name="OptionsList" Style="{StaticResource DeviceList}" ItemsSource="{Binding OptionsPages}"
+                    <ListView x:Name="OptionsList" Style="{StaticResource DeviceList}" View="{StaticResource DeviceColumns}" ItemsSource="{Binding OptionsPages}"
                               SelectedItem="{Binding SelectedPage, Mode=OneWay}" SelectionChanged="OnListSelectionChanged" />
                 </TabItem>
             </TabControl>

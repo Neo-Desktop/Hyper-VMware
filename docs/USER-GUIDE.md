@@ -97,6 +97,15 @@ If the connection is good, the dialog closes and the application shows the virtu
 
 1. Push F9, or click View > Library.
 
+### 4.8 Change the settings of a virtual machine
+
+1. Select the virtual machine.
+2. Click VM > Settings, or push Ctrl+D.
+3. On the Hardware tab or the Options tab, select an item and change its settings.
+4. Click OK.
+
+You can change memory, processors, hard disks, CD/DVD drives, network adapters, SCSI controllers, serial ports, firmware, secure boot, TPM, integration services, snapshots and the automatic start and stop actions. Some settings are read-only while the virtual machine is on. For all the settings, see [VM-SETTINGS.md](VM-SETTINGS.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |
@@ -108,5 +117,5 @@ If the connection is good, the dialog closes and the application shows the virtu
 ## 6. Limits of this version
 
 - Power control (power on, suspend, power off, restart) is not available.
-- Settings, snapshots and the virtual machine console are not available.
+- Snapshots and the virtual machine console are not available.
 - The guest operating system name is not shown.
