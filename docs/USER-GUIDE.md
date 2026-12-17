@@ -33,7 +33,7 @@ The main window has these parts:
 
 | Part | Function |
 |---|---|
-| Menu bar | Gives the commands File, View, VM and Help. VM > Install Guest Additions puts the Guest Additions CD into the virtual machine. |
+| Menu bar | Gives the commands File, View, VM and Help. VM > Install Guest Additions puts the Guest Additions CD into the virtual machine. VM > Shared Folders and Drag and Drop, VM > Copy Files to Guest and VM > Open Files from Guest are the file functions. |
 | Toolbar | Gives the power buttons, the library button and the refresh button. The power buttons are not available in this version. |
 | Library | Shows the host, its folders and its virtual machines in a tree, and a "Tags" node. A colored dot shows the power state. |
 | Tabs | Shows the Home tab and one tab for each virtual machine that you open. |
@@ -200,6 +200,10 @@ On the tab of the virtual machine, click **Connect USB devices...**. For the ful
 2. Complete the pages of the wizard.
 
 For the full procedure and Easy Install, see [NEW-VM-WIZARD.md](NEW-VM-WIZARD.md).
+
+### 4.19 Share folders and copy files
+
+You can share host folders with a virtual machine, drop files on its console or tab, and send files from the guest to the host. For the procedures, see [SHARING.md](SHARING.md).
 
 ## 5. Troubleshooting
 

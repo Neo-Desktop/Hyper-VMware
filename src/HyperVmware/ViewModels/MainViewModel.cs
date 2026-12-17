@@ -128,6 +128,21 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>The Guest Additions command. The application sets it at startup.</summary>
     public GuestAdditionsViewModel? GuestAdditions { get; set; }
 
+    /// <summary>The shared folders, drag and drop and file copy commands. The application sets it at startup.</summary>
+    public SharingViewModel? Sharing { get; set; }
+
+    /// <summary>Occurs when the user drops files on a live console. The target of the request is the virtual machine.</summary>
+    public event EventHandler<FileDropRequest>? ConsoleFilesDropped;
+
+    /// <summary>
+    /// Finds the virtual machine for a menu command: the command parameter, then the open virtual machine tab,
+    /// then the selected virtual machine.
+    /// </summary>
+    /// <param name="parameter">The command parameter.</param>
+    /// <returns>The virtual machine, or null when there is none.</returns>
+    public VmItemViewModel? ResolveTarget(object? parameter) =>
+        parameter as VmItemViewModel ?? SelectedTab as VmItemViewModel ?? SelectedVm;
+
     /// <summary>The status bar text.</summary>
     public string StatusText
     {
@@ -345,6 +360,7 @@ public sealed class MainViewModel : ObservableObject
         }
 
         VmConsoleBase console = _consoleFactory.Create(_service, _connection, vm.Id, vm.Name);
+        console.FilesDropped += (_, paths) => ConsoleFilesDropped?.Invoke(this, new FileDropRequest(vm, paths));
         vm.ShowSummary = false;
         vm.Console = console;
         console.Connect();

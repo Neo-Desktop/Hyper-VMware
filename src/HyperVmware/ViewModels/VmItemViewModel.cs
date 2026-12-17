@@ -17,6 +17,7 @@ public sealed class VmItemViewModel : ObservableObject, ILibrarySearchable
     private ImageSource? _screenshot;
     private VmConsoleBase? _console;
     private bool _showSummary;
+    private string _guestAgentText = "Not connected";
 
     /// <summary>
     /// Makes a view model for one virtual machine.
@@ -73,6 +74,13 @@ public sealed class VmItemViewModel : ObservableObject, ILibrarySearchable
 
     /// <summary>Shows the console in place of the summary page.</summary>
     public RelayCommand ShowConsoleCommand { get; }
+
+    /// <summary>The state of the Hyper-VMware guest agent, for the details list.</summary>
+    public string GuestAgentText
+    {
+        get => _guestAgentText;
+        set => SetProperty(ref _guestAgentText, value);
+    }
 
     /// <summary>The Hyper-V identifier of the virtual machine.</summary>
     public string Id => _model.Id;

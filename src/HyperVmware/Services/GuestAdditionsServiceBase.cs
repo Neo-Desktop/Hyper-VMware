@@ -39,14 +39,14 @@ public abstract class GuestAdditionsServiceBase : IGuestAdditionsService
     /// <inheritdoc />
     public Task<string?> GetInsertedMediaAsync(string vmId, CancellationToken cancellationToken = default)
     {
-        string id = NormalizeId(vmId);
+        string id = VmIds.Normalize(vmId);
         return Task.Run(() => ReadInsertedMedia(id), cancellationToken);
     }
 
     /// <inheritdoc />
     public Task<GuestAdditionsResult> InsertAsync(string vmId, CancellationToken cancellationToken = default)
     {
-        string id = NormalizeId(vmId);
+        string id = VmIds.Normalize(vmId);
         return Task.Run(() =>
         {
             string hostPath = StageImage();
@@ -132,15 +132,4 @@ public abstract class GuestAdditionsServiceBase : IGuestAdditionsService
 
         return GuestAdditionsImage.Default;
     }
-
-    /// <summary>
-    /// Checks a virtual machine identifier. The identifier goes into WQL queries, so only a GUID is accepted.
-    /// </summary>
-    /// <param name="vmId">The identifier.</param>
-    /// <returns>The GUID in uppercase, the form that Hyper-V uses.</returns>
-    /// <exception cref="HyperVServiceException">The identifier is not a GUID.</exception>
-    private static string NormalizeId(string vmId) =>
-        Guid.TryParse(vmId, out Guid guid)
-            ? guid.ToString().ToUpperInvariant()
-            : throw new HyperVServiceException($"\"{vmId}\" is not a virtual machine identifier.");
 }

@@ -38,7 +38,9 @@ public sealed class RdpVmConsole : VmConsoleBase
         : base(vmId, vmName)
     {
         _connection = connection;
-        _ax = new RdpAxHost { Dock = System.Windows.Forms.DockStyle.Fill };
+        _ax = new RdpAxHost { Dock = System.Windows.Forms.DockStyle.Fill, AllowDrop = true };
+        _ax.DragEnter += OnDragEnter;
+        _ax.DragDrop += OnDragDrop;
         _host = new WindowsFormsHost { Child = _ax };
         _host.Loaded += (_, _) => TryConnectPending();
 
@@ -147,6 +149,32 @@ public sealed class RdpVmConsole : VmConsoleBase
             _host.Child = null;
             _ax.Dispose();
             _host.Dispose();
+        }
+    }
+
+    /// <summary>
+    /// Shows the copy cursor when the user drags files from the host over the console.
+    /// The WPF drop events do not reach a Windows Forms control, so the console handles the drop itself.
+    /// </summary>
+    /// <param name="sender">The ActiveX host.</param>
+    /// <param name="e">The drag data.</param>
+    private void OnDragEnter(object? sender, System.Windows.Forms.DragEventArgs e)
+    {
+        e.Effect = e.Data?.GetDataPresent(System.Windows.Forms.DataFormats.FileDrop) == true
+            ? System.Windows.Forms.DragDropEffects.Copy
+            : System.Windows.Forms.DragDropEffects.None;
+    }
+
+    /// <summary>
+    /// Raises <see cref="VmConsoleBase.FilesDropped"/> with the dropped paths.
+    /// </summary>
+    /// <param name="sender">The ActiveX host.</param>
+    /// <param name="e">The drop data.</param>
+    private void OnDragDrop(object? sender, System.Windows.Forms.DragEventArgs e)
+    {
+        if (e.Data?.GetData(System.Windows.Forms.DataFormats.FileDrop) is string[] paths)
+        {
+            OnFilesDropped(paths);
         }
     }
 
