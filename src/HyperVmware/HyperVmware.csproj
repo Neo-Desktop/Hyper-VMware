@@ -17,4 +17,8 @@
     <PackageReference Include="System.Management" Version="8.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\HyperVmware.GuestAdditions\HyperVmware.GuestAdditions.csproj" />
+  </ItemGroup>
+
 </Project>

@@ -1,0 +1,215 @@
+<#
+.SYNOPSIS
+    Hyper-VMware Guest Additions for Windows.
+
+.DESCRIPTION
+    Windows has the Hyper-V integration services in the operating system. Windows Update
+    keeps them current. This script:
+      1. Makes sure that the computer is a Hyper-V virtual machine.
+      2. Shows the integration services version and the host name.
+      3. Tells you which update is necessary for older Windows versions.
+      4. Enables each integration service that is disabled in the guest.
+    The script works with Windows PowerShell 2.0 and later.
+
+.PARAMETER CheckOnly
+    Shows the status only. The script does not change the guest.
+
+.PARAMETER Force
+    Continues when the script cannot find Hyper-V.
+
+.PARAMETER Elevated
+    Internal. The script sets this switch when it starts itself again as administrator.
+#>
+param(
+    [switch]$CheckOnly,
+    [switch]$Force,
+    [switch]$Elevated
+)
+
+$ErrorActionPreference = 'Stop'
+
+# The integration services of the guest. The host can disable each service in the virtual machine settings.
+$IntegrationServices = @(
+    @('vmicheartbeat',      'Heartbeat'),
+    @('vmickvpexchange',    'Data Exchange'),
+    @('vmicshutdown',       'Guest Shutdown'),
+    @('vmictimesync',       'Time Synchronization'),
+    @('vmicvss',            'Volume Shadow Copy Requestor'),
+    @('vmicguestinterface', 'Guest Service Interface'),
+    @('vmicrdv',            'Remote Desktop Virtualization'),
+    @('vmicvmsession',      'PowerShell Direct')
+)
+
+<#
+.SYNOPSIS
+    Writes one status line, with a tag and a color for the type of result.
+#>
+function Write-Status {
+    param([string]$Kind, [string]$Text)
+    $colors = @{ 'OK' = 'Green'; 'WARN' = 'Yellow'; 'FAIL' = 'Red'; 'INFO' = 'Gray' }
+    Write-Host ('  [{0,-4}] {1}' -f $Kind, $Text) -ForegroundColor $colors[$Kind]
+}
+
+<#
+.SYNOPSIS
+    Stops the script with an exit code. In an elevated window, it waits for a key first so that the user can read the result.
+#>
+function Exit-Script {
+    param([int]$Code)
+    if ($Elevated) {
+        Write-Host ''
+        Read-Host 'Push Enter to close this window' | Out-Null
+    }
+    exit $Code
+}
+
+<#
+.SYNOPSIS
+    Gives true when the script runs as administrator.
+#>
+function Test-Administrator {
+    $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
+    $principal = New-Object Security.Principal.WindowsPrincipal($identity)
+    return $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+}
+
+<#
+.SYNOPSIS
+    Gives true when the computer is a Hyper-V virtual machine.
+#>
+function Test-HyperVGuest {
+    $system = Get-WmiObject -Class Win32_ComputerSystem
+    return ($system.Manufacturer -eq 'Microsoft Corporation') -and ($system.Model -eq 'Virtual Machine')
+}
+
+<#
+.SYNOPSIS
+    Reads one value from the registry. Gives null when the key or the value does not exist.
+#>
+function Get-RegistryValue {
+    param([string]$Path, [string]$Name)
+    $item = Get-ItemProperty -Path $Path -Name $Name -ErrorAction SilentlyContinue
+    if ($null -eq $item) { return $null }
+    return $item.$Name
+}
+
+<#
+.SYNOPSIS
+    Shows the update that a Windows version needs for current integration services. Gives false when Windows is too old.
+#>
+function Test-WindowsVersion {
+    param([Version]$Version)
+
+    if ($Version.Major -lt 6 -or ($Version.Major -eq 6 -and $Version.Minor -eq 0)) {
+        Write-Status 'FAIL' 'Current Hyper-V hosts do not support this Windows version.'
+        Write-Status 'INFO' 'The last integration services for it are on vmguest.iso from a Windows Server 2012 R2 host.'
+        Write-Status 'INFO' 'Attach C:\Windows\System32\vmguest.iso from such a host and run setup.exe.'
+        return $false
+    }
+
+    if ($Version.Major -eq 6) {
+        # Windows 7, 8, 8.1, Server 2008 R2, 2012 and 2012 R2 get the integration services from Windows Update.
+        $hotfix = Get-WmiObject -Class Win32_QuickFixEngineering -Filter "HotFixID='KB3063109'"
+        if ($null -ne $hotfix) {
+            Write-Status 'OK' 'Update KB3063109 (Hyper-V integration components) is installed.'
+        } else {
+            Write-Status 'WARN' 'Update KB3063109 (Hyper-V integration components) is not installed.'
+            Write-Status 'INFO' 'Install it with Windows Update, or get it from the Microsoft Update Catalog:'
+            Write-Status 'INFO' 'https://www.catalog.update.microsoft.com/Search.aspx?q=KB3063109'
+        }
+        return $true
+    }
+
+    Write-Status 'OK' 'The integration services are part of this Windows version. Windows Update keeps them current.'
+    return $true
+}
+
+<#
+.SYNOPSIS
+    Shows the state of each integration service. When Apply is set, it enables each service that is disabled.
+    Gives the number of services that are not enabled at the end.
+#>
+function Invoke-IntegrationServiceCheck {
+    param([bool]$Apply)
+
+    $problems = 0
+    foreach ($entry in $IntegrationServices) {
+        $name = $entry[0]
+        $label = $entry[1]
+        $service = Get-WmiObject -Class Win32_Service -Filter "Name='$name'"
+        if ($null -eq $service) {
+            Write-Status 'INFO' "$label ($name) is not part of this Windows version."
+            continue
+        }
+
+        if ($service.StartMode -eq 'Disabled') {
+            if (-not $Apply) {
+                Write-Status 'WARN' "$label is disabled in the guest."
+                $problems++
+                continue
+            }
+            # The integration services are trigger-start services. "Manual" is their default.
+            Set-Service -Name $name -StartupType Manual
+            Write-Status 'OK' "$label is enabled."
+        }
+
+        $service = Get-WmiObject -Class Win32_Service -Filter "Name='$name'"
+        if ($service.State -eq 'Running') {
+            Write-Status 'OK' "$label is running."
+        } else {
+            Write-Status 'INFO' "$label is stopped. It starts when the host enables it."
+        }
+    }
+    return $problems
+}
+
+if (-not $CheckOnly -and -not (Test-Administrator)) {
+    Write-Host 'Administrator rights are necessary. Starting the script again as administrator...'
+    $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$($MyInvocation.MyCommand.Path)`"", '-Elevated')
+    if ($Force) { $arguments += '-Force' }
+    try {
+        $process = Start-Process -FilePath 'powershell.exe' -ArgumentList $arguments -Verb RunAs -Wait -PassThru
+        exit $process.ExitCode
+    } catch {
+        Write-Host 'The script did not get administrator rights. Run it again with -CheckOnly to see the status only.'
+        exit 1
+    }
+}
+
+Write-Host 'Hyper-VMware Guest Additions for Windows'
+if ($CheckOnly) { Write-Host 'Check mode: the script does not change this system.' }
+Write-Host ''
+
+if (Test-HyperVGuest) {
+    Write-Status 'OK' 'This computer runs on Hyper-V.'
+} elseif ($Force) {
+    Write-Status 'WARN' 'Hyper-V was not found. The script continues because of -Force.'
+} else {
+    Write-Status 'FAIL' 'Hyper-V was not found. This CD is for Hyper-V guests only. Use -Force to continue.'
+    Exit-Script 2
+}
+
+$os = Get-WmiObject -Class Win32_OperatingSystem
+Write-Status 'INFO' ("Windows: {0} (version {1})" -f $os.Caption, $os.Version)
+
+$guestKey = 'HKLM:\SOFTWARE\Microsoft\Virtual Machine\Guest\Parameters'
+$hostName = Get-RegistryValue $guestKey 'PhysicalHostNameFullyQualified'
+if ($hostName) { Write-Status 'INFO' "Host: $hostName" }
+
+$icVersion = Get-RegistryValue 'HKLM:\SOFTWARE\Microsoft\Virtual Machine\Auto' 'IntegrationServicesVersion'
+if ($icVersion) { Write-Status 'INFO' "Integration services version: $icVersion" }
+
+if (-not (Test-WindowsVersion ([Version]$os.Version))) {
+    Exit-Script 3
+}
+
+$problems = Invoke-IntegrationServiceCheck (-not $CheckOnly)
+
+Write-Host ''
+if ($problems -eq 0) {
+    Write-Host 'The Hyper-VMware Guest Additions are active.'
+    Write-Host 'Stopped services start when you enable them in the virtual machine settings on the host.'
+    Exit-Script 0
+}
+Write-Host 'Some integration services are disabled. Run setup.cmd without /check to enable them.'
+Exit-Script 1
