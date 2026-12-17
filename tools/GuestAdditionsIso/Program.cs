@@ -8,10 +8,11 @@ namespace HyperVmware.Tools.GuestAdditionsIso;
 /// The release workflow uses this tool. It does not need Windows.
 /// </summary>
 /// <remarks>
-/// Usage: GuestAdditionsIso [--output DIR] [--name FILE]
+/// Usage: GuestAdditionsIso [--output DIR] [--name FILE] [--legacy VMGUEST_ISO]
 /// <list type="bullet">
 /// <item><c>--output DIR</c>: the folder for the files. The default is "artifacts".</item>
 /// <item><c>--name FILE</c>: the file name of the image. The default has the content version, for example "HyperVmware-GuestAdditions-0123456789ab.iso".</item>
+/// <item><c>--legacy VMGUEST_ISO</c>: adds the Microsoft integration services for older Windows from this vmguest.iso.</item>
 /// </list>
 /// </remarks>
 internal static class Program
@@ -20,11 +21,12 @@ internal static class Program
     /// Reads the command line, writes the image and the checksum file, and prints their paths.
     /// </summary>
     /// <param name="args">The command line arguments.</param>
-    /// <returns>0 when the files are written, 64 when the command line is not correct.</returns>
+    /// <returns>0 when the files are written, 1 when the vmguest.iso is not usable, 64 when the command line is not correct.</returns>
     private static int Main(string[] args)
     {
         string output = "artifacts";
         string? name = null;
+        string? legacy = null;
 
         for (int i = 0; i < args.Length; i++)
         {
@@ -36,19 +38,35 @@ internal static class Program
                 case "--name" when i + 1 < args.Length:
                     name = args[++i];
                     break;
+                case "--legacy" when i + 1 < args.Length:
+                    legacy = args[++i];
+                    break;
                 default:
-                    Console.Error.WriteLine("Usage: GuestAdditionsIso [--output DIR] [--name FILE]");
+                    Console.Error.WriteLine("Usage: GuestAdditionsIso [--output DIR] [--name FILE] [--legacy VMGUEST_ISO]");
                     return 64;
             }
         }
 
         GuestAdditionsImage image = GuestAdditionsImage.Default;
+        if (legacy is not null)
+        {
+            try
+            {
+                image = image.WithLegacyWindows(legacy);
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException)
+            {
+                Console.Error.WriteLine($"Cannot add the legacy Windows files: {ex.Message}");
+                return 1;
+            }
+        }
         string path = name is null
             ? image.EnsureBuilt(Path.GetFullPath(output))
             : WriteNamed(image, Path.GetFullPath(output), name);
 
         string checksum = WriteChecksum(path);
         Console.WriteLine($"Version:  {image.Version}");
+        Console.WriteLine($"Legacy:   {(image.HasLegacyWindows ? "included" : "not included")}");
         Console.WriteLine($"Image:    {path}");
         Console.WriteLine($"Checksum: {checksum}");
         return 0;

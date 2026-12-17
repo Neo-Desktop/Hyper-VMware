@@ -8,6 +8,8 @@ namespace HyperVmware.Services;
 /// Puts the Guest Additions CD into a Hyper-V virtual machine through WMI.
 /// </summary>
 /// <remarks>
+/// When the host has C:\Windows\System32\vmguest.iso (Windows Server 2012 R2 and older), the service adds
+/// its integration services for older Windows to the image.
 /// The image must be on a disk of the host. For the local host, the service writes it to
 /// %ProgramData%\Hyper-VMware\GuestAdditions. For a remote host, the service copies it to the
 /// same folder through the administrative share \\HOST\C$.
@@ -50,6 +52,19 @@ public sealed class WmiGuestAdditionsService : GuestAdditionsServiceBase
                 return _scope ??= WmiHost.Connect(_connection, HostDisplayName);
             }
         }
+    }
+
+    /// <inheritdoc />
+    protected override IEnumerable<string> GetLegacyIsoCandidates()
+    {
+        foreach (string candidate in base.GetLegacyIsoCandidates())
+        {
+            yield return candidate;
+        }
+
+        yield return _connection.IsLocal
+            ? Path.Combine(Environment.SystemDirectory, "vmguest.iso")
+            : $@"\\{_connection.Host}\ADMIN$\System32\vmguest.iso";
     }
 
     /// <inheritdoc />

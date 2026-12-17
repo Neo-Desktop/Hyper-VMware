@@ -19,13 +19,36 @@ pause
 exit /b %GA_EXIT%
 
 :nopowershell
+rem Windows XP and Windows Server 2003 usually do not have PowerShell.
+rem Run the Microsoft integration services setup from the legacy folder, if the CD has it.
+set "GA_ARCH=x86"
+if /i "%PROCESSOR_ARCHITECTURE%"=="AMD64" set "GA_ARCH=amd64"
+if /i "%PROCESSOR_ARCHITEW6432%"=="AMD64" set "GA_ARCH=amd64"
+set "GA_LEGACY=%GA_ROOT%windows\legacy\support\%GA_ARCH%\setup.exe"
 echo Hyper-VMware Guest Additions
 echo.
-echo Windows PowerShell is not installed on this computer.
-echo This is usual for Windows XP and Windows Server 2003.
+if not exist "%GA_LEGACY%" goto :nolegacy
+if defined GA_MODE goto :legacycheck
+echo Starting the Microsoft integration services setup (%GA_ARCH%).
+echo Windows restarts when it completes.
+start "" /wait "%GA_LEGACY%"
+set "GA_EXIT=%ERRORLEVEL%"
+pause
+exit /b %GA_EXIT%
+
+:legacycheck
+echo The integration services for this Windows version are on this CD (%GA_ARCH%).
+echo Run setup.cmd without /check to install them.
 echo.
-echo Modern Hyper-V hosts do not support these systems. The last integration
-echo services for them are on vmguest.iso from a Windows Server 2012 R2 host
+pause
+exit /b 0
+
+:nolegacy
+echo Windows PowerShell is not installed on this computer, and this CD does not
+echo contain the integration services for older Windows versions.
+echo.
+echo The last integration services for Windows XP and Windows Server 2003 are on
+echo vmguest.iso from a Windows Server 2012 R2 host
 echo (C:\Windows\System32\vmguest.iso). Attach that file and run setup.exe.
 echo.
 echo For more information, see README.TXT on this CD.

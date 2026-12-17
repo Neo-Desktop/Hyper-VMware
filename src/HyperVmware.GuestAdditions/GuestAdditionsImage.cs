@@ -71,6 +71,26 @@ public sealed class GuestAdditionsImage
     public string FileName => $"HyperVmware-GuestAdditions-{Version}.iso";
 
     /// <summary>
+    /// Makes a new image with the files of this image and more files.
+    /// </summary>
+    /// <param name="extra">The files to add. A path must not be in this image already.</param>
+    /// <returns>The new image. It has a different <see cref="Version"/>.</returns>
+    /// <exception cref="ArgumentException">Two files have the same path.</exception>
+    public GuestAdditionsImage WithFiles(IEnumerable<PayloadFile> extra) => new(Files.Concat(extra));
+
+    /// <summary>
+    /// Makes a new image that also contains the legacy Windows integration services from a vmguest.iso.
+    /// </summary>
+    /// <param name="vmguestIsoPath">The path of vmguest.iso.</param>
+    /// <returns>The new image.</returns>
+    /// <exception cref="InvalidDataException">The file is not a usable vmguest.iso.</exception>
+    /// <exception cref="IOException">The file cannot be read.</exception>
+    public GuestAdditionsImage WithLegacyWindows(string vmguestIsoPath) => WithFiles(LegacyWindowsPack.Read(vmguestIsoPath));
+
+    /// <summary>True when the image contains the legacy Windows integration services.</summary>
+    public bool HasLegacyWindows => Files.Any(f => f.Path.StartsWith(LegacyWindowsPack.Folder + "/", StringComparison.Ordinal));
+
+    /// <summary>
     /// Writes the ISO image to a stream.
     /// </summary>
     /// <param name="output">The stream to write to. It must be writable and seekable.</param>

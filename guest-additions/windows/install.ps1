@@ -28,6 +28,9 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
+# The folder of this script. $PSScriptRoot does not exist in Windows PowerShell 2.0.
+$ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+
 # The integration services of the guest. The host can disable each service in the virtual machine settings.
 $IntegrationServices = @(
     @('vmicheartbeat',      'Heartbeat'),
@@ -95,15 +98,45 @@ function Get-RegistryValue {
 
 <#
 .SYNOPSIS
+    Runs the Microsoft integration services setup for older Windows from the legacy folder of the CD.
+    Gives the exit code for the script.
+#>
+function Invoke-LegacySetup {
+    $arch = 'x86'
+    if ($env:PROCESSOR_ARCHITECTURE -eq 'AMD64' -or $env:PROCESSOR_ARCHITEW6432 -eq 'AMD64') { $arch = 'amd64' }
+    $setup = Join-Path $ScriptDir "legacy\support\$arch\setup.exe"
+
+    if (-not (Test-Path $setup)) {
+        Write-Status 'FAIL' 'This CD does not contain the integration services for this Windows version.'
+        Write-Status 'INFO' 'Attach C:\Windows\System32\vmguest.iso from a Windows Server 2012 R2 host and run setup.exe.'
+        return 3
+    }
+
+    Write-Status 'OK' "The integration services for this Windows version are on this CD ($arch)."
+    if ($CheckOnly) {
+        Write-Status 'INFO' "Run setup.cmd without /check to start $setup."
+        return 0
+    }
+
+    Write-Status 'INFO' 'Starting the Microsoft integration services setup. Windows restarts when it completes.'
+    $process = Start-Process -FilePath $setup -Wait -PassThru
+    if ($process.ExitCode -eq 0 -or $process.ExitCode -eq 3010) {
+        Write-Status 'OK' 'The integration services setup completed.'
+        return 0
+    }
+    Write-Status 'FAIL' ("The integration services setup stopped with code {0}." -f $process.ExitCode)
+    return 1
+}
+
+<#
+.SYNOPSIS
     Shows the update that a Windows version needs for current integration services. Gives false when Windows is too old.
 #>
 function Test-WindowsVersion {
     param([Version]$Version)
 
     if ($Version.Major -lt 6 -or ($Version.Major -eq 6 -and $Version.Minor -eq 0)) {
-        Write-Status 'FAIL' 'Current Hyper-V hosts do not support this Windows version.'
-        Write-Status 'INFO' 'The last integration services for it are on vmguest.iso from a Windows Server 2012 R2 host.'
-        Write-Status 'INFO' 'Attach C:\Windows\System32\vmguest.iso from such a host and run setup.exe.'
+        Write-Status 'WARN' 'Hyper-V hosts after Windows Server 2012 R2 do not support this Windows version.'
         return $false
     }
 
@@ -200,7 +233,7 @@ $icVersion = Get-RegistryValue 'HKLM:\SOFTWARE\Microsoft\Virtual Machine\Auto' '
 if ($icVersion) { Write-Status 'INFO' "Integration services version: $icVersion" }
 
 if (-not (Test-WindowsVersion ([Version]$os.Version))) {
-    Exit-Script 3
+    Exit-Script (Invoke-LegacySetup)
 }
 
 $problems = Invoke-IntegrationServiceCheck (-not $CheckOnly)

@@ -172,6 +172,70 @@ public sealed class GuestAdditionsImageTests : IDisposable
     }
 
     /// <summary>
+    /// Makes sure that the files of a vmguest.iso go into the legacy folder, without ISO version suffixes.
+    /// </summary>
+    [Fact]
+    public void WithLegacyWindows_AddsVmguestFilesUnderLegacyFolder()
+    {
+        string vmguest = WriteIso("vmguest.iso", ("support\\x86\\setup.exe", "x86"), ("support\\amd64\\setup.exe", "x64"), ("readme.txt", "r"));
+
+        GuestAdditionsImage image = GuestAdditionsImage.Default.WithLegacyWindows(vmguest);
+
+        Assert.False(GuestAdditionsImage.Default.HasLegacyWindows);
+        Assert.True(image.HasLegacyWindows);
+        Assert.NotEqual(GuestAdditionsImage.Default.Version, image.Version);
+        PayloadFile setup = Assert.Single(image.Files, f => f.Path.Equals("windows/legacy/support/x86/setup.exe", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal("x86", Encoding.UTF8.GetString(setup.Content));
+        Assert.Equal(GuestAdditionsImage.Default.Files.Count + 3, image.Files.Count);
+        Assert.DoesNotContain(image.Files, f => f.Path.Contains(';'));
+    }
+
+    /// <summary>
+    /// Makes sure that an ISO without the integration services installer is refused.
+    /// </summary>
+    [Fact]
+    public void WithLegacyWindows_RejectsIsoWithoutInstaller()
+    {
+        string other = WriteIso("other.iso", ("readme.txt", "not vmguest"));
+
+        Assert.Throws<InvalidDataException>(() => GuestAdditionsImage.Default.WithLegacyWindows(other));
+    }
+
+    /// <summary>
+    /// Makes sure that a file that is not an ISO image is refused.
+    /// </summary>
+    [Fact]
+    public void WithLegacyWindows_RejectsNonIsoFile()
+    {
+        Directory.CreateDirectory(_workDir);
+        string path = Path.Combine(_workDir, "fake.iso");
+        System.IO.File.WriteAllBytes(path, new byte[64 * 1024]);
+
+        Assert.Throws<InvalidDataException>(() => GuestAdditionsImage.Default.WithLegacyWindows(path));
+    }
+
+    /// <summary>
+    /// Writes a small ISO image to the temporary directory of the test.
+    /// </summary>
+    /// <param name="name">The file name.</param>
+    /// <param name="files">The paths (with backslashes) and the text of the files.</param>
+    /// <returns>The full path of the image.</returns>
+    private string WriteIso(string name, params (string Path, string Text)[] files)
+    {
+        Directory.CreateDirectory(_workDir);
+        var builder = new CDBuilder { UseJoliet = true, VolumeIdentifier = "TEST" };
+        foreach ((string path, string text) in files)
+        {
+            builder.AddFile(path, Encoding.UTF8.GetBytes(text));
+        }
+
+        string target = Path.Combine(_workDir, name);
+        using FileStream stream = System.IO.File.Create(target);
+        builder.Build(stream);
+        return target;
+    }
+
+    /// <summary>
     /// Makes a payload file from text.
     /// </summary>
     /// <param name="path">The path on the CD.</param>

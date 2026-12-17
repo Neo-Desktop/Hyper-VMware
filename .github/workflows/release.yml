@@ -3,6 +3,11 @@ name: release
 # Builds the Guest Additions ISO for each published release and attaches it,
 # with its SHA-256 checksum, to the release. Run it by hand to get the ISO as
 # a workflow artifact without a release.
+#
+# Older Windows guests (XP, Server 2003, Vista, Server 2008) need Microsoft's
+# integration services from vmguest.iso. These files are not in the repository.
+# Set the repository secret VMGUEST_ISO_URL to a download URL of vmguest.iso to
+# add them to the ISO. Without the secret, the ISO does not contain them.
 on:
   release:
     types: [published]
@@ -22,13 +27,27 @@ jobs:
           dotnet-version: 8.0.x
       - name: Test
         run: dotnet test tests/HyperVmware.GuestAdditions.Tests -c Release
+      - name: Get vmguest.iso
+        env:
+          VMGUEST_ISO_URL: ${{ secrets.VMGUEST_ISO_URL }}
+        run: |
+          if [ -z "$VMGUEST_ISO_URL" ]; then
+            echo "::notice::VMGUEST_ISO_URL is not set. The ISO does not contain the legacy Windows files."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/vmguest"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/vmguest/vmguest.iso" "$VMGUEST_ISO_URL"
       - name: Build ISO
         env:
           # A release uses its tag in the file name. A manual run uses the commit.
           LABEL: ${{ github.event.release.tag_name || github.sha }}
         run: |
+          legacy=()
+          if [ -f "$RUNNER_TEMP/vmguest/vmguest.iso" ]; then
+            legacy=(--legacy "$RUNNER_TEMP/vmguest/vmguest.iso")
+          fi
           dotnet run --project tools/GuestAdditionsIso -c Release -- \
-            --output artifacts --name "HyperVmware-GuestAdditions-${LABEL}.iso"
+            --output artifacts --name "HyperVmware-GuestAdditions-${LABEL}.iso" "${legacy[@]}"
       - uses: actions/upload-artifact@v7
         with:
           name: guest-additions-iso

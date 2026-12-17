@@ -15,7 +15,7 @@ The CD covers the families of VMware Tools that Hyper-V can run.
 | Family | Entry point | What the installer does |
 |---|---|---|
 | Windows 7 / Server 2008 R2 and later | `setup.cmd` | Makes sure that the computer is a Hyper-V guest. Shows the integration services version and the host name. For Windows 6.1 to 6.3, tells you if update KB3063109 is missing. Enables each integration service that is disabled in the guest. |
-| Windows XP, Server 2003, Vista, Server 2008 | `setup.cmd` | Tells you to use `vmguest.iso` from a Windows Server 2012 R2 host. Current hosts do not support these systems. |
+| Windows XP, Server 2003, Vista, Server 2008 | `setup.cmd` | Runs the Microsoft integration services setup from `windows\legacy` (x86 or amd64). On Windows without PowerShell, `setup.cmd` starts it directly. If the CD does not have these files, it tells you to use `vmguest.iso` from a Windows Server 2012 R2 host. See section 2.2. |
 | Linux | `install.sh` | Installs the Hyper-V daemons (KVP, VSS, file copy) from the distribution packages. Enables and starts the daemon services (systemd or OpenRC). Shows the kernel drivers. |
 | FreeBSD 10.0 and later | `install.sh` | Makes sure that `devd` runs, because `devd` starts the KVP and VSS daemons. Starts a daemon that does not run. Shows the VMBus driver and the synthetic network adapters. |
 | Solaris, illumos | `install.sh` | Shows the Hyper-V drivers that the kernel has. Microsoft does not supply integration services for these systems. |
@@ -34,6 +34,22 @@ The CD covers the families of VMware Tools that Hyper-V can run.
 | `alpine` | `hvtools` |
 
 For a different distribution, the script shows the status and stops with exit code 3.
+
+### 2.2 Older Windows (legacy files)
+
+Windows XP, Server 2003, Vista and Server 2008 do not contain Hyper-V drivers. The only drivers are from Microsoft, on `vmguest.iso` of Windows Server 2012 R2 and older hosts (`C:\Windows\System32\vmguest.iso`). These Microsoft files are not in the repository.
+
+The CD gets the files from a `vmguest.iso` and puts all of its contents in `windows/legacy`:
+
+| Where | Source of vmguest.iso |
+|---|---|
+| Release ISO | The repository secret `VMGUEST_ISO_URL`: a download URL of `vmguest.iso`. Without the secret, the release ISO does not contain the legacy files. |
+| Application | The first usable file of: `%LOCALAPPDATA%\Hyper-VMware\GuestAdditions\vmguest.iso`, then `vmguest.iso` in the System32 folder of the host (`\\HOST\ADMIN$\System32` for a remote host). |
+| ISO tool | The option `--legacy PATH`. |
+
+A file is usable when it is an ISO image with `support\x86\setup.exe` or `support\amd64\setup.exe`.
+
+**CAUTION:** The legacy files are Microsoft software. Make sure that the Microsoft license terms let you distribute them before you set `VMGUEST_ISO_URL` for a public release.
 
 ## 3. Use the CD
 
@@ -77,7 +93,7 @@ In demo mode (`--demo`), `DemoGuestAdditionsService` writes the real image to th
 
 ## 6. Release
 
-The workflow `release.yml` runs when a GitHub release is published. It runs the ISO tests, writes `HyperVmware-GuestAdditions-<tag>.iso` and a `.sha256` checksum file, and attaches both to the release. To get the ISO without a release, run the workflow by hand (Actions > release > Run workflow). The files are then a workflow artifact.
+The workflow `release.yml` runs when a GitHub release is published. It runs the ISO tests, gets `vmguest.iso` when the secret `VMGUEST_ISO_URL` is set, writes `HyperVmware-GuestAdditions-<tag>.iso` and a `.sha256` checksum file, and attaches both to the release. To get the ISO without a release, run the workflow by hand (Actions > release > Run workflow). The files are then a workflow artifact.
 
 To write the ISO on your computer, type:
 
@@ -85,7 +101,7 @@ To write the ISO on your computer, type:
 dotnet run --project tools/GuestAdditionsIso -- --output artifacts
 ```
 
-The option `--name FILE` sets the file name. Without it, the name contains the content version.
+The option `--name FILE` sets the file name. Without it, the name contains the content version. The option `--legacy PATH` adds the legacy Windows files from a `vmguest.iso` (see section 2.2).
 
 ## 7. Limits
 

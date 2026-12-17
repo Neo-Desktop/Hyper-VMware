@@ -19,8 +19,9 @@ Open the CD and run setup.cmd. Windows asks for administrator rights.
 Supported: Windows 7 and Windows Server 2008 R2 and later.
 Windows 7, 8, 8.1 and Windows Server 2008 R2, 2012, 2012 R2 need update
 KB3063109. The script tells you when it is missing.
-Windows XP, Server 2003, Vista and Server 2008 need vmguest.iso from a
-Windows Server 2012 R2 host.
+Windows XP, Server 2003, Vista and Server 2008: if this CD has the folder
+windows\legacy, setup.cmd runs the Microsoft integration services setup
+from it. If not, use vmguest.iso from a Windows Server 2012 R2 host.
 
 
 LINUX

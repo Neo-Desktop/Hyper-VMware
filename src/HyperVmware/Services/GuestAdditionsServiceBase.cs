@@ -12,8 +12,16 @@ public abstract class GuestAdditionsServiceBase : IGuestAdditionsService
     /// <summary>The start of the file name of each Guest Additions image.</summary>
     private const string ImagePrefix = "HyperVmware-GuestAdditions-";
 
-    /// <summary>The image that the service inserts.</summary>
-    protected static GuestAdditionsImage Image => GuestAdditionsImage.Default;
+    /// <summary>The file name of a user-supplied vmguest.iso in <see cref="LocalCacheDirectory"/>.</summary>
+    private const string LegacyIsoName = "vmguest.iso";
+
+    private GuestAdditionsImage? _image;
+
+    /// <summary>
+    /// The image that the service inserts. When a usable vmguest.iso is found, the image also
+    /// contains the integration services for older Windows. The service looks for it one time.
+    /// </summary>
+    protected GuestAdditionsImage Image => _image ??= ResolveImage();
 
     /// <summary>The folder on this computer that keeps the images: %LOCALAPPDATA%\Hyper-VMware\GuestAdditions.</summary>
     protected static string LocalCacheDirectory { get; } = Path.Combine(
@@ -73,12 +81,22 @@ public abstract class GuestAdditionsServiceBase : IGuestAdditionsService
     protected abstract string? ReadInsertedMedia(string vmId);
 
     /// <summary>
+    /// Gives the places to look for a vmguest.iso, in order. The first usable file is added to the image.
+    /// The base class gives %LOCALAPPDATA%\Hyper-VMware\GuestAdditions\vmguest.iso, where the user can put the file.
+    /// </summary>
+    /// <returns>The candidate paths.</returns>
+    protected virtual IEnumerable<string> GetLegacyIsoCandidates()
+    {
+        yield return Path.Combine(LocalCacheDirectory, LegacyIsoName);
+    }
+
+    /// <summary>
     /// Writes the image to a folder, and changes file system errors to <see cref="HyperVServiceException"/>.
     /// </summary>
     /// <param name="directory">The folder for the image.</param>
     /// <returns>The full path of the image.</returns>
     /// <exception cref="HyperVServiceException">The image cannot be written.</exception>
-    protected static string BuildImage(string directory)
+    protected string BuildImage(string directory)
     {
         try
         {
@@ -88,6 +106,31 @@ public abstract class GuestAdditionsServiceBase : IGuestAdditionsService
         {
             throw new HyperVServiceException($"Cannot write the Guest Additions image to {directory}: {ex.Message}", ex);
         }
+    }
+
+    /// <summary>
+    /// Makes the image: the embedded installers, plus the first usable vmguest.iso from
+    /// <see cref="GetLegacyIsoCandidates"/>. A candidate that is missing or not usable is skipped.
+    /// </summary>
+    /// <returns>The image to insert.</returns>
+    private GuestAdditionsImage ResolveImage()
+    {
+        foreach (string candidate in GetLegacyIsoCandidates())
+        {
+            try
+            {
+                if (File.Exists(candidate))
+                {
+                    return GuestAdditionsImage.Default.WithLegacyWindows(candidate);
+                }
+            }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                // Not a usable vmguest.iso, or no access. Try the next candidate.
+            }
+        }
+
+        return GuestAdditionsImage.Default;
     }
 
     /// <summary>
