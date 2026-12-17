@@ -116,7 +116,11 @@ Export and import use a separate service, `IVmTransferService`, with a WMI and a
 
 The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions CD into the DVD drive of a virtual machine. `GuestAdditionsViewModel` holds the command. `App` gives it the service factory and a `MessageBoxPrompt` (`IUserPrompt`). For the details, see [GUEST-ADDITIONS.md](GUEST-ADDITIONS.md).
 
-## 10. Build check
+## 10. Snapshots
+
+Snapshots use a separate service, `ISnapshotService`, with a WMI and a demo implementation, and a pure tree and layout class, `SnapshotTree`. The files are in the `Snapshots` subfolders of `Models`, `Services`, `ViewModels` and `Views`. For the design and the WMI calls, see [SNAPSHOTS.md](SNAPSHOTS.md#4-design).
+
+## 11. Build check
 
 | Workflow | Runs | Work |
 |---|---|---|

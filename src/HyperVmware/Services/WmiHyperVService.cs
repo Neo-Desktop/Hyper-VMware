@@ -1,6 +1,7 @@
 using System.Management;
 using System.Runtime.Versioning;
 using HyperVmware.Models;
+using HyperVmware.Services.Wmi;
 
 namespace HyperVmware.Services;
 
@@ -91,61 +92,13 @@ public sealed class WmiHyperVService : IHyperVService
                 return null;
             }
 
-            try
-            {
-                using ManagementObject? service = First(scope, "SELECT * FROM Msvm_VirtualSystemManagementService");
-                using ManagementObject? settings = First(scope,
-                    "SELECT * FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemType = "
-                    + $"'{RealizedSystemType}' AND VirtualSystemIdentifier = '{guid.ToString().ToUpperInvariant()}'");
-                if (service is null || settings is null)
-                {
-                    return null;
-                }
-
-                using ManagementBaseObject input = service.GetMethodParameters("GetVirtualSystemThumbnailImage");
-                input["TargetSystem"] = settings.Path.Path;
-                input["WidthPixels"] = (ushort)width;
-                input["HeightPixels"] = (ushort)height;
-
-                using ManagementBaseObject output = service.InvokeMethod("GetVirtualSystemThumbnailImage", input, null);
-                uint code = Convert.ToUInt32(output["ReturnValue"]);
-                if (code != 0 || output["ImageData"] is not byte[] data || data.Length < width * height * 2)
-                {
-                    return null;
-                }
-
-                return new VmThumbnail(width, height, data);
-            }
-            catch (Exception ex) when (ex is ManagementException or System.Runtime.InteropServices.COMException)
-            {
-                // The host gives no picture in some states (for example, off). This is not an error for the user.
-                return null;
-            }
+            return WmiThumbnails.Read(
+                scope,
+                "SELECT * FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemType = "
+                + $"'{RealizedSystemType}' AND VirtualSystemIdentifier = '{guid.ToString().ToUpperInvariant()}'",
+                width,
+                height);
         }, cancellationToken);
-    }
-
-    /// <summary>
-    /// Runs a WQL query and gives the first result. The other results are released.
-    /// </summary>
-    /// <param name="scope">The connected WMI scope.</param>
-    /// <param name="wql">The WQL query text.</param>
-    /// <returns>The first result, or null when there are no results.</returns>
-    private static ManagementObject? First(ManagementScope scope, string wql)
-    {
-        ManagementObject? first = null;
-        foreach (ManagementObject item in Query(scope, wql))
-        {
-            if (first is null)
-            {
-                first = item;
-            }
-            else
-            {
-                item.Dispose();
-            }
-        }
-
-        return first;
     }
 
     /// <summary>

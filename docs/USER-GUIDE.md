@@ -163,6 +163,14 @@ For the supported systems and the details, see [GUEST-ADDITIONS.md](GUEST-ADDITI
 
 For the full procedures, see [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
 
+### 4.14 Use snapshots
+
+- To take a snapshot, select a virtual machine, then click VM > Snapshot > Take Snapshot.
+- To go back to the last snapshot, click VM > Snapshot > Revert to Snapshot.
+- To see the snapshot tree, and to go to, branch, delete or rename snapshots, push Ctrl+M (VM > Snapshot > Snapshot Manager).
+
+For the procedures and the limits, see [SNAPSHOTS.md](SNAPSHOTS.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |
@@ -174,7 +182,7 @@ For the full procedures, see [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
 ## 6. Limits of this version
 
 - Power control (power on, suspend, power off, restart) is not available.
-- Settings and snapshots are not available.
+- Settings are not available.
 - VNC access to the console is not available.
 - Import with copy does not copy a virtual machine that has snapshots. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 - The guest operating system name is not shown.
