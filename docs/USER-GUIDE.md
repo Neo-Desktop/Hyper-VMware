@@ -86,19 +86,45 @@ The application keeps the screenshot as a file, so it stays after you close the 
 
 The files are in `%LOCALAPPDATA%\HyperVmware\Screenshots`.
 
-### 4.4 Close a virtual machine tab
+### 4.4 Use the live console
+
+When a virtual machine is powered on, its tab shows the live console, as in VMware Workstation. Click in the console to use the keyboard and the mouse of the virtual machine.
+
+The console bar has these controls:
+
+| Control | Function |
+|---|---|
+| Summary | Shows the summary page. On the summary page, click "Show the console" to go back. |
+| Ctrl+Alt+Del | Sends Ctrl+Alt+Del to the virtual machine. |
+| Real size / Fit to window | Shows the display at its real size, or scales it to fit the tab. |
+| Full screen | Shows the console on the full screen. To go back, click the restore button on the bar at the top of the screen, or push Ctrl+Alt+Break. |
+| Reconnect | Connects the console again. This control shows only when the console is disconnected. |
+
+The console uses the same connection as the Hyper-V Virtual Machine Connection tool (VMConnect). If the Remote Desktop control is not on the computer (for example, on Server Core), the console shows a picture of the display each second. This picture is read-only. Demo mode also uses this picture console.
+
+### 4.5 Connect to a console from another computer
+
+1. Select the virtual machine.
+2. Click VM > Remote Console Access. You can also click "Connect from another computer" on the summary page.
+3. To get clipboard and drive sharing, select "Enhanced session". The guest must support Enhanced Session Mode.
+4. Click "Save .rdp File" and save the file.
+5. Open the file on the other computer with Remote Desktop Connection (mstsc). FreeRDP with the `/vmconnect` option also works.
+
+Sign in with an account that has Hyper-V permissions on the host. The host firewall must let TCP port 2179 through.
+
+### 4.6 Close a virtual machine tab
 
 1. Click the X on the tab.
 
 You cannot close the Home tab.
 
-### 4.5 Find a virtual machine in the library
+### 4.7 Find a virtual machine in the library
 
 1. Type part of the name in the search box at the top of the library.
 
 The library shows only the virtual machines with names that contain the text. The Home list does not change.
 
-### 4.6 Connect to a remote host
+### 4.8 Connect to a remote host
 
 1. Click File > Connect to Server. You can also click the "Connect to a Remote Server" tile on the Home tab.
 2. Type the server name.
@@ -107,11 +133,11 @@ The library shows only the virtual machines with names that contain the text. Th
 
 If the connection is good, the dialog closes and the application shows the virtual machines of the new host. If the connection fails, the dialog shows the error. The old connection stays.
 
-### 4.7 Refresh the list
+### 4.9 Refresh the list
 
 1. Push F5, or click the refresh button on the toolbar.
 
-### 4.8 Show or hide the library
+### 4.10 Show or hide the library
 
 1. Push F9, or click View > Library.
 
@@ -126,5 +152,6 @@ If the connection is good, the dialog closes and the application shows the virtu
 ## 6. Limits of this version
 
 - Power control (power on, suspend, power off, restart) is not available.
-- Settings, snapshots and the virtual machine console are not available.
+- Settings and snapshots are not available.
+- VNC access to the console is not available.
 - The guest operating system name is not shown.

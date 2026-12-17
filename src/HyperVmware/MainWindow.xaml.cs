@@ -155,6 +155,23 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Shows the "Remote Console Access" dialog for a virtual machine: the one of the clicked link,
+    /// or else the selected one.
+    /// </summary>
+    /// <param name="sender">The link or the menu item.</param>
+    /// <param name="e">Not used.</param>
+    private void OnRemoteAccessClick(object sender, RoutedEventArgs e)
+    {
+        VmItemViewModel? vm = (sender as FrameworkElement)?.DataContext as VmItemViewModel ?? _viewModel.SelectedVm;
+        if (vm is null || _viewModel.Connection is null)
+        {
+            return;
+        }
+
+        new RemoteAccessDialog(vm, _viewModel.Connection) { Owner = this }.ShowDialog();
+    }
+
+    /// <summary>
     /// Shows the "About" box.
     /// </summary>
     /// <param name="sender">The menu item.</param>

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using HyperVmware.Consoles;
 using HyperVmware.Models;
 using HyperVmware.Services;
 
@@ -18,6 +19,8 @@ public sealed class MainViewModel : ObservableObject
     private const int ScreenshotHeight = 480;
 
     private readonly ScreenshotStore _screenshots;
+    private readonly IConsoleFactory _consoleFactory;
+    private HostConnection? _connection;
     private readonly Dictionary<string, (BitmapSource Frame, DateTime Time)> _lastFrames = new(StringComparer.OrdinalIgnoreCase);
 
     private readonly Func<HostConnection, IHyperVService> _serviceFactory;
@@ -36,10 +39,15 @@ public sealed class MainViewModel : ObservableObject
     /// </summary>
     /// <param name="serviceFactory">Makes a service for a host connection.</param>
     /// <param name="screenshots">The disk store for suspend screenshots. Null to use the default folder.</param>
-    public MainViewModel(Func<HostConnection, IHyperVService> serviceFactory, ScreenshotStore? screenshots = null)
+    /// <param name="consoleFactory">Makes the live consoles. Null to use snapshot consoles.</param>
+    public MainViewModel(
+        Func<HostConnection, IHyperVService> serviceFactory,
+        ScreenshotStore? screenshots = null,
+        IConsoleFactory? consoleFactory = null)
     {
         _serviceFactory = serviceFactory;
         _screenshots = screenshots ?? new ScreenshotStore();
+        _consoleFactory = consoleFactory ?? new ThumbnailConsoleFactory();
 
         Home = new HomeTabViewModel(this);
         Tabs.Add(Home);
@@ -86,6 +94,9 @@ public sealed class MainViewModel : ObservableObject
 
     /// <summary>The display name of the connected host. "Not connected" when there is no connection.</summary>
     public string HostName => _service?.HostDisplayName ?? "Not connected";
+
+    /// <summary>The connection of the connected host. Null when there is no connection.</summary>
+    public HostConnection? Connection => _connection;
 
     /// <summary>True when a host is connected.</summary>
     public bool IsConnected => _service is not null;
@@ -172,8 +183,9 @@ public sealed class MainViewModel : ObservableObject
             IReadOnlyList<VirtualMachine> list = await service.GetVirtualMachinesAsync();
 
             _timer.Stop();
-            _service = service;
             CloseAllVmTabs();
+            _service = service;
+            _connection = connection;
             VirtualMachines.Clear();
             _lastFrames.Clear();
             OnPropertyChanged(nameof(HostName));
@@ -182,6 +194,7 @@ public sealed class MainViewModel : ObservableObject
             var changes = ApplyList(list);
             ErrorText = null;
             await UpdateScreenshotsAsync(changes);
+            UpdateConsoles();
             _timer.Start();
             return true;
         }
@@ -215,6 +228,7 @@ public sealed class MainViewModel : ObservableObject
             var changes = ApplyList(await _service.GetVirtualMachinesAsync());
             ErrorText = null;
             await UpdateScreenshotsAsync(changes);
+            UpdateConsoles();
         }
         catch (HyperVServiceException ex)
         {
@@ -232,6 +246,68 @@ public sealed class MainViewModel : ObservableObject
     public void Shutdown()
     {
         _timer.Stop();
+        foreach (VmItemViewModel vm in VirtualMachines)
+        {
+            CloseConsole(vm);
+        }
+    }
+
+    /// <summary>
+    /// Opens a live console for each running virtual machine with an open tab, and closes each console
+    /// that is not necessary (the virtual machine stopped, or its tab closed).
+    /// </summary>
+    private void UpdateConsoles()
+    {
+        foreach (VmItemViewModel vm in VirtualMachines)
+        {
+            bool wanted = vm.IsRunning && Tabs.Contains(vm);
+            if (wanted && vm.Console is null)
+            {
+                OpenConsole(vm);
+            }
+            else if (!wanted && vm.Console is not null)
+            {
+                CloseConsole(vm);
+            }
+            else if (wanted && vm.Console is { IsDisconnected: true, ErrorText: null })
+            {
+                // The guest restarted or the session ended without an error. Connect again, as VMware does.
+                vm.Console.Connect();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Makes and connects the live console of a virtual machine.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    private void OpenConsole(VmItemViewModel vm)
+    {
+        if (_service is null || _connection is null)
+        {
+            return;
+        }
+
+        VmConsoleBase console = _consoleFactory.Create(_service, _connection, vm.Id, vm.Name);
+        vm.ShowSummary = false;
+        vm.Console = console;
+        console.Connect();
+    }
+
+    /// <summary>
+    /// Disconnects and releases the live console of a virtual machine, if it has one.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    private static void CloseConsole(VmItemViewModel vm)
+    {
+        VmConsoleBase? console = vm.Console;
+        if (console is null)
+        {
+            return;
+        }
+
+        vm.Console = null;
+        console.Dispose();
     }
 
     /// <summary>
@@ -273,6 +349,7 @@ public sealed class MainViewModel : ObservableObject
         {
             VirtualMachines.Remove(gone);
             _lastFrames.Remove(gone.Id);
+            CloseConsole(gone);
             CloseTab(gone);
             if (SelectedVm == gone)
             {
@@ -400,6 +477,7 @@ public sealed class MainViewModel : ObservableObject
         }
 
         SelectedTab = vm;
+        UpdateConsoles();
     }
 
     /// <summary>
@@ -416,6 +494,7 @@ public sealed class MainViewModel : ObservableObject
         int index = Tabs.IndexOf(tab);
         bool wasSelected = SelectedTab == tab;
         Tabs.Remove(tab);
+        CloseConsole((VmItemViewModel)tab);
         if (wasSelected)
         {
             SelectedTab = Tabs[Math.Min(index, Tabs.Count - 1)];
@@ -427,9 +506,10 @@ public sealed class MainViewModel : ObservableObject
     /// </summary>
     private void CloseAllVmTabs()
     {
-        foreach (object tab in Tabs.Where(t => t is VmItemViewModel).ToList())
+        foreach (VmItemViewModel tab in Tabs.OfType<VmItemViewModel>().ToList())
         {
             Tabs.Remove(tab);
+            CloseConsole(tab);
         }
 
         SelectedTab = Home;
