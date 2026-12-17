@@ -23,6 +23,7 @@
         <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
         <KeyBinding Key="F9" Command="{Binding ToggleLibraryCommand}" />
         <KeyBinding Key="Enter" Modifiers="Ctrl+Alt" Command="{Binding SelectedVm.Console.FullScreenCommand}" />
+        <KeyBinding Key="U" Modifiers="Ctrl+Shift" Command="{Binding ToggleUnityCommand}" />
     </Window.InputBindings>
 
     <Window.Resources>
@@ -211,6 +212,29 @@
                                     <TextBlock Text="Full screen" />
                                 </StackPanel>
                             </Button>
+                            <Button Style="{StaticResource ToolButton}" Command="{Binding Console.MultiMonitorCommand}"
+                                    ToolTip="Full screen on the monitors of the display layout. The guest gets one monitor for each host monitor.">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" FontSize="13" Margin="0,0,5,0" />
+                                    <TextBlock Text="Multiple monitors" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource ToolButton}" Command="{Binding Console.CycleMonitorsCommand}"
+                                    ToolTip="Cycle multiple monitors: add the next host monitor to the full screen. After all monitors, go back to one.">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE895;" FontSize="13" />
+                            </Button>
+                            <Button Style="{StaticResource ToolButton}" Click="OnDisplayLayoutClick" ToolTip="Select the host monitors for full screen">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" FontSize="13" />
+                            </Button>
+                            <Rectangle Width="1" Margin="6,3" Fill="{StaticResource BorderBrush}" />
+                            <Button Style="{StaticResource ToolButton}" CommandParameter="{Binding}"
+                                    Command="{Binding DataContext.ToggleUnityCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                    ToolTip="Unity: show the programs of the guest as windows on your desktop (Ctrl+Shift+U)">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8A7;" FontSize="13" Margin="0,0,5,0" />
+                                    <TextBlock Text="Unity" />
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Command="{Binding Console.ReconnectCommand}"
                                 Visibility="{Binding Console.IsDisconnected, Converter={StaticResource BoolToVisibility}}" ToolTip="Connect to the console again">
@@ -225,6 +249,21 @@
                 </Border>
                 <views:ConsoleViewHost Console="{Binding Console}" />
             </DockPanel>
+
+            <!-- Unity mode. The guest windows are on the host desktop, so the tab shows a page, as VMware Workstation does. -->
+            <Grid Background="{StaticResource ConsoleBrush}" Visibility="{Binding IsInUnity, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8A7;" FontSize="48" Foreground="#7FC4EA" HorizontalAlignment="Center" />
+                    <TextBlock Text="{Binding Name, StringFormat={}{0} is in Unity mode}" Foreground="White" FontSize="18"
+                               HorizontalAlignment="Center" Margin="0,12,0,6" />
+                    <TextBlock Text="The programs of the guest show on your desktop as separate windows. Use the Unity bar at the top of the screen to start programs."
+                               Foreground="#C0C0C0" TextWrapping="Wrap" TextAlignment="Center" />
+                    <TextBlock Text="{Binding Unity.Session.StatusText}" Foreground="#C0C0C0" HorizontalAlignment="Center" Margin="0,8,0,0" />
+                    <Button Content="Exit Unity (Ctrl+Shift+U)" Padding="14,4" Margin="0,16,0,0" HorizontalAlignment="Center"
+                            CommandParameter="{Binding}"
+                            Command="{Binding DataContext.ToggleUnityCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                </StackPanel>
+            </Grid>
 
             <ScrollViewer Background="{StaticResource PaneBrush}" VerticalScrollBarVisibility="Auto"
                           Visibility="{Binding IsSummaryVisible, Converter={StaticResource BoolToVisibility}}">
@@ -269,6 +308,14 @@
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" Margin="0,0,8,0" />
                                 <TextBlock Text="Show the console" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource LinkButton}" CommandParameter="{Binding}"
+                                Command="{Binding DataContext.ToggleUnityCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                                Visibility="{Binding Console, Converter={StaticResource NullToCollapsed}}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8A7;" Margin="0,0,8,0" />
+                                <TextBlock Text="Enter Unity" />
                             </StackPanel>
                         </Button>
                         <Button Style="{StaticResource LinkButton}" Click="OnRemoteAccessClick" CommandParameter="{Binding}">
@@ -454,6 +501,12 @@
             </MenuItem>
             <MenuItem Header="V_M">
                 <MenuItem Header="_Full Screen" InputGestureText="Ctrl+Alt+Enter" Command="{Binding SelectedVm.Console.FullScreenCommand}" />
+                <MenuItem Header="Full Screen on _Multiple Monitors" Command="{Binding SelectedVm.Console.MultiMonitorCommand}" />
+                <MenuItem Header="C_ycle Multiple Monitors" Command="{Binding SelectedVm.Console.CycleMonitorsCommand}" />
+                <MenuItem Header="_Display Layout..." Click="OnDisplayLayoutClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
+                <MenuItem Header="_Unity" InputGestureText="Ctrl+Shift+U" Command="{Binding ToggleUnityCommand}"
+                          IsChecked="{Binding SelectedVm.IsInUnity, Mode=OneWay}" />
+                <Separator />
                 <MenuItem Header="Send _Ctrl+Alt+Del" Command="{Binding SelectedVm.Console.CtrlAltDelCommand}" />
                 <MenuItem Header="_Remote Console Access..." Click="OnRemoteAccessClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
                 <MenuItem Header="Removable _Devices (USB)..." Click="OnUsbDevicesClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />

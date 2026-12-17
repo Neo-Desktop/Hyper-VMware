@@ -1,5 +1,6 @@
 using System.Net.NetworkInformation;
 using System.Text;
+using HyperVmware.Displays;
 using HyperVmware.Services;
 
 namespace HyperVmware.Consoles;
@@ -39,7 +40,7 @@ public static class RemoteConsoleFile
         var text = new StringBuilder();
         text.AppendLine($"full address:s:{host}");
         text.AppendLine($"server port:i:{RdpVmConsole.ConsolePort}");
-        text.AppendLine(enhancedSession ? $"pcb:s:{vmId};EnhancedMode=1" : $"pcb:s:{vmId}");
+        text.AppendLine(enhancedSession ? $"pcb:s:{vmId}{RdpEndpoint.EnhancedModeSuffix}" : $"pcb:s:{vmId}");
         text.AppendLine("negotiate security layer:i:0");
         text.AppendLine("enablecredsspsupport:i:1");
         text.AppendLine("prompt for credentials:i:1");

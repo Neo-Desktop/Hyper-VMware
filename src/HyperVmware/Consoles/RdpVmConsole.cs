@@ -1,7 +1,7 @@
 using System.Runtime.Versioning;
 using System.Windows;
 using System.Windows.Forms.Integration;
-using System.Windows.Threading;
+using HyperVmware.Displays;
 using HyperVmware.Services;
 
 namespace HyperVmware.Consoles;
@@ -11,21 +11,26 @@ namespace HyperVmware.Consoles;
 /// port 2179 of the host, with the virtual machine GUID as the pre-connection blob (PCB).
 /// This is the same protocol as VMConnect.exe. The console has full keyboard and mouse input.
 /// </summary>
+/// <remarks>
+/// The tab uses a basic session, which works with each guest. Full screen on more than one monitor uses an
+/// enhanced session, because only the Remote Desktop server of the guest can show more than one monitor.
+/// When the user leaves that full-screen mode, the console goes back to a basic session.
+/// </remarks>
 [SupportedOSPlatform("windows")]
 public sealed class RdpVmConsole : VmConsoleBase
 {
     /// <summary>The TCP port of the Hyper-V Virtual Machine Management service console.</summary>
-    public const int ConsolePort = 2179;
+    public const int ConsolePort = RdpEndpoint.VmConnectPort;
 
-    private const string AuthenticationServiceClass = "Microsoft Virtual Console Service";
-    private static readonly TimeSpan PollInterval = TimeSpan.FromMilliseconds(500);
+    private const string MultiMonitorFailedText =
+        "Full screen on more than one monitor needs an enhanced session. Make sure that the guest supports enhanced sessions and that a user can sign in.";
 
     private readonly HostConnection _connection;
-    private readonly RdpAxHost _ax;
+    private readonly RdpClientDriver _driver;
     private readonly WindowsFormsHost _host;
-    private readonly DispatcherTimer _poll;
-    private bool _configured;
-    private bool _connectPending;
+    private string? _notice;
+    private int _monitorCount = 1;
+    private bool _switching;
 
     /// <summary>
     /// Makes a Remote Desktop console. The ActiveX control is made at once, so this
@@ -38,14 +43,14 @@ public sealed class RdpVmConsole : VmConsoleBase
         : base(vmId, vmName)
     {
         _connection = connection;
-        _ax = new RdpAxHost { Dock = System.Windows.Forms.DockStyle.Fill, AllowDrop = true };
-        _ax.DragEnter += OnDragEnter;
-        _ax.DragDrop += OnDragDrop;
-        _host = new WindowsFormsHost { Child = _ax };
-        _host.Loaded += (_, _) => TryConnectPending();
-
-        _poll = new DispatcherTimer { Interval = PollInterval };
-        _poll.Tick += (_, _) => PollState();
+        _driver = new RdpClientDriver(connection, RdpEndpoint.VmConnect(connection, vmId, enhanced: false));
+        _driver.StateChanged += (_, _) => OnDriverStateChanged();
+        _driver.FullScreenExited += (_, _) => OnFullScreenExited();
+        _driver.Control.AllowDrop = true;
+        _driver.Control.DragEnter += OnDragEnter;
+        _driver.Control.DragDrop += OnDragDrop;
+        _host = new WindowsFormsHost { Child = _driver.Control };
+        _host.Loaded += (_, _) => _driver.TryConnectPending();
     }
 
     /// <summary>
@@ -65,92 +70,72 @@ public sealed class RdpVmConsole : VmConsoleBase
     public override FrameworkElement View => _host;
 
     /// <inheritdoc />
-    public override string KindText => "Virtual Machine Connection";
+    public override string KindText => IsMultiMonitorSession
+        ? $"enhanced session, {_monitorCount} monitors"
+        : "Virtual Machine Connection";
+
+    /// <summary>True while the console shows an enhanced session on more than one monitor.</summary>
+    public bool IsMultiMonitorSession => _driver.Endpoint.Kind == RdpSessionKind.Enhanced;
 
     /// <inheritdoc />
     public override void Connect()
     {
-        ErrorText = null;
-        State = ConsoleState.Connecting;
-        _connectPending = true;
-        TryConnectPending();
+        _notice = null;
+        ConnectBasic();
     }
 
     /// <inheritdoc />
-    public override void Disconnect()
-    {
-        _connectPending = false;
-        _poll.Stop();
-        try
-        {
-            if (_ax.Ocx is { } ocx)
-            {
-                dynamic client = ocx;
-                if ((int)client.Connected != 0)
-                {
-                    client.Disconnect();
-                }
-            }
-        }
-        catch (System.Runtime.InteropServices.COMException)
-        {
-        }
-
-        State = ConsoleState.Disconnected;
-    }
+    public override void Disconnect() => _driver.Disconnect();
 
     /// <inheritdoc />
     /// <remarks>
     /// The Remote Desktop control has its own full-screen mode with a connection bar.
     /// Use the restore button on the bar, or push Ctrl+Alt+Break, to go back.
     /// </remarks>
-    protected override void EnterFullScreen()
+    protected override void EnterFullScreen() => _driver.EnterFullScreen(FullScreenTitle);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The console connects again with an enhanced session in full screen. The Remote Desktop property
+    /// "SelectedMonitors" gives the monitors of the layout to the guest.
+    /// </remarks>
+    protected override void EnterMultiMonitorFullScreen(MonitorLayout layout, IReadOnlyList<HostMonitor> monitors)
     {
-        if (_ax.Ocx is not { } ocx)
+        _notice = null;
+        _monitorCount = monitors.Count;
+        if (_driver.Control.Ocx is { } ocx)
         {
-            return;
+            ((dynamic)ocx).FullScreenTitle = FullScreenTitle;
         }
 
-        dynamic client = ocx;
-        client.FullScreenTitle = $"{VmName} - Hyper-VMware";
-        client.FullScreen = true;
+        Reconnect(
+            RdpEndpoint.VmConnect(_connection, VmId, enhanced: true),
+            new RdpSessionOptions(Stretch, layout, StartFullScreen: true));
     }
 
     /// <inheritdoc />
-    /// <remarks>Sends the scan codes for Ctrl, Alt and Delete: down in that order, then up in the opposite order.</remarks>
-    protected override void SendCtrlAltDel()
-    {
-        if (_ax.Ocx is not IMsRdpClientNonScriptable3 keys)
-        {
-            return;
-        }
-
-        const int Ctrl = 0x1D, Alt = 0x38, Delete = 0x53;
-        const short Down = 0, Up = -1;
-        _ax.Focus();
-        keys.SendKeys(6, new[] { Down, Down, Down, Up, Up, Up }, new[] { Ctrl, Alt, Delete, Delete, Alt, Ctrl });
-    }
+    protected override void SendCtrlAltDel() => _driver.SendCtrlAltDel();
 
     /// <inheritdoc />
-    protected override void ApplyStretch(bool stretch)
-    {
-        if (_ax.Ocx is { } ocx)
-        {
-            ((dynamic)ocx).AdvancedSettings9.SmartSizing = stretch;
-        }
-    }
+    protected override void ApplyStretch(bool stretch) => _driver.SetSmartSizing(stretch);
 
     /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
-        Disconnect();
         if (disposing)
         {
             _host.Child = null;
-            _ax.Dispose();
+            _driver.Dispose();
             _host.Dispose();
         }
+        else
+        {
+            _driver.Disconnect();
+        }
     }
+
+    /// <summary>The title of the full-screen window.</summary>
+    private string FullScreenTitle => $"{VmName} - Hyper-VMware";
 
     /// <summary>
     /// Shows the copy cursor when the user drags files from the host over the console.
@@ -179,123 +164,69 @@ public sealed class RdpVmConsole : VmConsoleBase
     }
 
     /// <summary>
-    /// Starts a pending connection when the ActiveX control exists. The control exists only after
-    /// the host element is in a window, so the first try can be too early. The Loaded event tries again.
+    /// Connects a basic session in the tab, on one monitor.
     /// </summary>
-    private void TryConnectPending()
+    private void ConnectBasic()
+        => Reconnect(RdpEndpoint.VmConnect(_connection, VmId, enhanced: false), new RdpSessionOptions(Stretch));
+
+    /// <summary>
+    /// Stops the current session and starts a new session with other settings. The state events of the
+    /// disconnect are ignored, so that the console does not show a short "Disconnected" state.
+    /// </summary>
+    /// <param name="endpoint">The endpoint of the new session.</param>
+    /// <param name="options">The settings of the new session.</param>
+    private void Reconnect(RdpEndpoint endpoint, RdpSessionOptions options)
     {
-        if (!_connectPending || _ax.Ocx is not { } ocx)
+        _switching = true;
+        try
+        {
+            _driver.Disconnect();
+            _driver.Endpoint = endpoint;
+            _driver.Options = options;
+        }
+        finally
+        {
+            _switching = false;
+        }
+
+        _driver.Connect();
+        OnPropertyChanged(nameof(IsMultiMonitorSession));
+        OnPropertyChanged(nameof(KindText));
+        OnPropertyChanged(nameof(StatusText));
+    }
+
+    /// <summary>
+    /// Copies the state of the driver to the console. When an enhanced session fails, the console goes back to
+    /// a basic session and keeps a notice for the status text.
+    /// </summary>
+    private void OnDriverStateChanged()
+    {
+        if (_switching)
         {
             return;
         }
 
-        _connectPending = false;
-        try
+        if (IsMultiMonitorSession && _driver.State == ConsoleState.Disconnected)
         {
-            if (!_configured)
-            {
-                Configure(ocx);
-                _configured = true;
-            }
-
-            ((dynamic)ocx).Connect();
-            _poll.Start();
-        }
-        catch (Exception ex) when (ex is System.Runtime.InteropServices.COMException or InvalidCastException)
-        {
-            ErrorText = ex.Message;
-            State = ConsoleState.Disconnected;
-        }
-    }
-
-    /// <summary>
-    /// Sets the properties of the Remote Desktop control for the Hyper-V console.
-    /// These are the same settings as VMConnect.exe uses.
-    /// </summary>
-    /// <param name="ocx">The ActiveX control object.</param>
-    private void Configure(object ocx)
-    {
-        dynamic client = ocx;
-        client.Server = _connection.IsLocal ? "localhost" : _connection.Host;
-        client.ConnectingText = "Connecting to the virtual machine...";
-        client.DisconnectedText = "Disconnected.";
-
-        dynamic advanced = client.AdvancedSettings9;
-        advanced.RDPPort = ConsolePort;
-        advanced.PCB = VmId;
-        advanced.AuthenticationServiceClass = AuthenticationServiceClass;
-        advanced.AuthenticationLevel = 0;
-        advanced.SmartSizing = Stretch;
-        advanced.RelativeMouseMode = true;
-        advanced.EnableAutoReconnect = true;
-        advanced.ContainerHandledFullScreen = 0;
-        advanced.DisplayConnectionBar = true;
-        advanced.ConnectionBarShowRestoreButton = true;
-
-        var security = (IMsRdpClientNonScriptable3)ocx;
-        security.SetEnableCredSspSupport(true);
-        security.SetNegotiateSecurityLayer(false);
-
-        object disable = true;
-        ((IMsRdpExtendedSettings)ocx).SetProperty("DisableCredentialsDelegation", ref disable);
-
-        // A remote host with explicit credentials. A local connection uses the current Windows account.
-        if (!_connection.IsLocal && !string.IsNullOrEmpty(_connection.UserName))
-        {
-            string user = _connection.UserName;
-            int slash = user.IndexOf('\\');
-            if (slash > 0)
-            {
-                client.Domain = user[..slash];
-                user = user[(slash + 1)..];
-            }
-
-            client.UserName = user;
-            security.SetPromptForCredentials(false);
-            if (!string.IsNullOrEmpty(_connection.Password))
-            {
-                security.SetClearTextPassword(_connection.Password);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Reads the connection state of the control and updates <see cref="VmConsoleBase.State"/>.
-    /// The control property Connected is 0 (no), 1 (yes) or 2 (connecting).
-    /// </summary>
-    private void PollState()
-    {
-        if (_ax.Ocx is not { } ocx)
-        {
+            _notice = _driver.ErrorText is null ? null : MultiMonitorFailedText;
+            string? notice = _notice;
+            ConnectBasic();
+            _notice = notice;
             return;
         }
 
-        try
-        {
-            dynamic client = ocx;
-            int connected = (int)client.Connected;
-            State = connected switch
-            {
-                1 => ConsoleState.Connected,
-                2 => ConsoleState.Connecting,
-                _ => ConsoleState.Disconnected,
-            };
+        State = _driver.State;
+        ErrorText = _driver.ErrorText ?? _notice;
+    }
 
-            if (State == ConsoleState.Disconnected)
-            {
-                _poll.Stop();
-                int reason = (int)client.ExtendedDisconnectReason;
-                if (reason != 0)
-                {
-                    ErrorText = $"Remote Desktop disconnect reason {reason}.";
-                }
-            }
-        }
-        catch (System.Runtime.InteropServices.COMException ex)
+    /// <summary>
+    /// Goes back to a basic session in the tab when the user leaves the full screen on more than one monitor.
+    /// </summary>
+    private void OnFullScreenExited()
+    {
+        if (IsMultiMonitorSession)
         {
-            ErrorText = ex.Message;
-            State = ConsoleState.Disconnected;
-            _poll.Stop();
+            ConnectBasic();
         }
     }
 }

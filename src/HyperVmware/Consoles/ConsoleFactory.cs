@@ -17,6 +17,18 @@ public interface IConsoleFactory
     /// <param name="vmName">The virtual machine display name.</param>
     /// <returns>The console.</returns>
     VmConsoleBase Create(IHyperVService service, HostConnection connection, string vmId, string vmName);
+
+    /// <summary>True when the factory can make Unity mode sessions.</summary>
+    bool SupportsUnity => false;
+
+    /// <summary>
+    /// Makes a Unity mode session. The session is not connected.
+    /// </summary>
+    /// <param name="connection">The host and the credentials.</param>
+    /// <param name="vmId">The virtual machine GUID.</param>
+    /// <param name="vmName">The virtual machine display name.</param>
+    /// <returns>The session, or null when Unity mode is not available.</returns>
+    SeamlessSession? CreateUnity(HostConnection connection, string vmId, string vmName) => null;
 }
 
 /// <summary>
@@ -43,4 +55,11 @@ public sealed class RdpConsoleFactory : IConsoleFactory
             ? new RdpVmConsole(connection, vmId, vmName)
             : new ThumbnailVmConsole(service, vmId, vmName);
     }
+
+    /// <inheritdoc />
+    public bool SupportsUnity => RdpVmConsole.IsAvailable;
+
+    /// <inheritdoc />
+    public SeamlessSession? CreateUnity(HostConnection connection, string vmId, string vmName)
+        => RdpVmConsole.IsAvailable ? new SeamlessSession(connection, vmId, vmName) : null;
 }

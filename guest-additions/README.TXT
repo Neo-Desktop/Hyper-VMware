@@ -23,6 +23,13 @@ Windows XP, Server 2003, Vista and Server 2008: if this CD has the folder
 windows\legacy, setup.cmd runs the Microsoft integration services setup
 from it. If not, use vmguest.iso from a Windows Server 2012 R2 host.
 
+Unity mode (guest windows on the host desktop) needs one more step.
+Run this as administrator, then sign out of the guest desktop:
+
+    powershell -ExecutionPolicy Bypass -File windows\enable-unity.ps1
+
+It needs Windows Pro, Enterprise, Education or Server. Use -Undo to remove it.
+
 
 LINUX
 -----

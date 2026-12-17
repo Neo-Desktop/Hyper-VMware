@@ -1,0 +1,57 @@
+<Window x:Class="HyperVmware.Views.UnityBar"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:wfi="clr-namespace:System.Windows.Forms.Integration;assembly=WindowsFormsIntegration"
+        Title="{Binding Title}"
+        WindowStyle="None" ResizeMode="NoResize" SizeToContent="WidthAndHeight" Topmost="True"
+        ShowInTaskbar="True" AllowsTransparency="False" Background="#202020"
+        FontFamily="Segoe UI" FontSize="12">
+    <!--
+        The Unity bar, as the Unity menu of VMware Workstation. It stays at the top of the screen and gives the
+        programs of the guest. The guest windows are separate windows on the host desktop.
+        The Remote Desktop control must be in a window to exist. In RemoteApp mode it shows nothing,
+        so its host is one pixel.
+    -->
+    <Border BorderBrush="#505050" BorderThickness="1" Padding="8,4">
+        <StackPanel Orientation="Horizontal">
+            <wfi:WindowsFormsHost x:Name="ControlHost" Width="1" Height="1" />
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" Foreground="#7FC4EA" FontSize="14"
+                       VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBlock Text="{Binding Session.VmName}" Foreground="White" FontWeight="SemiBold"
+                       VerticalAlignment="Center" Margin="0,0,12,0" MouseLeftButtonDown="OnDragBar" />
+
+            <!-- The program menu: the built-in programs and the recent programs. -->
+            <Menu Background="Transparent" VerticalAlignment="Center">
+                <MenuItem Header="Start Menu" Foreground="White" ItemsSource="{Binding Programs}"
+                          IsEnabled="{Binding Session.IsConnected}" ToolTip="Start a program of the guest in its own window">
+                    <MenuItem.ItemContainerStyle>
+                        <Style TargetType="MenuItem">
+                            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                            <Setter Property="Header" Value="{Binding DisplayName}" />
+                            <Setter Property="ToolTip" Value="{Binding ExecutablePath}" />
+                            <Setter Property="Command" Value="{Binding DataContext.RunCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
+                            <Setter Property="CommandParameter" Value="{Binding}" />
+                        </Style>
+                    </MenuItem.ItemContainerStyle>
+                </MenuItem>
+            </Menu>
+
+            <!-- Type a command line of the guest, as in the Run box of Windows. -->
+            <TextBox Width="220" Margin="8,0,4,0" VerticalContentAlignment="Center"
+                     Text="{Binding CommandText, UpdateSourceTrigger=PropertyChanged}"
+                     IsEnabled="{Binding Session.IsConnected}"
+                     ToolTip="A program path in the guest, for example %ProgramFiles%\App\app.exe">
+                <TextBox.InputBindings>
+                    <KeyBinding Key="Enter" Command="{Binding RunCommand}" />
+                </TextBox.InputBindings>
+            </TextBox>
+            <Button Content="Run" Padding="10,1" Command="{Binding RunCommand}" Margin="0,0,12,0" />
+
+            <TextBlock Text="{Binding Session.StatusText}" Foreground="#C0C0C0" VerticalAlignment="Center"
+                       MaxWidth="360" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"
+                       ToolTip="{Binding Session.StatusText}" />
+            <Button Content="Exit Unity" Padding="10,1" Command="{Binding ExitCommand}"
+                    ToolTip="Close the guest windows on this desktop and show the console again (Ctrl+Shift+U)" />
+        </StackPanel>
+    </Border>
+</Window>

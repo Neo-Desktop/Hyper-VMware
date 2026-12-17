@@ -16,6 +16,7 @@ public sealed class VmItemViewModel : ObservableObject, ILibrarySearchable
     private string _folderPath = string.Empty;
     private ImageSource? _screenshot;
     private VmConsoleBase? _console;
+    private UnitySessionViewModel? _unity;
     private bool _showSummary;
     private string _guestAgentText = "Not connected";
 
@@ -47,6 +48,26 @@ public sealed class VmItemViewModel : ObservableObject, ILibrarySearchable
     }
 
     /// <summary>
+    /// The Unity mode session. It exists only while the windows of the guest show on the host desktop. Null in other cases.
+    /// The tab then has no live console, because the guest has one session for the console and Unity mode.
+    /// </summary>
+    public UnitySessionViewModel? Unity
+    {
+        get => _unity;
+        set
+        {
+            if (SetProperty(ref _unity, value))
+            {
+                OnPropertyChanged(nameof(IsInUnity));
+                OnPropertyChanged(nameof(IsSummaryVisible));
+            }
+        }
+    }
+
+    /// <summary>True while the virtual machine is in Unity mode. The tab then shows the Unity page.</summary>
+    public bool IsInUnity => _unity is not null;
+
+    /// <summary>
     /// True when the user selects the summary page while the console is available.
     /// As in VMware Workstation, the tab shows the console when the virtual machine runs.
     /// </summary>
@@ -67,7 +88,7 @@ public sealed class VmItemViewModel : ObservableObject, ILibrarySearchable
     public bool IsConsoleVisible => _console is not null && !_showSummary;
 
     /// <summary>True when the tab shows the summary page.</summary>
-    public bool IsSummaryVisible => !IsConsoleVisible;
+    public bool IsSummaryVisible => !IsConsoleVisible && !IsInUnity;
 
     /// <summary>Shows the summary page in place of the console.</summary>
     public RelayCommand ShowSummaryCommand { get; }
