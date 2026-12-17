@@ -1,0 +1,42 @@
+name: release
+
+# Builds the Guest Additions ISO for each published release and attaches it,
+# with its SHA-256 checksum, to the release. Run it by hand to get the ISO as
+# a workflow artifact without a release.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  guest-additions-iso:
+    name: Guest Additions ISO
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Test
+        run: dotnet test tests/HyperVmware.GuestAdditions.Tests -c Release
+      - name: Build ISO
+        env:
+          # A release uses its tag in the file name. A manual run uses the commit.
+          LABEL: ${{ github.event.release.tag_name || github.sha }}
+        run: |
+          dotnet run --project tools/GuestAdditionsIso -c Release -- \
+            --output artifacts --name "HyperVmware-GuestAdditions-${LABEL}.iso"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: guest-additions-iso
+          path: artifacts/
+          if-no-files-found: error
+      - name: Attach to release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" artifacts/* --clobber

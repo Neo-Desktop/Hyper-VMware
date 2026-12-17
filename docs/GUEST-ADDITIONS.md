@@ -75,7 +75,19 @@ In demo mode (`--demo`), `DemoGuestAdditionsService` writes the real image to th
 2. Run `dotnet test tests/HyperVmware.GuestAdditions.Tests`. The tests make sure that the image contains each file, that the line endings are correct and that the ISO can be read.
 3. The CI workflow `guest-additions.yml` also runs ShellCheck and PSScriptAnalyzer.
 
-## 6. Limits
+## 6. Release
+
+The workflow `release.yml` runs when a GitHub release is published. It runs the ISO tests, writes `HyperVmware-GuestAdditions-<tag>.iso` and a `.sha256` checksum file, and attaches both to the release. To get the ISO without a release, run the workflow by hand (Actions > release > Run workflow). The files are then a workflow artifact.
+
+To write the ISO on your computer, type:
+
+```
+dotnet run --project tools/GuestAdditionsIso -- --output artifacts
+```
+
+The option `--name FILE` sets the file name. Without it, the name contains the content version.
+
+## 7. Limits
 
 - The Linux installer needs network access to the package source of the distribution.
 - For a remote host, the account of the user must have write access to the administrative share `C$` of the host. If the copy fails, the error message gives the two paths. Copy the image manually, then try again.

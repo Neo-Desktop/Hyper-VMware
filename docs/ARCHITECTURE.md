@@ -24,6 +24,7 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `src/HyperVmware.GuestAdditions` | `GuestAdditionsImage`: writes the Guest Additions ISO image. This library does not need Windows. |
 | `guest-additions` | The guest installers. They go into the ISO image. |
 | `tests/HyperVmware.GuestAdditions.Tests` | Tests for the ISO image. |
+| `tools/GuestAdditionsIso` | Command-line tool that writes the ISO image and its checksum. The release workflow uses it. |
 | `docs` | Documentation. |
 
 ## 3. Data flow
@@ -82,4 +83,5 @@ The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions C
 | Workflow | Runs | Work |
 |---|---|---|
 | `build.yml` | Each push and pull request | Builds the solution on Windows. A push to main also runs all tests. |
-| `guest-additions.yml` | Pull requests that change the Guest Additions, and each push to main | Runs the ISO tests, ShellCheck and PSScriptAnalyzer. |
+| `guest-additions.yml` | Pull requests that change the Guest Additions, and each push to main | Runs the ISO tests, the ISO tool, ShellCheck and PSScriptAnalyzer. |
+| `release.yml` | Each published release, or by hand | Writes the Guest Additions ISO and its checksum, and attaches them to the release. |

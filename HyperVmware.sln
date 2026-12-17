@@ -13,6 +13,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{709B5557
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.GuestAdditions.Tests", "tests\HyperVmware.GuestAdditions.Tests\HyperVmware.GuestAdditions.Tests.csproj", "{3516E0B8-29E1-459E-BD23-894184B31533}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tools", "tools", "{7138EBBB-EED4-4AA8-BBF2-E93C74B463B8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GuestAdditionsIso", "tools\GuestAdditionsIso\GuestAdditionsIso.csproj", "{34AC2F55-F5F1-440E-81D8-7FDF842BB8C4}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -31,9 +35,14 @@ Global
 		{3516E0B8-29E1-459E-BD23-894184B31533}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{3516E0B8-29E1-459E-BD23-894184B31533}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{3516E0B8-29E1-459E-BD23-894184B31533}.Release|Any CPU.Build.0 = Release|Any CPU
+		{34AC2F55-F5F1-440E-81D8-7FDF842BB8C4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{34AC2F55-F5F1-440E-81D8-7FDF842BB8C4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{34AC2F55-F5F1-440E-81D8-7FDF842BB8C4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{34AC2F55-F5F1-440E-81D8-7FDF842BB8C4}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{71BB0AA2-6D28-466E-A151-3F7480CC5FF5} = {A278BE8D-B24A-48CF-9A7C-6DEA4C5DE873}
 		{3516E0B8-29E1-459E-BD23-894184B31533} = {709B5557-4BE8-47DF-A14D-A319D307D690}
+		{34AC2F55-F5F1-440E-81D8-7FDF842BB8C4} = {7138EBBB-EED4-4AA8-BBF2-E93C74B463B8}
 	EndGlobalSection
 EndGlobal

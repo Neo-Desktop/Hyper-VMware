@@ -10,6 +10,8 @@ on:
       - guest-additions/**
       - src/HyperVmware.GuestAdditions/**
       - tests/HyperVmware.GuestAdditions.Tests/**
+      - tools/GuestAdditionsIso/**
+      - .github/workflows/release.yml
       - .github/linters/PSScriptAnalyzerSettings.psd1
       - .github/workflows/guest-additions.yml
 
@@ -24,6 +26,8 @@ jobs:
           dotnet-version: 8.0.x
       - name: Test
         run: dotnet test tests/HyperVmware.GuestAdditions.Tests -c Release
+      - name: Build ISO with the release tool
+        run: dotnet run --project tools/GuestAdditionsIso -c Release -- --output artifacts
 
   scripts:
     name: Installer script checks
