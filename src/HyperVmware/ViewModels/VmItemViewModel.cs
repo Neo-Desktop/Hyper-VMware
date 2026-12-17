@@ -1,3 +1,4 @@
+using System.Windows.Media;
 using HyperVmware.Models;
 
 namespace HyperVmware.ViewModels;
@@ -9,6 +10,7 @@ namespace HyperVmware.ViewModels;
 public sealed class VmItemViewModel : ObservableObject
 {
     private VirtualMachine _model;
+    private ImageSource? _screenshot;
 
     /// <summary>
     /// Makes a view model for one virtual machine.
@@ -92,8 +94,14 @@ public sealed class VmItemViewModel : ObservableObject
         }
     }
 
-    /// <summary>The generation as text, for example "Generation 2".</summary>
-    public string GenerationText => _model.Generation > 0 ? $"Generation {_model.Generation}" : "-";
+    /// <summary>The generation and its firmware as text: "Generation 1 (BIOS)" or "Generation 2 (UEFI)".</summary>
+    public string GenerationText => _model.Generation switch
+    {
+        1 => "Generation 1 (BIOS)",
+        2 => "Generation 2 (UEFI)",
+        > 0 => $"Generation {_model.Generation}",
+        _ => "-",
+    };
 
     /// <summary>The configuration version.</summary>
     public string ConfigurationVersion => string.IsNullOrEmpty(_model.ConfigurationVersion) ? "-" : _model.ConfigurationVersion;
@@ -123,6 +131,28 @@ public sealed class VmItemViewModel : ObservableObject
 
     /// <summary>True when the virtual machine has notes.</summary>
     public bool HasNotes => !string.IsNullOrWhiteSpace(_model.Notes);
+
+    /// <summary>
+    /// The picture of the desktop that was saved when the virtual machine was suspended or paused.
+    /// Null when there is no picture.
+    /// </summary>
+    public ImageSource? Screenshot
+    {
+        get => _screenshot;
+        set
+        {
+            if (SetProperty(ref _screenshot, value))
+            {
+                OnPropertyChanged(nameof(HasScreenshot));
+            }
+        }
+    }
+
+    /// <summary>True when <see cref="Screenshot"/> has a picture.</summary>
+    public bool HasScreenshot => _screenshot is not null;
+
+    /// <summary>True when the state is suspended (saved) or paused. In these states the console shows the screenshot.</summary>
+    public bool IsSuspended => _model.State is VmState.Saved or VmState.Paused;
 
     /// <summary>
     /// Puts new data in this view model and sends change events for all properties.
