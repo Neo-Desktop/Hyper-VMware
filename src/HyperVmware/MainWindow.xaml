@@ -74,7 +74,7 @@
                 <!-- The virtual machine list. -->
                 <ListView Grid.Row="2" Margin="28,0,28,24" ItemsSource="{Binding VirtualMachines}"
                           SelectedItem="{Binding SelectedVm}" BorderBrush="{StaticResource BorderBrush}"
-                          SelectionMode="Single">
+                          SelectionMode="Single" SizeChanged="OnVmListSizeChanged">
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem">
                             <Setter Property="Padding" Value="0,3" />
@@ -85,20 +85,20 @@
                     </ListView.ItemContainerStyle>
                     <ListView.View>
                         <GridView>
-                            <GridViewColumn Header="Name" Width="260">
+                            <GridViewColumn Header="Name" Width="240">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource LibraryVmTemplate}" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
-                            <GridViewColumn Header="State" Width="140" DisplayMemberBinding="{Binding StateText}" />
-                            <GridViewColumn Header="Generation" Width="100" DisplayMemberBinding="{Binding GenerationText}" />
-                            <GridViewColumn Header="Processors" Width="80" DisplayMemberBinding="{Binding ProcessorText}" />
-                            <GridViewColumn Header="Memory" Width="130" DisplayMemberBinding="{Binding MemoryText}" />
-                            <GridViewColumn Header="Uptime" Width="110" DisplayMemberBinding="{Binding UptimeText}" />
-                            <GridViewColumn Header="Health" Width="90" DisplayMemberBinding="{Binding Health}" />
-                            <GridViewColumn Header="Version" Width="70" DisplayMemberBinding="{Binding ConfigurationVersion}" />
+                            <GridViewColumn Header="State" Width="130" DisplayMemberBinding="{Binding StateText}" />
+                            <GridViewColumn Header="Generation" Width="95" DisplayMemberBinding="{Binding GenerationText}" />
+                            <GridViewColumn Header="Processors" Width="75" DisplayMemberBinding="{Binding ProcessorText}" />
+                            <GridViewColumn Header="Memory" Width="115" DisplayMemberBinding="{Binding MemoryText}" />
+                            <GridViewColumn Header="Uptime" Width="95" DisplayMemberBinding="{Binding UptimeText}" />
+                            <GridViewColumn Header="Health" Width="70" DisplayMemberBinding="{Binding Health}" />
+                            <GridViewColumn Header="Version" Width="65" DisplayMemberBinding="{Binding ConfigurationVersion}" />
                         </GridView>
                     </ListView.View>
                 </ListView>
@@ -129,8 +129,19 @@
                     <StackPanel Grid.Row="1" Grid.Column="0">
                         <Button Style="{StaticResource LinkButton}" IsEnabled="False" ToolTip="Power control comes in a later version">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" Foreground="#3C8D2F" Margin="0,0,8,0" />
-                                <TextBlock Text="Power on this virtual machine" />
+                                <TextBlock Text="{Binding PowerActionGlyph}" Margin="0,0,8,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                            <Setter Property="Foreground" Value="#3C8D2F" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource ErrorBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding PowerActionText}" />
                             </StackPanel>
                         </Button>
                         <Button Style="{StaticResource LinkButton}" IsEnabled="False" ToolTip="Settings come in a later version">
@@ -212,7 +223,7 @@
                                 <TextBlock Grid.Row="4" Text="Configuration version:" Style="{StaticResource DetailLabel}" />
                                 <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding ConfigurationVersion}" Style="{StaticResource DetailValue}" />
                                 <TextBlock Grid.Row="5" Text="ID:" Style="{StaticResource DetailLabel}" />
-                                <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Id, Mode=OneWay}" IsReadOnly="True"
+                                <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Id, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
                                          BorderThickness="0" Background="Transparent" Margin="0,2" />
                             </Grid>
                         </Border>

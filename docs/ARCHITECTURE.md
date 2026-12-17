@@ -22,6 +22,7 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `src/HyperVmware/Converters` | WPF value converters. |
 | `src/HyperVmware/Themes` | `Workstation.xaml`: colors and styles. |
 | `docs` | Documentation. |
+| `tools/Screenshot` | A tool that renders the main window in demo mode to PNG files. Run it on Windows: `dotnet run --project tools/Screenshot -- <folder>`. |
 
 ## 3. Data flow
 
@@ -60,7 +61,7 @@ The service changes WMI errors to `HyperVServiceException`. The message tells th
 |---|---|
 | Library | A `TreeView` with one host node. The node uses a `ListCollectionView` of `VirtualMachines`, so the search filter does not change the Home list. |
 | Tabs | A `TabControl` bound to `MainViewModel.Tabs`. Item 0 is `HomeTabViewModel`. Other items are `VmItemViewModel`. Implicit `DataTemplate` items select the content for each type. |
-| Home tab | Start tiles and a `ListView` with a `GridView`. |
+| Home tab | Start tiles and a `ListView` with a `GridView`. When the list size changes, the Name column gets the width that the other columns do not use. Thus, the list does not scroll horizontally. |
 | Virtual machine tab | A summary page: actions, devices, description, console area and details. |
 
 ## 7. Add a new hypervisor function

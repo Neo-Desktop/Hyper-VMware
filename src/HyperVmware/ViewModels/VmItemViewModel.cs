@@ -56,6 +56,20 @@ public sealed class VmItemViewModel : ObservableObject
         _ => "Unknown",
     };
 
+    /// <summary>
+    /// The text of the main power action for the current state, as in VMware Workstation.
+    /// For example "Shut down this virtual machine" when it is running.
+    /// </summary>
+    public string PowerActionText => _model.State switch
+    {
+        VmState.Running => "Shut down this virtual machine",
+        VmState.Saved or VmState.Paused => "Resume this virtual machine",
+        _ => "Power on this virtual machine",
+    };
+
+    /// <summary>The Segoe icon glyph for <see cref="PowerActionText"/>: stop when running, play in all other states.</summary>
+    public string PowerActionGlyph => _model.State == VmState.Running ? "\uE71A" : "\uE768";
+
     /// <summary>The number of virtual processors as text.</summary>
     public string ProcessorText => _model.ProcessorCount > 0 ? _model.ProcessorCount.ToString() : "-";
 

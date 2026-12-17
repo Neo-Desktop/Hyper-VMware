@@ -68,6 +68,16 @@ Do one of these steps:
 
 The application opens a tab for the virtual machine. The tab shows the devices, the description and the details.
 
+The first link on the tab shows the power action for the current state:
+
+| State | Link |
+|---|---|
+| Powered on | Shut down this virtual machine |
+| Suspended (saved) or paused | Resume this virtual machine |
+| Powered off | Power on this virtual machine |
+
+The link is not available in this version.
+
 ### 4.3 Close a virtual machine tab
 
 1. Click the X on the tab.
