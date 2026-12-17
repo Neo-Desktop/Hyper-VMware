@@ -1,6 +1,7 @@
 using System.Windows;
 using HyperVmware.Consoles;
 using HyperVmware.Services;
+using HyperVmware.Usb;
 using HyperVmware.ViewModels;
 
 namespace HyperVmware;
@@ -17,6 +18,9 @@ namespace HyperVmware;
 /// </remarks>
 public partial class App : Application
 {
+    /// <summary>The USB passthrough services. Set at startup, before the main window opens.</summary>
+    public UsbContext? Usb { get; private set; }
+
     /// <summary>
     /// Makes the main window, shows it and starts the first connection.
     /// </summary>
@@ -32,6 +36,7 @@ public partial class App : Application
             ? _ => new DemoHyperVService()
             : c => new WmiHyperVService(c);
 
+        Usb = demo ? UsbContext.CreateDemo() : UsbContext.CreateDefault();
         IConsoleFactory consoles = demo ? new ThumbnailConsoleFactory() : new RdpConsoleFactory();
         var viewModel = new MainViewModel(factory, consoleFactory: consoles);
         var window = new MainWindow(viewModel);

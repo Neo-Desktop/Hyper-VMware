@@ -25,4 +25,8 @@
     <PackageReference Include="System.Management" Version="8.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\HyperVmware.Usb\HyperVmware.Usb.csproj" />
+  </ItemGroup>
+
 </Project>

@@ -141,6 +141,10 @@ If the connection is good, the dialog closes and the application shows the virtu
 
 1. Push F9, or click View > Library.
 
+### 4.11 Connect a USB device to a virtual machine
+
+On the tab of the virtual machine, click **Connect USB devices...**. For the full procedure and the requirements, see [USB-PASSTHROUGH.md](USB-PASSTHROUGH.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |
