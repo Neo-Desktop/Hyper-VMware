@@ -181,7 +181,16 @@ You can change memory, processors, hard disks, CD/DVD drives, network adapters, 
 
 The library shows a lock on the icon of an encrypted virtual machine. The Home list and the Virtual Machine Details show the encryption state. For the details, see [VM-ENCRYPTION.md](VM-ENCRYPTION.md).
 
-### 4.16 Connect a USB device to a virtual machine
+### 4.16 Connect to a console with VNC
+
+1. Select the virtual machine.
+2. Click VM > Remote Console Access.
+3. Under VNC, select "Enable VNC access to this virtual machine", type a port and a password, then click Apply.
+4. On the other computer, connect a VNC client to `<host>:<port>`.
+
+For the full procedure and the limits, see [VNC.md](VNC.md).
+
+### 4.17 Connect a USB device to a virtual machine
 
 On the tab of the virtual machine, click **Connect USB devices...**. For the full procedure and the requirements, see [USB-PASSTHROUGH.md](USB-PASSTHROUGH.md).
 
@@ -197,6 +206,5 @@ On the tab of the virtual machine, click **Connect USB devices...**. For the ful
 
 - Power control (power on, suspend, power off, restart) is not available.
 - Snapshots are not available.
-- VNC access to the console is not available.
 - Import with copy does not copy a virtual machine that has snapshots. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 - The guest operating system name is not shown.

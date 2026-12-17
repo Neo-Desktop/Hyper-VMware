@@ -54,9 +54,12 @@ public partial class App : Application
 
         Usb = demo ? UsbContext.CreateDemo() : UsbContext.CreateDefault();
         IConsoleFactory consoles = demo ? new ThumbnailConsoleFactory() : new RdpConsoleFactory();
+        Func<HostConnection, IVmInputService> inputs = demo
+            ? _ => new DemoVmInputService()
+            : c => new WmiVmInputService(c);
         // Demo mode keeps the library in memory, so that the sample folders do not go into the files of the user.
         ILibraryStore? library = demo ? new MemoryLibraryStore() : null;
-        var viewModel = new MainViewModel(factory, consoleFactory: consoles, libraryStore: library);
+        var viewModel = new MainViewModel(factory, consoleFactory: consoles, inputFactory: inputs, libraryStore: library);
         viewModel.GuestAdditions = new GuestAdditionsViewModel(
             viewModel, guestAdditionsFactory, new MessageBoxPrompt(() => MainWindow));
         var window = new MainWindow(viewModel);

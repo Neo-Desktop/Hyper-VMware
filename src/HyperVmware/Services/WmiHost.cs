@@ -206,4 +206,20 @@ internal static class WmiHost
             Thread.Sleep(JobPollInterval);
         }
     }
+
+    /// <summary>
+    /// Gives the virtual machine GUID in upper case, ready for a WQL query, or null when the text is not a GUID.
+    /// Only a GUID goes into a query, so that the query text is safe.
+    /// </summary>
+    /// <param name="vmId">The text to check.</param>
+    /// <returns>The GUID text, or null.</returns>
+    public static string? SafeGuid(string vmId)
+        => Guid.TryParse(vmId, out Guid guid) ? guid.ToString().ToUpperInvariant() : null;
+
+    /// <summary>
+    /// Changes a WMI value to <see cref="ulong"/>. Gives zero when the value is null.
+    /// </summary>
+    /// <param name="value">The WMI value.</param>
+    /// <returns>The number.</returns>
+    public static ulong ToUInt64(object? value) => value is null ? 0UL : Convert.ToUInt64(value);
 }
