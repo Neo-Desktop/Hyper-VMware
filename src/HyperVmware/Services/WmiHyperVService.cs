@@ -11,7 +11,6 @@ namespace HyperVmware.Services;
 [SupportedOSPlatform("windows")]
 public sealed class WmiHyperVService : IHyperVService
 {
-    private const string NamespacePath = @"root\virtualization\v2";
     private const string RealizedSystemType = "Microsoft:Hyper-V:System:Realized";
 
     private readonly HostConnection _connection;
@@ -39,46 +38,7 @@ public sealed class WmiHyperVService : IHyperVService
     /// <inheritdoc />
     public Task ConnectAsync(CancellationToken cancellationToken = default)
     {
-        return Task.Run(() =>
-        {
-            var options = new ConnectionOptions
-            {
-                Impersonation = ImpersonationLevel.Impersonate,
-                Authentication = AuthenticationLevel.PacketPrivacy,
-                EnablePrivileges = true,
-            };
-
-            // WMI does not accept credentials for a local connection.
-            if (!_connection.IsLocal && !string.IsNullOrEmpty(_connection.UserName))
-            {
-                options.Username = _connection.UserName;
-                options.Password = _connection.Password;
-            }
-
-            string server = _connection.IsLocal ? "." : _connection.Host;
-            var scope = new ManagementScope($@"\\{server}\{NamespacePath}", options);
-
-            try
-            {
-                scope.Connect();
-            }
-            catch (ManagementException ex) when (ex.ErrorCode == ManagementStatus.InvalidNamespace)
-            {
-                throw new HyperVServiceException(
-                    $"Hyper-V is not installed on {HostDisplayName}. The WMI namespace {NamespacePath} is missing.", ex);
-            }
-            catch (UnauthorizedAccessException ex)
-            {
-                throw new HyperVServiceException(
-                    $"Access to Hyper-V on {HostDisplayName} is denied. Run as administrator or add your account to the \"Hyper-V Administrators\" group.", ex);
-            }
-            catch (Exception ex) when (ex is ManagementException or System.Runtime.InteropServices.COMException)
-            {
-                throw new HyperVServiceException($"Cannot connect to Hyper-V on {HostDisplayName}: {ex.Message}", ex);
-            }
-
-            _scope = scope;
-        }, cancellationToken);
+        return Task.Run(() => { _scope = WmiHost.Connect(_connection, HostDisplayName); }, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -367,11 +327,7 @@ public sealed class WmiHyperVService : IHyperVService
     /// <param name="scope">The connected WMI scope.</param>
     /// <param name="wql">The WQL query text.</param>
     /// <returns>The results of the query.</returns>
-    private static ManagementObjectCollection Query(ManagementScope scope, string wql)
-    {
-        var searcher = new ManagementObjectSearcher(scope, new ObjectQuery(wql));
-        return searcher.Get();
-    }
+    private static ManagementObjectCollection Query(ManagementScope scope, string wql) => WmiHost.Query(scope, wql);
 
     /// <summary>
     /// Changes a CIM HealthState value to a short text.

@@ -104,6 +104,9 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>True when a host is connected.</summary>
     public bool IsConnected => _service is not null;
 
+    /// <summary>The Guest Additions command. The application sets it at startup.</summary>
+    public GuestAdditionsViewModel? GuestAdditions { get; set; }
+
     /// <summary>The status bar text.</summary>
     public string StatusText
     {

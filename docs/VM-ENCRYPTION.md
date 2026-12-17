@@ -2,7 +2,7 @@
 
 This document is written in ASD-STE100 Simplified Technical English.
 
-The Access Control page of the settings dialog encrypts a virtual machine and puts restrictions on it. It has the layout of the VMware Workstation "Access Control" page. Hyper-V does these functions with a key protector, a virtual Trusted Platform Module (TPM), encryption of the saved state and shielding. For a summary, see the [user guide](USER-GUIDE.md#412-encrypt-or-shield-a-virtual-machine).
+The Access Control page of the settings dialog encrypts a virtual machine and puts restrictions on it. It has the layout of the VMware Workstation "Access Control" page. Hyper-V does these functions with a key protector, a virtual Trusted Platform Module (TPM), encryption of the saved state and shielding. For a summary, see the [user guide](USER-GUIDE.md#415-encrypt-or-shield-a-virtual-machine).
 
 ## 1. Requirements
 
