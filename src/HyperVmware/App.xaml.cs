@@ -1,6 +1,8 @@
 using System.Windows;
 using HyperVmware.Consoles;
+using HyperVmware.Library;
 using HyperVmware.Services;
+using HyperVmware.Usb;
 using HyperVmware.ViewModels;
 using HyperVmware.Views;
 
@@ -20,6 +22,9 @@ namespace HyperVmware;
 public partial class App : Application
 {
     private GuestAgentListener? _agentListener;
+
+    /// <summary>The USB passthrough services. Set at startup, before the main window opens.</summary>
+    public static UsbContext? Usb { get; private set; }
 
     /// <summary>
     /// Makes the network service for a host connection. The Virtual Network Editor uses it.
@@ -67,9 +72,15 @@ public partial class App : Application
         var broker = new GuestAgentBroker();
         string? listenerProblem = demo ? null : StartAgentListener(broker);
 
+        Usb = demo ? UsbContext.CreateDemo() : UsbContext.CreateDefault();
         IConsoleFactory consoles = demo ? new ThumbnailConsoleFactory() : new RdpConsoleFactory();
+        Func<HostConnection, IVmInputService> inputs = demo
+            ? _ => new DemoVmInputService()
+            : c => new WmiVmInputService(c);
+        // Demo mode keeps the library in memory, so that the sample folders do not go into the files of the user.
+        ILibraryStore? library = demo ? new MemoryLibraryStore() : null;
         var prompt = new MessageBoxPrompt(() => MainWindow);
-        var viewModel = new MainViewModel(factory, consoleFactory: consoles);
+        var viewModel = new MainViewModel(factory, consoleFactory: consoles, inputFactory: inputs, libraryStore: library);
         viewModel.GuestAdditions = new GuestAdditionsViewModel(viewModel, guestAdditionsFactory, prompt);
         viewModel.Sharing = new SharingViewModel(
             viewModel, sharedFoldersFactory, fileCopyFactory, broker, listenerProblem, prompt, new SharingDialogs(() => MainWindow));
@@ -77,7 +88,11 @@ public partial class App : Application
         MainWindow = window;
         window.Show();
 
-        await viewModel.ConnectAsync(new HostConnection(host));
+        bool connected = await viewModel.ConnectAsync(new HostConnection(host));
+        if (demo && connected)
+        {
+            DemoLibrary.Seed(viewModel.Library, viewModel.VirtualMachines);
+        }
     }
 
     /// <summary>

@@ -1,6 +1,7 @@
 using System.Management;
 using System.Runtime.Versioning;
 using HyperVmware.Models;
+using static HyperVmware.Services.WmiHost;
 
 namespace HyperVmware.Services;
 
@@ -14,7 +15,9 @@ public sealed class WmiHyperVService : IHyperVService
     private const string RealizedSystemType = "Microsoft:Hyper-V:System:Realized";
 
     private readonly HostConnection _connection;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> _settingsPaths = new(StringComparer.OrdinalIgnoreCase);
     private ManagementScope? _scope;
+    private ManagementObject? _managementService;
 
     /// <summary>
     /// Makes a new service for one host. The service does not connect until
@@ -93,24 +96,38 @@ public sealed class WmiHyperVService : IHyperVService
                 ?? throw new HyperVServiceException("The service is not connected. Call ConnectAsync first.");
 
             // The identifier goes into a WQL query. Accept only a GUID, so that the query text is safe.
-            if (!Guid.TryParse(vmId, out Guid guid))
+            string? id = SafeGuid(vmId);
+            if (id is null)
             {
                 return null;
             }
 
             try
             {
-                using ManagementObject? service = First(scope, "SELECT * FROM Msvm_VirtualSystemManagementService");
-                using ManagementObject? settings = First(scope,
-                    "SELECT * FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemType = "
-                    + $"'{RealizedSystemType}' AND VirtualSystemIdentifier = '{guid.ToString().ToUpperInvariant()}'");
-                if (service is null || settings is null)
+                // The VNC server asks for many pictures each second. Keep the management service and the
+                // settings path of each virtual machine, so that each picture needs one WMI call only.
+                ManagementObject? service = _managementService ??= WmiSession.First(scope, "SELECT * FROM Msvm_VirtualSystemManagementService");
+                if (service is null)
                 {
                     return null;
                 }
 
+                if (!_settingsPaths.TryGetValue(id, out string? settingsPath))
+                {
+                    using ManagementObject? settings = WmiSession.First(scope,
+                        "SELECT * FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemType = "
+                        + $"'{RealizedSystemType}' AND VirtualSystemIdentifier = '{id}'");
+                    if (settings is null)
+                    {
+                        return null;
+                    }
+
+                    settingsPath = settings.Path.Path;
+                    _settingsPaths[id] = settingsPath;
+                }
+
                 using ManagementBaseObject input = service.GetMethodParameters("GetVirtualSystemThumbnailImage");
-                input["TargetSystem"] = settings.Path.Path;
+                input["TargetSystem"] = settingsPath;
                 input["WidthPixels"] = (ushort)width;
                 input["HeightPixels"] = (ushort)height;
 
@@ -126,33 +143,11 @@ public sealed class WmiHyperVService : IHyperVService
             catch (Exception ex) when (ex is ManagementException or System.Runtime.InteropServices.COMException)
             {
                 // The host gives no picture in some states (for example, off). This is not an error for the user.
+                // Forget the cached path, because the settings can change (for example, after an import).
+                _settingsPaths.TryRemove(id, out _);
                 return null;
             }
         }, cancellationToken);
-    }
-
-    /// <summary>
-    /// Runs a WQL query and gives the first result. The other results are released.
-    /// </summary>
-    /// <param name="scope">The connected WMI scope.</param>
-    /// <param name="wql">The WQL query text.</param>
-    /// <returns>The first result, or null when there are no results.</returns>
-    private static ManagementObject? First(ManagementScope scope, string wql)
-    {
-        ManagementObject? first = null;
-        foreach (ManagementObject item in Query(scope, wql))
-        {
-            if (first is null)
-            {
-                first = item;
-            }
-            else
-            {
-                item.Dispose();
-            }
-        }
-
-        return first;
     }
 
     /// <summary>
@@ -178,7 +173,7 @@ public sealed class WmiHyperVService : IHyperVService
         processors.TryGetValue(id, out ManagementBaseObject? cpu);
         security.TryGetValue(id, out ManagementBaseObject? sec);
 
-        var state = (VmState)ToUInt16(system["EnabledState"]);
+        var state = (VmState)WmiSession.ToUInt16(system["EnabledState"]);
         ulong onTimeMs = ToUInt64(system["OnTimeInMilliseconds"]);
 
         return new VirtualMachine
@@ -193,7 +188,7 @@ public sealed class WmiHyperVService : IHyperVService
             Generation = vssd?.Generation ?? 0,
             ConfigurationVersion = vssd?.Version ?? string.Empty,
             Notes = vssd?.Notes ?? string.Empty,
-            Health = HealthText(ToUInt16(system["HealthState"])),
+            Health = HealthText(WmiSession.ToUInt16(system["HealthState"])),
             Protection = VmProtectionRules.From(
                 sec?["TpmEnabled"] is true,
                 sec?["EncryptStateAndVmMigrationTraffic"] is true,
@@ -322,14 +317,6 @@ public sealed class WmiHyperVService : IHyperVService
     }
 
     /// <summary>
-    /// Runs a WQL query and gives the results.
-    /// </summary>
-    /// <param name="scope">The connected WMI scope.</param>
-    /// <param name="wql">The WQL query text.</param>
-    /// <returns>The results of the query.</returns>
-    private static ManagementObjectCollection Query(ManagementScope scope, string wql) => WmiHost.Query(scope, wql);
-
-    /// <summary>
     /// Changes a CIM HealthState value to a short text.
     /// </summary>
     /// <param name="healthState">The HealthState value.</param>
@@ -341,20 +328,6 @@ public sealed class WmiHyperVService : IHyperVService
         25 => "Critical failure",
         _ => "Unknown",
     };
-
-    /// <summary>
-    /// Changes a WMI value to <see cref="ushort"/>. Gives zero when the value is null.
-    /// </summary>
-    /// <param name="value">The WMI value.</param>
-    /// <returns>The number.</returns>
-    private static ushort ToUInt16(object? value) => value is null ? (ushort)0 : Convert.ToUInt16(value);
-
-    /// <summary>
-    /// Changes a WMI value to <see cref="ulong"/>. Gives zero when the value is null.
-    /// </summary>
-    /// <param name="value">The WMI value.</param>
-    /// <returns>The number.</returns>
-    private static ulong ToUInt64(object? value) => value is null ? 0UL : Convert.ToUInt64(value);
 
     /// <summary>
     /// The values from Msvm_VirtualSystemSettingData that the UI uses.

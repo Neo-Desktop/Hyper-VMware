@@ -20,11 +20,22 @@ EndProject
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "HyperVmware.Tests", "tests\HyperVmware.Tests\HyperVmware.Tests.csproj", "{B3E0C9A4-5D2F-4F7B-8A61-3C9D2E7F4B10}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.Networking.Tests", "tests\HyperVmware.Networking.Tests\HyperVmware.Networking.Tests.csproj", "{9062C8DD-8548-42D4-A27F-A31D75ACA1A7}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.Sharing", "src\HyperVmware.Sharing\HyperVmware.Sharing.csproj", "{69998E3B-BAFB-4963-A256-9192268EA17A}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.Sharing.Tests", "tests\HyperVmware.Sharing.Tests\HyperVmware.Sharing.Tests.csproj", "{2F5F55AD-DD34-4930-9C4D-15C2840AF39E}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SharingBenchmark", "tools\SharingBenchmark\SharingBenchmark.csproj", "{8B34E7E8-5773-4E61-9652-AC19019B9DF8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.EasyInstall", "src\HyperVmware.EasyInstall\HyperVmware.EasyInstall.csproj", "{DBD86611-1A43-4B0B-8CC8-C36F10AEF8C0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.EasyInstall.Tests", "tests\HyperVmware.EasyInstall.Tests\HyperVmware.EasyInstall.Tests.csproj", "{FE11BA71-C401-401D-9B22-309079817F29}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.Library.Tests", "tests\HyperVmware.Library.Tests\HyperVmware.Library.Tests.csproj", "{3F147951-AFEC-481A-84EC-F487C6A896BF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.Usb", "src\HyperVmware.Usb\HyperVmware.Usb.csproj", "{C4E03FB1-D133-46F2-B698-F0C66B5122D8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.Usb.Tests", "tests\HyperVmware.Usb.Tests\HyperVmware.Usb.Tests.csproj", "{C4340A0D-8669-4E37-9BDD-63E96661A5E3}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -68,6 +79,26 @@ Global
 		{8B34E7E8-5773-4E61-9652-AC19019B9DF8}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{8B34E7E8-5773-4E61-9652-AC19019B9DF8}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{8B34E7E8-5773-4E61-9652-AC19019B9DF8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{DBD86611-1A43-4B0B-8CC8-C36F10AEF8C0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{DBD86611-1A43-4B0B-8CC8-C36F10AEF8C0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{DBD86611-1A43-4B0B-8CC8-C36F10AEF8C0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{DBD86611-1A43-4B0B-8CC8-C36F10AEF8C0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{FE11BA71-C401-401D-9B22-309079817F29}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{FE11BA71-C401-401D-9B22-309079817F29}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{FE11BA71-C401-401D-9B22-309079817F29}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{FE11BA71-C401-401D-9B22-309079817F29}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3F147951-AFEC-481A-84EC-F487C6A896BF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3F147951-AFEC-481A-84EC-F487C6A896BF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3F147951-AFEC-481A-84EC-F487C6A896BF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3F147951-AFEC-481A-84EC-F487C6A896BF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C4E03FB1-D133-46F2-B698-F0C66B5122D8}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C4E03FB1-D133-46F2-B698-F0C66B5122D8}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C4E03FB1-D133-46F2-B698-F0C66B5122D8}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C4E03FB1-D133-46F2-B698-F0C66B5122D8}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C4340A0D-8669-4E37-9BDD-63E96661A5E3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C4340A0D-8669-4E37-9BDD-63E96661A5E3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C4340A0D-8669-4E37-9BDD-63E96661A5E3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C4340A0D-8669-4E37-9BDD-63E96661A5E3}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{71BB0AA2-6D28-466E-A151-3F7480CC5FF5} = {A278BE8D-B24A-48CF-9A7C-6DEA4C5DE873}
@@ -78,5 +109,10 @@ Global
 		{69998E3B-BAFB-4963-A256-9192268EA17A} = {A278BE8D-B24A-48CF-9A7C-6DEA4C5DE873}
 		{2F5F55AD-DD34-4930-9C4D-15C2840AF39E} = {709B5557-4BE8-47DF-A14D-A319D307D690}
 		{8B34E7E8-5773-4E61-9652-AC19019B9DF8} = {7138EBBB-EED4-4AA8-BBF2-E93C74B463B8}
+		{DBD86611-1A43-4B0B-8CC8-C36F10AEF8C0} = {A278BE8D-B24A-48CF-9A7C-6DEA4C5DE873}
+		{FE11BA71-C401-401D-9B22-309079817F29} = {709B5557-4BE8-47DF-A14D-A319D307D690}
+		{3F147951-AFEC-481A-84EC-F487C6A896BF} = {709B5557-4BE8-47DF-A14D-A319D307D690}
+		{C4E03FB1-D133-46F2-B698-F0C66B5122D8} = {A278BE8D-B24A-48CF-9A7C-6DEA4C5DE873}
+		{C4340A0D-8669-4E37-9BDD-63E96661A5E3} = {709B5557-4BE8-47DF-A14D-A319D307D690}
 	EndGlobalSection
 EndGlobal

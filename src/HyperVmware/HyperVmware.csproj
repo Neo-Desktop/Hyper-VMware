@@ -28,8 +28,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\HyperVmware.Usb\HyperVmware.Usb.csproj" />
     <ProjectReference Include="..\HyperVmware.GuestAdditions\HyperVmware.GuestAdditions.csproj" />
     <ProjectReference Include="..\HyperVmware.Sharing\HyperVmware.Sharing.csproj" />
+    <ProjectReference Include="..\HyperVmware.EasyInstall\HyperVmware.EasyInstall.csproj" />
   </ItemGroup>
 
 </Project>

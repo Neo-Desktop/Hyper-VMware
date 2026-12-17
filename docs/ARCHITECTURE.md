@@ -17,8 +17,13 @@ This document is written in ASD-STE100 Simplified Technical English.
 |---|---|
 | `src/HyperVmware/Models` | Data records: `VirtualMachine` and `VmState`. |
 | `src/HyperVmware/Services` | Sharing: `ISharedFoldersService`, `IGuestFileCopyService`, `GuestAgentListener`, `GuestAgentBroker`, `ShareProvisioner` and `WmiVmContext` (WMI code that the virtual machine services share). Hypervisor access: `IHyperVService`, `WmiHyperVService`, `DemoHyperVService`, `HostConnection` and `WmiHost` (shared WMI connection, query and job functions). Guest Additions: `IGuestAdditionsService`, `GuestAdditionsServiceBase`, `WmiGuestAdditionsService` and `DemoGuestAdditionsService`. |
-| `src/HyperVmware/ViewModels` | `MainViewModel`, `VmItemViewModel`, `HomeTabViewModel` and the MVVM helpers. |
+| `src/HyperVmware/ViewModels` | `MainViewModel`, `VmItemViewModel`, `HomeTabViewModel` and the MVVM helpers. `ViewModels/Library` has the library tree view models. |
+| `src/HyperVmware/Library` | Library logic without WPF: folders, tags, search, tree layout and the JSON store. See [LIBRARY.md](LIBRARY.md). |
+| `tests/HyperVmware.Library.Tests` | Unit tests of `src/HyperVmware/Library`. They run on Linux and Windows. |
+| `tools/LibraryBenchmark` | A synthetic load test of the library logic. It is not part of CI. |
 | `src/HyperVmware/Consoles` | Live consoles: `VmConsoleBase`, `RdpVmConsole`, `ThumbnailVmConsole`, the console factories and the `.rdp` file builder. |
+| `src/HyperVmware/Vnc` | The VNC (RFB) server: `VncServer`, `RfbClientSession`, `VmFrameSource`, `VncAuth`, `RfbPixelFormat`, `KeysymMap`, `VncSettingsStore` and `VncManager`. |
+| `tests/HyperVmware.Tests` | xUnit tests. The VNC tests start a real server on the loopback address with the demo services. |
 | `src/HyperVmware/Views` | Dialogs and windows, for example `ConnectDialog`, `RemoteAccessDialog` and `FullScreenWindow`. |
 | `src/HyperVmware/Converters` | WPF value converters. |
 | `src/HyperVmware/Models/Settings` | The settings records of the settings dialog: `VmHardwareSettings` and its parts, for example `SecuritySettings`. |
@@ -26,6 +31,9 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `src/HyperVmware/ViewModels/Settings` | The settings dialog view model, the editor and one view model for each page. |
 | `src/HyperVmware/Views/Settings` | `VmSettingsDialog` and the page templates. |
 | `src/HyperVmware/Themes` | `Workstation.xaml`: colors and styles. |
+| `src/HyperVmware.Usb` | USB passthrough over USB/IP, without WPF. See [USB-PASSTHROUGH-DESIGN.md](USB-PASSTHROUGH-DESIGN.md). |
+| `src/HyperVmware/Usb`, `ViewModels/Usb` | The USB services of the application and the Removable Devices window. |
+| `tests/HyperVmware.Usb.Tests` | Unit tests of `src/HyperVmware.Usb`. Run them with `dotnet run --project tests/HyperVmware.Usb.Tests`. |
 | `src/HyperVmware/Networking` | Virtual network model and logic without WPF or WMI. See [NETWORK-EDITOR.md](NETWORK-EDITOR.md). |
 | `src/HyperVmware.Sharing` | Shared folders and file copy: settings, the Hyper-V socket address, the guest agent protocol, the received-file writer and the drop planner. This library does not need Windows. |
 | `src/HyperVmware.GuestAdditions` | `GuestAdditionsImage`: writes the Guest Additions ISO image. This library does not need Windows. |
@@ -36,6 +44,10 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `tests/HyperVmware.Sharing.Tests` | Tests for the sharing library and the guest agents. |
 | `tools/SharingBenchmark` | Synthetic benchmarks for the transfer path. |
 | `tools/GuestAdditionsIso` | Command-line tool that writes the ISO image and its checksum. The release workflow uses it. |
+| `src/HyperVmware.EasyInstall` | The New Virtual Machine logic without Windows dependencies: operating system detection, answer files, the answer disc writer and the creation steps. See [EASY-INSTALL-DETAILS.md](EASY-INSTALL-DETAILS.md). |
+| `src/HyperVmware/Services/Provisioning` | `WmiVmProvisioner` and `DemoVmProvisioner`: the Hyper-V operations of the creation steps. |
+| `src/HyperVmware/ViewModels/NewVm`, `src/HyperVmware/Views/NewVm` | The New Virtual Machine wizard. |
+| `tests/HyperVmware.EasyInstall.Tests` | Tests for the Easy Install library. They run on Linux. |
 | `docs` | Documentation. |
 | `tools/Screenshot` | A tool that renders the main window in demo mode to PNG files. Run it on Windows: `dotnet run --project tools/Screenshot -- <folder>`. |
 
@@ -89,6 +101,9 @@ The application calls the scriptable members of the ActiveX control through `dyn
 
 `RemoteConsoleFile` makes an `.rdp` file with `server port:i:2179` and `pcb:s:<vm id>`, so that other computers can connect to the console.
 
+## 4.3 VNC server
+
+The `Vnc` folder holds a VNC (RFB 3.3, 3.7 and 3.8) server. `VncManager` runs one `VncServer` for each virtual machine with VNC access. The server reads the display with `GetVirtualSystemThumbnailImage` and sends input through `Msvm_Keyboard` and `Msvm_SyntheticMouse`. For the classes and the protocol details, see [VNC.md](VNC.md).
 ## 5. Connection
 
 `WmiHyperVService.ConnectAsync` uses these WMI options:
@@ -103,7 +118,7 @@ The service changes WMI errors to `HyperVServiceException`. The message tells th
 
 | Part | Implementation |
 |---|---|
-| Library | A `TreeView` with one host node. The node uses a `ListCollectionView` of `VirtualMachines`, so the search filter does not change the Home list. |
+| Library | A `TreeView` bound to `LibraryViewModel.Roots`: the host node with folders and virtual machines, and a "Tags" node. `LibraryViewModel.Sync` changes the tree in place after each refresh, change or search. See [LIBRARY.md](LIBRARY.md). |
 | Tabs | A `TabControl` bound to `MainViewModel.Tabs`. Item 0 is `HomeTabViewModel`. Other items are `VmItemViewModel`. Implicit `DataTemplate` items select the content for each type. |
 | Home tab | Start tiles and a `ListView` with a `GridView`. When the list size changes, the Name column gets the width that the other columns do not use. Thus, the list does not scroll horizontally. |
 | Virtual machine tab | A summary page: actions, devices, description, console area and details. |
@@ -127,11 +142,13 @@ The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions C
 
 | Workflow | Runs | Work |
 |---|---|---|
-| `build.yml` | Each push and pull request | Builds the solution and runs the `HyperVmware.Tests` unit tests on Windows. |
+| `build.yml` | Each push to main, and each pull request that changes more than documentation | Builds the solution, runs the `HyperVmware.Tests` unit tests on Windows, and uploads demo screenshots. |
 | `sharing.yml` | Pull requests that change the sharing library or the guest agents, and each push to main | Runs the sharing tests on Linux (with the Python agent) and Windows (with the PowerShell agent). |
 | `guest-additions.yml` | Pull requests that change the Guest Additions, and each push to main | Runs the ISO tests, the ISO tool, ShellCheck and PSScriptAnalyzer. |
 | `release.yml` | Each published release, or by hand | Writes the Guest Additions ISO and its checksum, and attaches them to the release. |
 | `test.yml` | Pull requests that change `src/HyperVmware/Networking` or its tests, and each push to main | Runs the `Networking` unit tests on Linux. |
+| `easy-install.yml` | Pull requests that change `src/HyperVmware.EasyInstall` or its tests, and each push to main | Runs the Easy Install tests on Linux. |
+| `library-tests.yml` | Pull requests that change `src/HyperVmware/Library` or its tests, and each push to main | Runs the library unit tests on Linux. |
 
 ## 11. Virtual machine settings
 
@@ -163,3 +180,9 @@ For the user procedures, see [VM-SETTINGS.md](VM-SETTINGS.md).
 ## 13. Shared folders, drag and drop and file copy
 
 `SharingViewModel` holds the commands VM > Shared Folders and Drag and Drop, VM > Copy Files to Guest and VM > Open Files from Guest, and the drop handler. Files dropped on a WPF part of a tab go through the `FileDrop` behavior. Files dropped on the Remote Desktop console go through `VmConsoleBase.FilesDropped`, because WPF does not get drag events over a Windows Forms control. `App` starts `GuestAgentListener` for the Hyper-V socket connections of the guest agents. For the details, see [SHARING.md](SHARING.md).
+
+## 14. New Virtual Machine wizard
+
+`NewVmWizardViewModel` shows six pages. Each page derives from `WizardPageViewModel` and shows a part of `NewVmDraft`. Finish makes a `NewVmPlan` with an Easy Install answer disc, and gives it to an `IVmProvisioner`. `VmProvisionerBase` holds the order of the creation steps and the clean-up after an error. `WmiVmProvisioner` gives the Hyper-V operations through `WmiHost` and `WmiSession`. `DemoVmProvisioner` gives sample operations for demo mode. `VmProvisionerFactory` selects the provisioner.
+
+The library `HyperVmware.EasyInstall` has no Windows dependencies. It holds the detection, the answer files and the answer disc writer. For the details, see [EASY-INSTALL-DETAILS.md](EASY-INSTALL-DETAILS.md).
