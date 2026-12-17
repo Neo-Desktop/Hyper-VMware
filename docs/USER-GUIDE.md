@@ -56,7 +56,7 @@ The main window has these parts:
 1. Click the Home tab.
 2. Read the list under "Virtual Machines".
 
-The list shows the name, state, generation, processors, memory, uptime, health and configuration version. The list refreshes automatically each 5 seconds.
+The list shows the name, state, generation (with the firmware type: BIOS for generation 1, UEFI for generation 2), processors, memory and uptime. The tab of each virtual machine shows the health and the configuration version. The list refreshes automatically each 5 seconds.
 
 ### 4.2 Open a virtual machine
 
@@ -68,19 +68,37 @@ Do one of these steps:
 
 The application opens a tab for the virtual machine. The tab shows the devices, the description and the details.
 
-### 4.3 Close a virtual machine tab
+The first link on the tab shows the power action for the current state:
+
+| State | Link |
+|---|---|
+| Powered on | Shut down this virtual machine |
+| Suspended (saved) or paused | Resume this virtual machine |
+| Powered off | Power on this virtual machine |
+
+The link is not available in this version.
+
+### 4.3 See the screenshot of a suspended virtual machine
+
+When a virtual machine is suspended (saved) or paused, the console area on its tab shows a screenshot of its desktop. The screenshot has a dark overlay and the state text.
+
+The application keeps the screenshot as a file, so it stays after you close the application. When the virtual machine is powered off, the application deletes the screenshot.
+
+The files are in `%LOCALAPPDATA%\HyperVmware\Screenshots`.
+
+### 4.4 Close a virtual machine tab
 
 1. Click the X on the tab.
 
 You cannot close the Home tab.
 
-### 4.4 Find a virtual machine in the library
+### 4.5 Find a virtual machine in the library
 
 1. Type part of the name in the search box at the top of the library.
 
 The library shows only the virtual machines with names that contain the text. The Home list does not change.
 
-### 4.5 Connect to a remote host
+### 4.6 Connect to a remote host
 
 1. Click File > Connect to Server. You can also click the "Connect to a Remote Server" tile on the Home tab.
 2. Type the server name.
@@ -89,11 +107,11 @@ The library shows only the virtual machines with names that contain the text. Th
 
 If the connection is good, the dialog closes and the application shows the virtual machines of the new host. If the connection fails, the dialog shows the error. The old connection stays.
 
-### 4.6 Refresh the list
+### 4.7 Refresh the list
 
 1. Push F5, or click the refresh button on the toolbar.
 
-### 4.7 Show or hide the library
+### 4.8 Show or hide the library
 
 1. Push F9, or click View > Library.
 

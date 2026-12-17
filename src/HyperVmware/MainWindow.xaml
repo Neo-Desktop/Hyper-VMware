@@ -74,7 +74,7 @@
                 <!-- The virtual machine list. -->
                 <ListView Grid.Row="2" Margin="28,0,28,24" ItemsSource="{Binding VirtualMachines}"
                           SelectedItem="{Binding SelectedVm}" BorderBrush="{StaticResource BorderBrush}"
-                          SelectionMode="Single">
+                          SelectionMode="Single" SizeChanged="OnVmListSizeChanged">
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem">
                             <Setter Property="Padding" Value="0,3" />
@@ -85,20 +85,18 @@
                     </ListView.ItemContainerStyle>
                     <ListView.View>
                         <GridView>
-                            <GridViewColumn Header="Name" Width="260">
+                            <GridViewColumn Header="Name" Width="240">
                                 <GridViewColumn.CellTemplate>
                                     <DataTemplate>
                                         <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource LibraryVmTemplate}" />
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
-                            <GridViewColumn Header="State" Width="140" DisplayMemberBinding="{Binding StateText}" />
-                            <GridViewColumn Header="Generation" Width="100" DisplayMemberBinding="{Binding GenerationText}" />
-                            <GridViewColumn Header="Processors" Width="80" DisplayMemberBinding="{Binding ProcessorText}" />
-                            <GridViewColumn Header="Memory" Width="130" DisplayMemberBinding="{Binding MemoryText}" />
-                            <GridViewColumn Header="Uptime" Width="110" DisplayMemberBinding="{Binding UptimeText}" />
-                            <GridViewColumn Header="Health" Width="90" DisplayMemberBinding="{Binding Health}" />
-                            <GridViewColumn Header="Version" Width="70" DisplayMemberBinding="{Binding ConfigurationVersion}" />
+                            <GridViewColumn Header="State" Width="115" DisplayMemberBinding="{Binding StateText}" />
+                            <GridViewColumn Header="Generation" Width="130" DisplayMemberBinding="{Binding GenerationText}" />
+                            <GridViewColumn Header="CPUs" Width="50" DisplayMemberBinding="{Binding ProcessorText}" />
+                            <GridViewColumn Header="Memory" Width="105" DisplayMemberBinding="{Binding MemoryText}" />
+                            <GridViewColumn Header="Uptime" Width="85" DisplayMemberBinding="{Binding UptimeText}" />
                         </GridView>
                     </ListView.View>
                 </ListView>
@@ -129,8 +127,19 @@
                     <StackPanel Grid.Row="1" Grid.Column="0">
                         <Button Style="{StaticResource LinkButton}" IsEnabled="False" ToolTip="Power control comes in a later version">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" Foreground="#3C8D2F" Margin="0,0,8,0" />
-                                <TextBlock Text="Power on this virtual machine" />
+                                <TextBlock Text="{Binding PowerActionGlyph}" Margin="0,0,8,0">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+                                            <Setter Property="Foreground" Value="#3C8D2F" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                    <Setter Property="Foreground" Value="{StaticResource ErrorBrush}" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding PowerActionText}" />
                             </StackPanel>
                         </Button>
                         <Button Style="{StaticResource LinkButton}" IsEnabled="False" ToolTip="Settings come in a later version">
@@ -179,11 +188,21 @@
 
                     <!-- Right column: console preview and details. -->
                     <StackPanel Grid.Row="1" Grid.Column="2">
-                        <Border Background="{StaticResource ConsoleBrush}" Height="240" CornerRadius="2" MaxWidth="520" HorizontalAlignment="Left" MinWidth="320">
-                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                <Ellipse Width="14" Height="14" Fill="{Binding State, Converter={StaticResource StateToBrush}}" HorizontalAlignment="Center" />
-                                <TextBlock Text="{Binding StateText}" Foreground="#E0E0E0" FontSize="14" Margin="0,8,0,0" HorizontalAlignment="Center" />
-                            </StackPanel>
+                        <!-- Console area. When the virtual machine is suspended or paused, it shows the saved screenshot
+                             with a dark overlay and the state, as VMware Workstation does. -->
+                        <Border Background="{StaticResource ConsoleBrush}" Width="400" Height="300" CornerRadius="2"
+                                HorizontalAlignment="Left" ClipToBounds="True">
+                            <Grid>
+                                <Image Source="{Binding Screenshot}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
+                                       Visibility="{Binding HasScreenshot, Converter={StaticResource BoolToVisibility}}" />
+                                <Rectangle Fill="#55000000" Visibility="{Binding HasScreenshot, Converter={StaticResource BoolToVisibility}}" />
+                                <Border Background="#B0000000" CornerRadius="4" Padding="16,10" VerticalAlignment="Center" HorizontalAlignment="Center">
+                                <StackPanel>
+                                    <Ellipse Width="14" Height="14" Fill="{Binding State, Converter={StaticResource StateToBrush}}" HorizontalAlignment="Center" />
+                                    <TextBlock Text="{Binding StateText}" Foreground="#F0F0F0" FontSize="14" Margin="0,8,0,0" HorizontalAlignment="Center" />
+                                </StackPanel>
+                                </Border>
+                            </Grid>
                         </Border>
 
                         <TextBlock Text="Virtual Machine Details" Style="{StaticResource SectionHeader}" />
@@ -212,7 +231,7 @@
                                 <TextBlock Grid.Row="4" Text="Configuration version:" Style="{StaticResource DetailLabel}" />
                                 <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding ConfigurationVersion}" Style="{StaticResource DetailValue}" />
                                 <TextBlock Grid.Row="5" Text="ID:" Style="{StaticResource DetailLabel}" />
-                                <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Id, Mode=OneWay}" IsReadOnly="True"
+                                <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Id, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
                                          BorderThickness="0" Background="Transparent" Margin="0,2" />
                             </Grid>
                         </Border>
