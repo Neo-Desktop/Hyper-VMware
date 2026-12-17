@@ -30,6 +30,9 @@
             </StackPanel>
         </DataTemplate>
 
+        <!-- The containers of the virtual machines in the library. Without this style, they get the style of the host nodes. -->
+        <Style x:Key="LibraryVmItemStyle" TargetType="TreeViewItem" />
+
         <!-- Content of the Home tab. -->
         <DataTemplate DataType="{x:Type vm:HomeTabViewModel}">
             <Grid Background="{StaticResource PaneBrush}" DataContext="{Binding Main}">
@@ -94,6 +97,7 @@
                                     </DataTemplate>
                                 </GridViewColumn.CellTemplate>
                             </GridViewColumn>
+                            <GridViewColumn Header="Host" Width="120" DisplayMemberBinding="{Binding HostName}" />
                             <GridViewColumn Header="State" Width="115" DisplayMemberBinding="{Binding StateText}" />
                             <GridViewColumn Header="Generation" Width="130" DisplayMemberBinding="{Binding GenerationText}" />
                             <GridViewColumn Header="CPUs" Width="50" DisplayMemberBinding="{Binding ProcessorText}" />
@@ -320,6 +324,8 @@
         <Menu DockPanel.Dock="Top" Background="{StaticResource FrameBrush}" Padding="2">
             <MenuItem Header="_File">
                 <MenuItem Header="_Connect to Server..." Click="OnConnectClick" />
+                <MenuItem Header="_Disconnect from Server" Command="{Binding DisconnectHostCommand}" />
+                <MenuItem Header="_Remove Server from Library" Command="{Binding RemoveHostCommand}" />
                 <Separator />
                 <MenuItem Header="E_xit" Click="OnExitClick" />
             </MenuItem>
@@ -383,6 +389,7 @@
                 Padding="10,6" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Connect to Server..." Click="OnConnectClick" Margin="12,0,0,0" />
+                <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Try again" Command="{Binding RefreshCommand}" Margin="12,0,0,0" />
                 <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" Foreground="{StaticResource ErrorBrush}" Margin="0,0,8,0" />
                 <TextBlock Text="{Binding ErrorText}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
             </DockPanel>
@@ -409,20 +416,50 @@
                     </Border>
                     <Border DockPanel.Dock="Top" Padding="6" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
                         <Grid>
-                            <TextBox x:Name="LibrarySearch" TextChanged="OnLibrarySearchChanged" Padding="22,2,2,2" />
+                            <TextBox x:Name="LibrarySearch" Text="{Binding LibrarySearchText, UpdateSourceTrigger=PropertyChanged}" Padding="22,2,2,2" />
                             <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="12" Margin="6,0,0,0"
                                        Foreground="{StaticResource SubtleTextBrush}" IsHitTestVisible="False" />
                         </Grid>
                     </Border>
-                    <TreeView x:Name="LibraryTree" BorderThickness="0" Padding="2,4" SelectedItemChanged="OnLibrarySelectionChanged">
-                        <TreeViewItem x:Name="HostNode" IsExpanded="True" ItemTemplate="{StaticResource LibraryVmTemplate}">
-                            <TreeViewItem.Header>
-                                <StackPanel Orientation="Horizontal" Margin="0,2">
-                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE770;" Margin="0,0,6,0" Foreground="{StaticResource AccentBrush}" />
-                                    <TextBlock Text="{Binding HostName}" FontWeight="SemiBold" />
+                    <!-- One node for each host, with its virtual machines under it. -->
+                    <TreeView x:Name="LibraryTree" BorderThickness="0" Padding="2,4" ItemsSource="{Binding Hosts}"
+                              SelectedItemChanged="OnLibrarySelectionChanged">
+                        <TreeView.ItemContainerStyle>
+                            <Style TargetType="TreeViewItem">
+                                <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+                                <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}" />
+                            </Style>
+                        </TreeView.ItemContainerStyle>
+                        <TreeView.ItemTemplate>
+                            <HierarchicalDataTemplate DataType="{x:Type vm:HostViewModel}" ItemsSource="{Binding LibraryItems}"
+                                                      ItemTemplate="{StaticResource LibraryVmTemplate}"
+                                                      ItemContainerStyle="{StaticResource LibraryVmItemStyle}">
+                                <StackPanel Orientation="Horizontal" Margin="0,2" Background="Transparent" ToolTip="{Binding ToolTipText}"
+                                            Tag="{Binding DataContext, RelativeSource={RelativeSource AncestorType=TreeView}}">
+                                    <TextBlock x:Name="HostGlyph" Style="{StaticResource Icon}" Text="{Binding StateGlyph}" Margin="0,0,6,0" Foreground="{StaticResource AccentBrush}" />
+                                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
+                                    <TextBlock x:Name="HostState" Text="{Binding StateText, StringFormat=' ({0})'}" Foreground="{StaticResource SubtleTextBrush}" Visibility="Collapsed" />
+                                    <StackPanel.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="_Connect" Command="{Binding PlacementTarget.Tag.ReconnectHostCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                            <MenuItem Header="Connect _As..." Click="OnConnectAsClick" />
+                                            <MenuItem Header="_Disconnect" Command="{Binding PlacementTarget.Tag.DisconnectHostCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                            <Separator />
+                                            <MenuItem Header="_Remove from Library" Command="{Binding PlacementTarget.Tag.RemoveHostCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}" />
+                                        </ContextMenu>
+                                    </StackPanel.ContextMenu>
                                 </StackPanel>
-                            </TreeViewItem.Header>
-                        </TreeViewItem>
+                                <HierarchicalDataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsConnected}" Value="False">
+                                        <Setter TargetName="HostState" Property="Visibility" Value="Visible" />
+                                        <Setter TargetName="HostGlyph" Property="Foreground" Value="{StaticResource SubtleTextBrush}" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding HasError}" Value="True">
+                                        <Setter TargetName="HostGlyph" Property="Foreground" Value="{StaticResource ErrorBrush}" />
+                                    </DataTrigger>
+                                </HierarchicalDataTemplate.Triggers>
+                            </HierarchicalDataTemplate>
+                        </TreeView.ItemTemplate>
                     </TreeView>
                 </DockPanel>
             </Border>

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Unit tests for the multi-host parts that do not need WPF or Hyper-V:
+    host names, the saved host list, the credential store, the retry back-off and the list merge.
+    The project compiles those source files directly (it does not reference the WPF project),
+    so the tests run on Windows and on Linux.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>HyperVmware.Hosts.Tests</RootNamespace>
+    <AppSource>..\..\src\HyperVmware\</AppSource>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(AppSource)Services\HostConnection.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\Hosts\*.cs" LinkBase="App\Services\Hosts" />
+    <Compile Include="$(AppSource)ViewModels\CollectionMerger.cs" LinkBase="App\ViewModels" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+  </ItemGroup>
+
+</Project>

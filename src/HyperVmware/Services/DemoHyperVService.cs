@@ -6,20 +6,51 @@ namespace HyperVmware.Services;
 /// Gives sample virtual machines. Use this service to run the UI on a computer
 /// that does not have Hyper-V. Start the application with --demo to use it.
 /// </summary>
+/// <remarks>
+/// This computer gives five sample virtual machines. Each remote host gives three sample servers with the host name in their names.
+/// A remote host with a name that starts with "offline" refuses the connection, so that the error state of a host can be seen.
+/// </remarks>
 public sealed class DemoHyperVService : IHyperVService
 {
-    private readonly DateTime _started = DateTime.UtcNow;
+    private static readonly DateTime Started = DateTime.UtcNow;
+    private readonly HostConnection _connection;
+
+    /// <summary>
+    /// Makes a demo service for a host.
+    /// </summary>
+    /// <param name="connection">The host. Null for this computer.</param>
+    public DemoHyperVService(HostConnection? connection = null)
+    {
+        _connection = connection ?? HostConnection.Local;
+    }
 
     /// <inheritdoc />
-    public string HostDisplayName => "demo-host";
+    public string HostDisplayName => _connection.IsLocal ? "demo-host" : _connection.DisplayName;
 
     /// <inheritdoc />
-    public Task ConnectAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    public async Task ConnectAsync(CancellationToken cancellationToken = default)
+    {
+        if (_connection.IsLocal)
+        {
+            return;
+        }
+
+        // A remote host takes some time to answer.
+        await Task.Delay(300, cancellationToken);
+        if (_connection.Host.Trim().StartsWith("offline", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new HyperVServiceException($"The RPC server on {HostDisplayName} is not available. Make sure that the host is on and that the firewall allows WMI.");
+        }
+    }
 
     /// <inheritdoc />
     public Task<IReadOnlyList<VirtualMachine>> GetVirtualMachinesAsync(CancellationToken cancellationToken = default)
     {
-        TimeSpan elapsed = DateTime.UtcNow - _started;
+        TimeSpan elapsed = DateTime.UtcNow - Started;
+        if (!_connection.IsLocal)
+        {
+            return Task.FromResult(RemoteSamples(HostDisplayName, elapsed));
+        }
 
         IReadOnlyList<VirtualMachine> list = new[]
         {
@@ -32,6 +63,19 @@ public sealed class DemoHyperVService : IHyperVService
 
         return Task.FromResult(list);
     }
+
+    /// <summary>
+    /// Makes the sample servers of a remote demo host. The names start with the host name, so that each host has different virtual machines.
+    /// </summary>
+    /// <param name="host">The host display name.</param>
+    /// <param name="elapsed">The time since the application started.</param>
+    /// <returns>Three sample virtual machines, sorted by name.</returns>
+    private static IReadOnlyList<VirtualMachine> RemoteSamples(string host, TimeSpan elapsed) => new[]
+    {
+        Sample($"{host} - File Server", VmState.Running, TimeSpan.FromDays(40) + elapsed, 2, 4096, false, 2, $"File shares on {host}."),
+        Sample($"{host} - SQL Server", VmState.Running, TimeSpan.FromDays(7) + elapsed, 8, 32768, false, 2, "Production database."),
+        Sample($"{host} - Web 01", VmState.Off, TimeSpan.Zero, 2, 2048, true, 2, string.Empty),
+    };
 
     /// <inheritdoc />
     /// <remarks>The demo service draws a simple desktop: a colored background, two windows and a taskbar.</remarks>

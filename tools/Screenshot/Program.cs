@@ -27,7 +27,7 @@ public static class Program
         var app = new App();
         app.InitializeComponent();
 
-        var vm = new MainViewModel(_ => new DemoHyperVService());
+        var vm = new MainViewModel(c => new DemoHyperVService(c));
         var window = new MainWindow(vm)
         {
             WindowStartupLocation = WindowStartupLocation.Manual,
@@ -39,7 +39,10 @@ public static class Program
             ShowActivated = false,
         };
         window.Show();
-        vm.ConnectAsync(HostConnection.Local).GetAwaiter().GetResult();
+        Wait(vm.LoadHostsAsync());
+        Wait(vm.ConnectAsync(new HostConnection("hv-lab-02")));
+        Wait(vm.LoadHostsAsync("offline-03"));
+        vm.GoHomeCommand.Execute(null);
         Pump();
 
         vm.SelectedVm = vm.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu"));
@@ -56,6 +59,22 @@ public static class Program
         Render(window, Path.Combine(outDir, "vm-tab-saved.png"));
 
         window.Close();
+    }
+
+    /// <summary>
+    /// Runs the dispatcher until a task completes. The task continues on the dispatcher, so a plain wait would block it.
+    /// </summary>
+    /// <param name="task">The task.</param>
+    private static void Wait(Task task)
+    {
+        while (!task.IsCompleted)
+        {
+            var frame = new DispatcherFrame();
+            task.ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
+            Dispatcher.PushFrame(frame);
+        }
+
+        task.GetAwaiter().GetResult();
     }
 
     /// <summary>

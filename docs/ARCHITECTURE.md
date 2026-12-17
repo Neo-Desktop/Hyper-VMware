@@ -16,22 +16,27 @@ This document is written in ASD-STE100 Simplified Technical English.
 | Folder | Contents |
 |---|---|
 | `src/HyperVmware/Models` | Data records: `VirtualMachine` and `VmState`. |
-| `src/HyperVmware/Services` | Hypervisor access: `IHyperVService`, `WmiHyperVService`, `DemoHyperVService` and `HostConnection`. |
-| `src/HyperVmware/ViewModels` | `MainViewModel`, `VmItemViewModel`, `HomeTabViewModel` and the MVVM helpers. |
+| `src/HyperVmware/Services` | Hypervisor access: `IHyperVService`, `WmiHyperVService`, `DemoHyperVService` and `HostConnection`. `Services/Hosts` has the saved host list, the credential stores and the retry back-off. |
+| `src/HyperVmware/ViewModels` | `MainViewModel`, `HostViewModel`, `VmItemViewModel`, `HomeTabViewModel`, `CollectionMerger` and the MVVM helpers. |
 | `src/HyperVmware/Consoles` | Live consoles: `VmConsoleBase`, `RdpVmConsole`, `ThumbnailVmConsole`, the console factories and the `.rdp` file builder. |
 | `src/HyperVmware/Views` | Dialogs and windows, for example `ConnectDialog`, `RemoteAccessDialog` and `FullScreenWindow`. |
 | `src/HyperVmware/Converters` | WPF value converters. |
 | `src/HyperVmware/Themes` | `Workstation.xaml`: colors and styles. |
 | `docs` | Documentation. |
+| `tests/HyperVmware.Hosts.Tests` | Unit tests for the multi-host parts that do not need WPF. They run on Windows and Linux. |
+| `bench/HyperVmware.Benchmarks` | Synthetic benchmarks. Not in the solution. |
 | `tools/Screenshot` | A tool that renders the main window in demo mode to PNG files. Run it on Windows: `dotnet run --project tools/Screenshot -- <folder>`. |
 
 ## 3. Data flow
 
 1. `App` reads the command line. It makes a service factory: `DemoHyperVService` with `--demo`, otherwise `WmiHyperVService`.
-2. `App` makes `MainViewModel` and `MainWindow`, then calls `MainViewModel.ConnectAsync`.
-3. `MainViewModel.ConnectAsync` makes a service, connects, and reads the first list. If a step fails, the old connection stays.
-4. A `DispatcherTimer` calls `MainViewModel.RefreshAsync` each 5 seconds.
-5. `MainViewModel.ApplyList` merges the new list into `VirtualMachines`. It updates existing items in place. Thus, the selection and the open tabs stay the same.
+2. `App` makes `MainViewModel` and `MainWindow`, then calls `MainViewModel.LoadHostsAsync`.
+3. `LoadHostsAsync` reads the saved host list, makes one `HostViewModel` for each host, and connects all of them at the same time.
+4. A `DispatcherTimer` calls `MainViewModel.RefreshAsync` each 5 seconds. It refreshes all hosts at the same time.
+5. Each `HostViewModel` merges its new list into its own `VirtualMachines` with `CollectionMerger`. It updates existing items in place. Thus, the selection and the open tabs stay the same.
+6. `MainViewModel` merges the lists of all hosts into its `VirtualMachines` (the Home list).
+
+For the details, see section 9.
 
 ## 4. WMI queries
 
@@ -50,7 +55,7 @@ The service connects the settings to a virtual machine with the `InstanceID` val
 
 `WmiHyperVService.GetThumbnailAsync` calls `Msvm_VirtualSystemManagementService.GetVirtualSystemThumbnailImage` with the realized `Msvm_VirtualSystemSettingData` of the virtual machine. The result is raw RGB 565 pixels. `ScreenshotStore.ToBitmap` changes them to a WPF `Bgr565` bitmap.
 
-`MainViewModel.UpdateScreenshotsAsync` runs after each refresh:
+`HostViewModel.UpdateScreenshotsAsync` runs after each refresh of its host:
 
 | State | Action |
 |---|---|
@@ -71,7 +76,7 @@ The service connects the settings to a virtual machine with the `InstanceID` val
 
 The application calls the scriptable members of the ActiveX control through `dynamic` (IDispatch). It calls the non-scriptable members through the `IMsRdpClientNonScriptable3` and `IMsRdpExtendedSettings` declarations in `RdpInterop.cs`. Thus, the build does not need a COM reference or generated interop assemblies. The slot order in `RdpInterop.cs` comes from the mstscax.dll type library.
 
-`MainViewModel.UpdateConsoles` runs after each refresh and when a tab opens. A virtual machine has a console only when it is running and its tab is open. When the console disconnects without an error (for example, the guest restarts), the next refresh connects it again.
+`HostViewModel.UpdateConsoles` runs after each refresh of its host and when a tab opens. A virtual machine has a console only when it is running and its tab is open. When the console disconnects without an error (for example, the guest restarts), the next refresh connects it again.
 
 `RemoteConsoleFile` makes an `.rdp` file with `server port:i:2179` and `pcb:s:<vm id>`, so that other computers can connect to the console.
 
@@ -89,7 +94,7 @@ The service changes WMI errors to `HyperVServiceException`. The message tells th
 
 | Part | Implementation |
 |---|---|
-| Library | A `TreeView` with one host node. The node uses a `ListCollectionView` of `VirtualMachines`, so the search filter does not change the Home list. |
+| Library | A `TreeView` bound to `MainViewModel.Hosts`, with a `HierarchicalDataTemplate` for each host. Each host node uses the `LibraryItems` view (a `ListCollectionView`) of its host, so the search filter does not change the Home list. |
 | Tabs | A `TabControl` bound to `MainViewModel.Tabs`. Item 0 is `HomeTabViewModel`. Other items are `VmItemViewModel`. Implicit `DataTemplate` items select the content for each type. |
 | Home tab | Start tiles and a `ListView` with a `GridView`. When the list size changes, the Name column gets the width that the other columns do not use. Thus, the list does not scroll horizontally. |
 | Virtual machine tab | A summary page: actions, devices, description, console area and details. |
@@ -98,9 +103,31 @@ The service changes WMI errors to `HyperVServiceException`. The message tells th
 
 1. Add the method to `IHyperVService`.
 2. Add the method to `WmiHyperVService` and to `DemoHyperVService`. The demo service must give sample data, so that the UI works without Hyper-V.
-3. Add a command to `MainViewModel` or `VmItemViewModel`.
+3. Add a command to `MainViewModel` or `VmItemViewModel`. Use the service of the host of the virtual machine (`vm.Host.Service`), or `MainViewModel.Service` (the service of the current host). Do not keep one service for the application.
 4. Bind the command in `MainWindow.xaml`.
 
 ## 8. Build check
 
-The GitHub Actions workflow `.github/workflows/build.yml` builds the solution on Windows for each push and pull request.
+The GitHub Actions workflow `.github/workflows/build.yml` builds the solution on Windows and runs the test projects of the solution. A push to main always runs. A pull request that changes only documentation does not run.
+
+## 9. Multiple hosts
+
+| Class | Function |
+|---|---|
+| `HostConnection` | The host name and the credentials. `Key` is the identity of the host in the list: "." for this computer (all local names), else the name in lower case. `ToString` does not show the password. |
+| `HostViewModel` | One host. It owns the service, the virtual machines, the screenshots and the consoles of the host. It has a state: Connecting, Connected, Error or Disconnected. |
+| `IHostOwner` | The interface that `MainViewModel` gives to each host: open tabs, selection, removed virtual machines and host changes. |
+| `MainViewModel` | The host list, the list of all virtual machines, the tabs and the status. `CurrentHost` is the host of the open tab, else of the selected virtual machine, else the selected host node. `Service` and `Connection` come from `CurrentHost`. |
+| `CollectionMerger` | The generic list merge. It is O(n) when the order does not change. |
+| `RetryBackoff` | The wait before the next try of a failed host: 10 seconds, doubled after each failure, to a maximum of 5 minutes. |
+| `HostListStore` | Reads and writes `hosts.json`: host names and user names only. |
+| `ICredentialStore` | Keeps passwords. `WindowsCredentialStore` uses the Windows Credential Manager (`CredReadW`, `CredWriteW`, `CredDeleteW`). `MemoryCredentialStore` is for the demo mode and the tests. |
+
+Rules:
+
+- A host refreshes only when it is not busy. Thus, a slow host does not get two reads at the same time. The other hosts do not wait for it.
+- When a read fails, the host keeps its virtual machines and its tabs, and goes to the Error state. When the retry wait is complete, the next refresh connects again.
+- `MainViewModel.ConnectAsync` adds a new host only when the connection is good. For a host that is in the list, it connects again with the new credentials. If that fails, the host keeps its old connection.
+- Each `VmItemViewModel` has a `Host`. A tab, a console and a dialog use the host of their virtual machine.
+
+For the user procedures, the saved data and the benchmark results, see [REMOTE-HOSTS.md](REMOTE-HOSTS.md).

@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
 using System.Windows.Input;
 using HyperVmware.ViewModels;
 using HyperVmware.Views;
@@ -15,7 +14,6 @@ namespace HyperVmware;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel;
-    private readonly ListCollectionView _libraryView;
     private GridLength _libraryWidth = new(250);
 
     /// <summary>
@@ -28,10 +26,6 @@ public partial class MainWindow : Window
 
         _viewModel = viewModel;
         DataContext = viewModel;
-
-        // The library has its own view of the list, so that its search filter does not change the Home tab list.
-        _libraryView = new ListCollectionView(viewModel.VirtualMachines);
-        HostNode.ItemsSource = _libraryView;
 
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         Closing += (_, _) => viewModel.Shutdown();
@@ -71,27 +65,17 @@ public partial class MainWindow : Window
     {
         if (e.NewValue is VmItemViewModel vm)
         {
+            _viewModel.SelectedHost = null;
             _viewModel.SelectedVm = vm;
             _viewModel.OpenVmCommand.Execute(vm);
         }
-        else if (e.NewValue is not null)
+        else if (e.NewValue is HostViewModel host)
         {
-            // The host node is selected.
+            // A host node is selected. The host commands now use this host.
+            _viewModel.SelectedVm = null;
+            _viewModel.SelectedHost = host;
             _viewModel.GoHomeCommand.Execute(null);
         }
-    }
-
-    /// <summary>
-    /// Filters the library tree by the search text. The filter ignores case.
-    /// </summary>
-    /// <param name="sender">The search box.</param>
-    /// <param name="e">Not used.</param>
-    private void OnLibrarySearchChanged(object sender, TextChangedEventArgs e)
-    {
-        string text = LibrarySearch.Text.Trim();
-        _libraryView.Filter = text.Length == 0
-            ? null
-            : item => item is VmItemViewModel vm && vm.Name.Contains(text, StringComparison.CurrentCultureIgnoreCase);
     }
 
     /// <summary>
@@ -155,6 +139,18 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Shows the "Connect to Server" dialog with the name and the user of a host node, so that the user can
+    /// connect to the host with other credentials.
+    /// </summary>
+    /// <param name="sender">The menu item of the host node.</param>
+    /// <param name="e">Not used.</param>
+    private void OnConnectAsClick(object sender, RoutedEventArgs e)
+    {
+        HostViewModel? host = (sender as FrameworkElement)?.DataContext as HostViewModel ?? _viewModel.CurrentHost;
+        new ConnectDialog(_viewModel, host?.Connection) { Owner = this }.ShowDialog();
+    }
+
+    /// <summary>
     /// Shows the "Remote Console Access" dialog for a virtual machine: the one of the clicked link,
     /// or else the selected one.
     /// </summary>
@@ -163,12 +159,12 @@ public partial class MainWindow : Window
     private void OnRemoteAccessClick(object sender, RoutedEventArgs e)
     {
         VmItemViewModel? vm = (sender as FrameworkElement)?.DataContext as VmItemViewModel ?? _viewModel.SelectedVm;
-        if (vm is null || _viewModel.Connection is null)
+        if (vm?.Host is not { } host)
         {
             return;
         }
 
-        new RemoteAccessDialog(vm, _viewModel.Connection) { Owner = this }.ShowDialog();
+        new RemoteAccessDialog(vm, host.Connection) { Owner = this }.ShowDialog();
     }
 
     /// <summary>
