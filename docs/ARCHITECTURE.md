@@ -132,9 +132,15 @@ The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions C
 |---|---|---|
 | `build.yml` | Each push to main, and each pull request that changes more than documentation | Builds the solution, runs the `HyperVmware.Tests` unit tests on Windows, and uploads demo screenshots. |
 | `guest-additions.yml` | Pull requests that change the Guest Additions, and each push to main | Runs the ISO tests, the ISO tool, ShellCheck and PSScriptAnalyzer. |
-| `release.yml` | Each published release, or by hand | Writes the Guest Additions ISO and its checksum, and attaches them to the release. |
 | `test.yml` | Pull requests that change `src/HyperVmware/Networking` or its tests, and each push to main | Runs the `Networking` unit tests on Linux. |
 | `library-tests.yml` | Pull requests that change `src/HyperVmware/Library` or its tests, and each push to main | Runs the library unit tests on Linux. |
+| `usb.yml` | Pull requests that change `src/HyperVmware.Usb` or its tests, and each push to main | Runs the USB unit tests on Linux. |
+| `all-tests.yml` | Called by `nightly.yml` and `release.yml` | Calls all the workflows above. |
+| `package.yml` | Called by `nightly.yml` and `release.yml`, pull requests that change the packaging, or by hand | Builds the application zip files and the Guest Additions ISO, and publishes them as a release. |
+| `nightly.yml` | Each day at 06:00 UTC when `main` has new commits, or by hand | Replaces the prerelease `nightly`. |
+| `release.yml` | Each pushed version tag (`v1.2.0`), or by hand | Publishes the release of the tag. |
+
+For the release process, see [RELEASES.md](RELEASES.md).
 
 ## 11. Virtual machine settings
 

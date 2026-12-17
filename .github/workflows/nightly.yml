@@ -1,0 +1,60 @@
+name: nightly
+
+# Each night, builds main and replaces the rolling prerelease "nightly" on the Releases page.
+# The run stops early when main has no new commits since the last nightly build.
+# Run it by hand on main to build a new nightly release at once.
+on:
+  schedule:
+    # 06:00 UTC each day. GitHub can start scheduled runs some minutes late.
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: nightly
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Find new commits
+    runs-on: ubuntu-latest
+    outputs:
+      build: ${{ steps.compare.outputs.build }}
+      date: ${{ steps.compare.outputs.date }}
+    steps:
+      - id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "date=$(date -u +%Y%m%d)" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Nightly builds come only from main. Select main in 'Use workflow from'."
+            exit 1
+          fi
+          # The commit of the current nightly tag. It is empty before the first nightly build.
+          last=$(gh api "repos/$GITHUB_REPOSITORY/commits/nightly" --jq .sha 2> /dev/null) || last=""
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ] || [ "$last" != "$GITHUB_SHA" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::No new commits since the last nightly build ($last)."
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  tests:
+    needs: check
+    if: needs.check.outputs.build == 'true'
+    uses: ./.github/workflows/all-tests.yml
+
+  package:
+    needs: [check, tests]
+    permissions:
+      contents: write
+    uses: ./.github/workflows/package.yml
+    secrets: inherit
+    with:
+      label: nightly-${{ needs.check.outputs.date }}
+      version-suffix: nightly.${{ needs.check.outputs.date }}
+      release-tag: nightly
+      nightly: true

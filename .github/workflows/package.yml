@@ -1,0 +1,169 @@
+name: package
+
+# Builds the release files and, when the caller gives a tag, publishes them as a GitHub release.
+#   - HyperVmware-<label>-win-x64.zip and HyperVmware-<label>-win-arm64.zip: the application as one
+#     self-contained file. The .NET runtime is not necessary on the target computer.
+#   - HyperVmware-GuestAdditions-<label>.iso and its .sha256 file.
+#   - SHA256SUMS.txt: the SHA-256 checksums of all files (publish only).
+#
+# nightly.yml and release.yml call this workflow after the full test suite.
+# Run it by hand to get the files as workflow artifacts without a release.
+# A pull request runs it only when the packaging changes. It then builds the files, but does not publish them.
+#
+# Older Windows guests need Microsoft's integration services from vmguest.iso. These files are not in the
+# repository. The ISO job downloads vmguest.iso from the URL in .github/legacy-windows.env.
+# The repository secret VMGUEST_ISO_URL, when set, replaces that URL. Callers pass it with "secrets: inherit".
+on:
+  workflow_call:
+    inputs:
+      label:
+        description: The text in the file names, for example v1.2.0 or nightly-20261217.
+        type: string
+        required: true
+      version:
+        description: The MSBuild Version, for example 1.2.0. Empty keeps VersionPrefix from Directory.Build.props.
+        type: string
+        default: ''
+      version-suffix:
+        description: The MSBuild VersionSuffix, for example nightly.20261217. Empty gives no suffix.
+        type: string
+        default: ''
+      release-tag:
+        description: The tag of the GitHub release to publish. Empty publishes no release.
+        type: string
+        default: ''
+      nightly:
+        description: True replaces the rolling prerelease of release-tag, and moves its tag to this commit.
+        type: boolean
+        default: false
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/workflows/package.yml
+      - .github/workflows/nightly.yml
+      - .github/workflows/release.yml
+      - Directory.Build.props
+
+permissions:
+  contents: read
+
+env:
+  # A manual run or a pull request has no inputs. It uses the run number in the file names.
+  LABEL: ${{ inputs.label || format('dev-{0}', github.run_number) }}
+
+jobs:
+  app:
+    name: App (${{ matrix.rid }})
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        rid: [win-x64, win-arm64]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Publish
+        shell: pwsh
+        env:
+          RID: ${{ matrix.rid }}
+          VERSION: ${{ inputs.version }}
+          VERSION_SUFFIX: ${{ inputs.version-suffix }}
+        run: |
+          $properties = @()
+          if ($env:VERSION) { $properties += "-p:Version=$env:VERSION" }
+          if ($env:VERSION_SUFFIX) { $properties += "-p:VersionSuffix=$env:VERSION_SUFFIX" }
+          # WPF does not support trimming. Compression makes the file approximately half the size.
+          dotnet publish src/HyperVmware -c Release -r $env:RID --self-contained `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true -p:DebugType=embedded `
+            -o publish @properties
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path publish/* -DestinationPath "dist/HyperVmware-$env:LABEL-$env:RID.zip"
+          Get-ChildItem dist | Format-Table Name, Length
+      - uses: actions/upload-artifact@v7
+        with:
+          name: app-${{ matrix.rid }}
+          path: dist/
+          if-no-files-found: error
+
+  guest-additions-iso:
+    name: Guest Additions ISO
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Get vmguest.iso
+        env:
+          SECRET_URL: ${{ secrets.VMGUEST_ISO_URL }}
+        run: |
+          . .github/legacy-windows.env
+          url="${SECRET_URL:-$VMGUEST_ISO_URL}"
+          if [ -z "$url" ]; then
+            echo "::notice::No vmguest.iso URL. The ISO does not contain the legacy Windows files."
+            exit 0
+          fi
+          mkdir -p "$RUNNER_TEMP/vmguest"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/vmguest/vmguest.iso" "$url"
+          sha256sum "$RUNNER_TEMP/vmguest/vmguest.iso"
+      - name: Build ISO
+        run: |
+          legacy=()
+          if [ -f "$RUNNER_TEMP/vmguest/vmguest.iso" ]; then
+            legacy=(--legacy "$RUNNER_TEMP/vmguest/vmguest.iso")
+          fi
+          dotnet run --project tools/GuestAdditionsIso -c Release -- \
+            --output dist --name "HyperVmware-GuestAdditions-${LABEL}.iso" "${legacy[@]}"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: guest-additions-iso
+          path: dist/
+          if-no-files-found: error
+
+  publish:
+    name: Publish ${{ inputs.release-tag }}
+    if: inputs.release-tag != ''
+    needs: [app, guest-additions-iso]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.release-tag }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Write checksums
+        working-directory: dist
+        run: |
+          find . -maxdepth 1 -type f ! -name '*.sha256' -printf '%f\n' | sort | xargs sha256sum -- > "$RUNNER_TEMP/SHA256SUMS.txt"
+          mv "$RUNNER_TEMP/SHA256SUMS.txt" .
+          cat SHA256SUMS.txt
+      - name: Replace the nightly prerelease
+        if: inputs.nightly
+        env:
+          VERSION: ${{ inputs.version-suffix }}
+        run: |
+          # Delete the previous nightly release and its tag. The first nightly run has none.
+          gh release delete "$TAG" --cleanup-tag --yes || true
+          gh release create "$TAG" dist/* --target "$GITHUB_SHA" --prerelease \
+            --title "Nightly build (${VERSION})" \
+            --notes "Automatic build of commit ${GITHUB_SHA} on main. It is not tested as a release. Each nightly build replaces the previous one."
+      - name: Create or update the release
+        if: ${{ !inputs.nightly }}
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            # A release made on github.com also pushes its tag. Attach the files to that release.
+            gh release upload "$TAG" dist/* --clobber
+          else
+            flags=()
+            # A tag with a pre-release part, for example v1.2.0-rc.1, gives a prerelease.
+            if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
+            gh release create "$TAG" dist/* --verify-tag --generate-notes --title "$TAG" "${flags[@]}"
+          fi
