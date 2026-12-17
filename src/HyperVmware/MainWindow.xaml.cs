@@ -168,7 +168,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        new RemoteAccessDialog(vm, _viewModel.Connection) { Owner = this }.ShowDialog();
+        new RemoteAccessDialog(vm, _viewModel.Connection, _viewModel.Vnc) { Owner = this }.ShowDialog();
     }
 
     /// <summary>

@@ -19,6 +19,8 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `src/HyperVmware/Services` | Hypervisor access: `IHyperVService`, `WmiHyperVService`, `DemoHyperVService` and `HostConnection`. |
 | `src/HyperVmware/ViewModels` | `MainViewModel`, `VmItemViewModel`, `HomeTabViewModel` and the MVVM helpers. |
 | `src/HyperVmware/Consoles` | Live consoles: `VmConsoleBase`, `RdpVmConsole`, `ThumbnailVmConsole`, the console factories and the `.rdp` file builder. |
+| `src/HyperVmware/Vnc` | The VNC (RFB) server: `VncServer`, `RfbClientSession`, `VmFrameSource`, `VncAuth`, `RfbPixelFormat`, `KeysymMap`, `VncSettingsStore` and `VncManager`. |
+| `tests/HyperVmware.Tests` | xUnit tests. The VNC tests start a real server on the loopback address with the demo services. |
 | `src/HyperVmware/Views` | Dialogs and windows, for example `ConnectDialog`, `RemoteAccessDialog` and `FullScreenWindow`. |
 | `src/HyperVmware/Converters` | WPF value converters. |
 | `src/HyperVmware/Themes` | `Workstation.xaml`: colors and styles. |
@@ -75,6 +77,22 @@ The application calls the scriptable members of the ActiveX control through `dyn
 
 `RemoteConsoleFile` makes an `.rdp` file with `server port:i:2179` and `pcb:s:<vm id>`, so that other computers can connect to the console.
 
+## 4.3 VNC server
+
+| Class | Function |
+|---|---|
+| `VncManager` | Starts the saved VNC servers when a host connects, and applies new settings from the Remote Console Access dialog. |
+| `VncSettingsStore` | Keeps the settings in `%LOCALAPPDATA%\HyperVmware\vnc.json`. The passwords are encrypted with DPAPI for the current user. |
+| `VncServer` | Listens on one TCP port for one virtual machine. It runs one `RfbClientSession` for each client. |
+| `VmFrameSource` | Reads the display with `GetVirtualSystemThumbnailImage` at the real resolution (from `Msvm_VideoHead`), at most each 150 ms, only while clients are connected. It changes RGB 565 to 32-bit pixels with a 65536-entry lookup table. It publishes a frame only when the pixels change. All clients share the frames. |
+| `RfbClientSession` | RFB 3.3, 3.7 and 3.8 (RFC 6143). Security: VNC authentication (`VncAuth`, DES), or none when the server listens on the loopback address only and has no password. Encodings: Raw and Zlib (one zlib stream for each session), and the DesktopSize pseudo-encoding. An incremental request waits for a new frame, and the session sends only the 64 × 64 tiles that changed. Tiles that touch in a row become one rectangle. |
+| `IVmInputService` / `WmiVmInputService` | Sends input through `Msvm_Keyboard.PressKey` and `ReleaseKey` (virtual-key codes), and `Msvm_SyntheticMouse` (or `Msvm_Ps2Mouse`) `SetAbsolutePosition`, `SetButtonState` and `SetScrollPosition`. It keeps the device objects of each virtual machine. Input calls run one at a time, in order. |
+| `KeysymMap` | Changes X11 keysyms to virtual-key codes. Characters that are not letters or digits use the keyboard layout of the host (`VkKeyScanW`). |
+
+Each session queues the input events. When a pointer move follows another move with the same buttons, the session drops the first move. Thus, a slow host does not fall behind the client.
+
+`WmiHyperVService.GetThumbnailAsync` keeps the management service object and the settings path of each virtual machine, so that each frame needs one WMI call.
+
 ## 5. Connection
 
 `WmiHyperVService.ConnectAsync` uses these WMI options:
@@ -103,4 +121,4 @@ The service changes WMI errors to `HyperVServiceException`. The message tells th
 
 ## 8. Build check
 
-The GitHub Actions workflow `.github/workflows/build.yml` builds the solution on Windows for each push and pull request.
+The GitHub Actions workflow `.github/workflows/build.yml` builds the solution and runs the tests on Windows for each push and pull request.

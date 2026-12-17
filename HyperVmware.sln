@@ -5,6 +5,8 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "HyperVmware", "src\HyperVmware\HyperVmware.csproj", "{6F1D3C1E-2B7A-4E43-9B53-0B8A7C1E5A11}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "HyperVmware.Tests", "tests\HyperVmware.Tests\HyperVmware.Tests.csproj", "{3C7E1A52-8D4B-4F0E-A1C2-5B6D7E8F9A01}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,5 +17,9 @@ Global
 		{6F1D3C1E-2B7A-4E43-9B53-0B8A7C1E5A11}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6F1D3C1E-2B7A-4E43-9B53-0B8A7C1E5A11}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6F1D3C1E-2B7A-4E43-9B53-0B8A7C1E5A11}.Release|Any CPU.Build.0 = Release|Any CPU
+		{3C7E1A52-8D4B-4F0E-A1C2-5B6D7E8F9A01}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{3C7E1A52-8D4B-4F0E-A1C2-5B6D7E8F9A01}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{3C7E1A52-8D4B-4F0E-A1C2-5B6D7E8F9A01}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{3C7E1A52-8D4B-4F0E-A1C2-5B6D7E8F9A01}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

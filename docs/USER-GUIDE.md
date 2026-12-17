@@ -112,19 +112,41 @@ The console uses the same connection as the Hyper-V Virtual Machine Connection t
 
 Sign in with an account that has Hyper-V permissions on the host. The host firewall must let TCP port 2179 through.
 
-### 4.6 Close a virtual machine tab
+### 4.6 Connect to a console with VNC
+
+Hyper-VMware has a VNC server for each virtual machine, as the VMware "Remote Display" setting. Any VNC client (for example TigerVNC, RealVNC or TightVNC) can show the console and send the keyboard and the mouse.
+
+1. Select the virtual machine.
+2. Click VM > Remote Console Access.
+3. Under VNC, select "Enable VNC access to this virtual machine".
+4. Type the port. The first port is 5900. Each virtual machine needs a different port.
+5. Type a password. VNC uses the first 8 characters only.
+6. To use an SSH tunnel only, select "Listen on this computer only".
+7. Click Apply. The status shows the port and the number of connected clients.
+
+On the other computer, connect the VNC client to `<host>:<port>`.
+
+Read these limits:
+
+- The VNC server runs in Hyper-VMware. It stops when you close Hyper-VMware, and it starts again when you open Hyper-VMware and connect to the same host.
+- The display updates about 6 times each second. It is slower than the live console.
+- The clipboard is not available through VNC.
+- VNC passwords are weak. Use VNC on a trusted network only, or through a VPN or an SSH tunnel.
+- The Windows firewall must let the port through.
+
+### 4.7 Close a virtual machine tab
 
 1. Click the X on the tab.
 
 You cannot close the Home tab.
 
-### 4.7 Find a virtual machine in the library
+### 4.8 Find a virtual machine in the library
 
 1. Type part of the name in the search box at the top of the library.
 
 The library shows only the virtual machines with names that contain the text. The Home list does not change.
 
-### 4.8 Connect to a remote host
+### 4.9 Connect to a remote host
 
 1. Click File > Connect to Server. You can also click the "Connect to a Remote Server" tile on the Home tab.
 2. Type the server name.
@@ -133,11 +155,11 @@ The library shows only the virtual machines with names that contain the text. Th
 
 If the connection is good, the dialog closes and the application shows the virtual machines of the new host. If the connection fails, the dialog shows the error. The old connection stays.
 
-### 4.9 Refresh the list
+### 4.10 Refresh the list
 
 1. Push F5, or click the refresh button on the toolbar.
 
-### 4.10 Show or hide the library
+### 4.11 Show or hide the library
 
 1. Push F9, or click View > Library.
 
@@ -153,5 +175,4 @@ If the connection is good, the dialog closes and the application shows the virtu
 
 - Power control (power on, suspend, power off, restart) is not available.
 - Settings and snapshots are not available.
-- VNC access to the console is not available.
 - The guest operating system name is not shown.

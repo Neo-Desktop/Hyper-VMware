@@ -40,9 +40,44 @@
             (the "Hyper-V" rule group). Use the Windows Remote Desktop client (mstsc), or FreeRDP with the /vmconnect option.
         </TextBlock>
 
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
             <Button Content="_Save .rdp File..." Padding="10,2" Click="OnSaveClick" Margin="0,0,8,0" />
-            <Button Content="_Copy VM ID" Padding="10,2" Click="OnCopyClick" Margin="0,0,8,0" />
+            <Button Content="_Copy VM ID" Padding="10,2" Click="OnCopyClick" />
+        </StackPanel>
+
+        <!-- VNC, as the VMware "Remote Display" setting. -->
+        <TextBlock Text="VNC" Style="{StaticResource SectionHeader}" />
+        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+            <StackPanel x:Name="VncPanel">
+                <CheckBox x:Name="VncEnabledBox" Content="_Enable VNC access to this virtual machine" />
+                <Grid Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="110" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition />
+                        <RowDefinition />
+                    </Grid.RowDefinitions>
+                    <Label Grid.Row="0" Content="P_ort:" Target="{Binding ElementName=VncPortBox}" Padding="0,4" />
+                    <TextBox Grid.Row="0" Grid.Column="1" x:Name="VncPortBox" Width="80" HorizontalAlignment="Left" Margin="0,2" />
+                    <Label Grid.Row="1" Content="Pass_word:" Target="{Binding ElementName=VncPasswordBox}" Padding="0,4" />
+                    <PasswordBox Grid.Row="1" Grid.Column="1" x:Name="VncPasswordBox" Width="160" HorizontalAlignment="Left" Margin="0,2"
+                                 ToolTip="VNC uses the first 8 characters only." />
+                </Grid>
+                <CheckBox x:Name="VncLocalBox" Margin="0,6,0,0" Content="Listen on this computer only (for an SSH tunnel)" />
+                <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource SubtleTextBrush}">
+                    The VNC server runs in Hyper-VMware, so it stops when Hyper-VMware closes. VNC passwords are weak: use VNC on a
+                    trusted network only. The Windows firewall must let the port through.
+                </TextBlock>
+                <DockPanel Margin="0,8,0,0">
+                    <Button DockPanel.Dock="Right" Content="_Apply" Width="84" Click="OnVncApplyClick" />
+                    <TextBlock x:Name="VncStatus" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+                </DockPanel>
+            </StackPanel>
+        </Border>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Content="Close" Width="84" IsCancel="True" IsDefault="True" />
         </StackPanel>
     </StackPanel>

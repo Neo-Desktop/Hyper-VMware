@@ -33,7 +33,10 @@ public partial class App : Application
             : c => new WmiHyperVService(c);
 
         IConsoleFactory consoles = demo ? new ThumbnailConsoleFactory() : new RdpConsoleFactory();
-        var viewModel = new MainViewModel(factory, consoleFactory: consoles);
+        Func<HostConnection, IVmInputService> inputs = demo
+            ? _ => new DemoVmInputService()
+            : c => new WmiVmInputService(c);
+        var viewModel = new MainViewModel(factory, consoleFactory: consoles, inputFactory: inputs);
         var window = new MainWindow(viewModel);
         MainWindow = window;
         window.Show();
