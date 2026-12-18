@@ -182,6 +182,7 @@ The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions C
 | `display-tests.yml` | Pull requests that change `src/HyperVmware/Displays` or its tests, and each push to main | Runs the `Displays` unit tests on Linux. |
 | `easy-install.yml` | Pull requests that change `src/HyperVmware.EasyInstall` or its tests, and each push to main | Runs the Easy Install tests on Linux. |
 | `library-tests.yml` | Pull requests that change `src/HyperVmware/Library` or its tests, and each push to main | Runs the library unit tests on Linux. |
+| `manage-tests.yml` | Pull requests that change `src/HyperVmware/Manage` or its tests, and each push to main | Runs the rename and delete rule tests on Linux. |
 | `hosts-tests.yml` | Pull requests that change the multi-host logic (`HostConnection`, `Services/Hosts`, `CollectionMerger`) or its tests, and each push to main | Runs the multi-host unit tests on Linux. |
 | `usb.yml` | Pull requests that change `src/HyperVmware.Usb` or its tests, and each push to main | Runs the USB unit tests on Linux. |
 | `all-tests.yml` | Called by `nightly.yml` and `release.yml` | Calls all the test workflows above, `hosts-tests.yml` included. |
@@ -263,3 +264,14 @@ For the user procedures, the saved data and the benchmark results, see [REMOTE-H
 - `WmiVmPowerService` calls `Msvm_ComputerSystem.RequestStateChange` (2 = running, 3 = off, 6 = saved, 11 = reset). For a shut down of the guest, it calls `Msvm_ShutdownComponent.InitiateShutdown`.
 - `DemoVmPowerService` sets the new state in `DemoHyperVService`, so that demo mode shows the change at the next refresh.
 - `MainWindow.PowerCommand` is one routed command. Its parameter is the `VmPowerAction`. The toolbar, the VM > Power menu and the power link use it.
+
+## 18. Rename, delete and the context menu
+
+- `VmManageRules` and `VmDiskCleanupPlan` (in `Manage`) have the pure rules: the states that accept Delete from Disk, the name check, and the choice of the disks to delete. They do not use WPF, so `HyperVmware.Manage.Tests` runs them on Linux.
+- `IVmManageService` has `RenameAsync` and `DeleteAsync`. `VmManageServiceBase` checks the arguments through `ServiceGuard`. `WmiVmManageService` and `DemoVmManageService` do the work.
+- `MainWindow.RenameVmCommand` and `MainWindow.DeleteVmCommand` are routed commands. The context menu, VM > Manage, the keys F2 and Delete in the library and the Home list, and the tab link use them.
+- `RunVmOperationAsync` runs one power, rename or delete operation at a time for each virtual machine, shows the error and refreshes the list.
+- `HostServiceCache<T>` keeps the power service and the snapshot service of the last host.
+- The context menu sets its command target to the clicked item, so that `TargetVm` gives the clicked virtual machine.
+
+For the procedures and the WMI calls, see [MANAGE-VMS.md](MANAGE-VMS.md).

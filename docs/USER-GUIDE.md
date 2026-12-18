@@ -239,7 +239,7 @@ A linked clone is fast and small, but it needs the source and its snapshot. A fu
 
 ### 4.22 Power on, suspend or power off a virtual machine
 
-Use the toolbar, the VM > Power menu or the power link on the virtual machine tab. The command applies to the virtual machine of the open tab. On the Home tab, it applies to the selected virtual machine.
+Use the toolbar, the VM > Power menu, the Power submenu of the context menu or the power link on the virtual machine tab. The command applies to the virtual machine of the open tab. On the Home tab, it applies to the selected virtual machine. In the context menu, it applies to the virtual machine that you right-clicked.
 
 | Command | Toolbar | Function | Available when the virtual machine is |
 |---|---|---|---|
@@ -252,6 +252,13 @@ Use the toolbar, the VM > Power menu or the power link on the virtual machine ta
 Power Off and Reset do not shut down the guest operating system. Unsaved data in the guest is lost. The application asks you to confirm these commands.
 
 During a state change (for example "Starting" or "Saving"), the commands are not available. The list refreshes after each command.
+
+### 4.23 Rename or delete a virtual machine
+
+- To rename a virtual machine, select it in the library or in the Home list and push F2. You can also use the context menu, VM > Manage > Rename, or the link on its tab.
+- To delete a virtual machine and its disks, turn it off or suspend it, select it and push Delete. You can also use the context menu or VM > Manage > Delete from Disk. You cannot undo this operation. Disks that another virtual machine uses, for example the parent disk of a linked clone, are kept.
+
+Right-click a virtual machine to see all its commands: Power, Snapshot, Move to Folder, Edit Tags, Rename, Manage (Clone and Delete from Disk), Remote Console Access and Settings. For the details, see [MANAGE-VMS.md](MANAGE-VMS.md).
 
 ## 5. Troubleshooting
 

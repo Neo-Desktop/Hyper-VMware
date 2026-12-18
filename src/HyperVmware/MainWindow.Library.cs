@@ -100,12 +100,19 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Gives a new name to the selected folder when the user pushes F2, and deletes it when the user pushes Delete.
+    /// Gives a new name to the selected folder or virtual machine when the user pushes F2, and deletes it when the user pushes Delete.
+    /// A virtual machine is deleted from the disk after a confirmation.
     /// </summary>
     /// <param name="sender">The library tree.</param>
     /// <param name="e">The key data.</param>
     private void OnLibraryTreeKeyDown(object sender, KeyEventArgs e)
     {
+        if (LibraryTree.SelectedItem is VmItemViewModel && e.OriginalSource is IInputElement source && TryRunVmKey(e.Key, source))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (LibraryTree.SelectedItem is not FolderNodeViewModel folder || _viewModel.Library.For(folder) is not { } library)
         {
             return;
@@ -154,13 +161,15 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Gives the virtual machine for a menu item or a link: its data item, or else the selected virtual machine.
+    /// Gives the virtual machine for a menu item, a link or a command source: its data item, or else the virtual machine
+    /// of the open tab, or else the selected virtual machine. A command of the virtual machine context menu starts at the
+    /// library or list item that was clicked (see <see cref="OnVmContextMenuOpened"/>), so its data item is that virtual machine.
     /// </summary>
-    /// <param name="sender">The menu item or the link.</param>
+    /// <param name="source">The menu item, the link or the source element of a command. Can be null.</param>
     /// <returns>The virtual machine, or null when there is none.</returns>
-    private VmItemViewModel? TargetVm(object sender)
+    private VmItemViewModel? TargetVm(object? source)
     {
-        return (sender as FrameworkElement)?.DataContext as VmItemViewModel ?? _viewModel.SelectedVm;
+        return (source as FrameworkElement)?.DataContext as VmItemViewModel ?? _viewModel.ResolveTarget(null);
     }
 
     /// <summary>

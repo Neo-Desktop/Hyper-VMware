@@ -18,6 +18,8 @@
         <CommandBinding Command="{x:Static local:MainWindow.RevertSnapshotCommand}" Executed="OnRevertSnapshotExecuted" CanExecute="OnSnapshotCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.SnapshotManagerCommand}" Executed="OnSnapshotManagerExecuted" CanExecute="OnSnapshotCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.PowerCommand}" Executed="OnPowerCommandExecuted" CanExecute="OnPowerCommandCanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.RenameVmCommand}" Executed="OnRenameVmExecuted" CanExecute="OnManageCommandCanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.DeleteVmCommand}" Executed="OnDeleteVmExecuted" CanExecute="OnManageCommandCanExecute" />
         <CommandBinding Command="New" Executed="OnNewVmExecuted" />
     </Window.CommandBindings>
 
@@ -45,17 +47,42 @@
             </StackPanel>
         </DataTemplate>
 
-        <!-- Context menu of a virtual machine, in the library tree and in the Home list. -->
-        <ContextMenu x:Key="VmContextMenu">
+        <!--
+            Context menu of a virtual machine, in the library tree and in the Home list, as in VMware Workstation.
+            OnVmContextMenuOpened makes the commands start at the clicked item, so that they act on the clicked virtual machine.
+        -->
+        <ContextMenu x:Key="VmContextMenu" Opened="OnVmContextMenuOpened">
             <MenuItem Header="_Open" Click="OnOpenVmClick" />
+            <Separator />
+            <MenuItem Header="_Power">
+                <MenuItem Header="Power _On" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.PowerOn}" />
+                <MenuItem Header="_Shut Down Guest" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.ShutDown}" />
+                <MenuItem Header="S_uspend" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Suspend}" />
+                <Separator />
+                <MenuItem Header="Power O_ff" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.PowerOff}" />
+                <MenuItem Header="_Reset" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Reset}" />
+            </MenuItem>
+            <MenuItem Header="_Snapshot">
+                <MenuItem Header="_Take Snapshot..." Command="{x:Static local:MainWindow.TakeSnapshotCommand}" />
+                <MenuItem Header="_Revert to Snapshot" Command="{x:Static local:MainWindow.RevertSnapshotCommand}" />
+                <Separator />
+                <MenuItem Header="Snapshot _Manager..." Command="{x:Static local:MainWindow.SnapshotManagerCommand}" />
+            </MenuItem>
             <Separator />
             <MenuItem Header="_Move to Folder" SubmenuOpened="OnMoveToFolderSubmenuOpened">
                 <!-- The handler puts the folders here when the submenu opens. -->
                 <MenuItem Header="(no folders)" IsEnabled="False" />
             </MenuItem>
             <MenuItem Header="Edit _Tags..." Click="OnEditTagsClick" />
+            <MenuItem Header="Re_name..." Command="{x:Static local:MainWindow.RenameVmCommand}" InputGestureText="F2" />
             <Separator />
+            <MenuItem Header="M_anage">
+                <MenuItem Header="_Clone..." Click="OnCloneClick" />
+                <MenuItem Header="_Delete from Disk..." Command="{x:Static local:MainWindow.DeleteVmCommand}" InputGestureText="Del" />
+            </MenuItem>
             <MenuItem Header="_Remote Console Access..." Click="OnRemoteAccessClick" />
+            <Separator />
+            <MenuItem Header="S_ettings..." Click="OnVmSettingsClick" InputGestureText="Ctrl+D" />
         </ContextMenu>
 
         <!-- Context menu of the host node. -->
@@ -339,6 +366,12 @@
                                 <TextBlock Text="Clone this virtual machine..." />
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource LinkButton}" Command="{x:Static local:MainWindow.RenameVmCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8AC;" Margin="0,0,8,0" />
+                                <TextBlock Text="Rename this virtual machine..." />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource LinkButton}" Command="{x:Static local:MainWindow.SnapshotManagerCommand}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE722;" Margin="0,0,8,0" />
@@ -544,6 +577,8 @@
                 </MenuItem>
                 <MenuItem Header="_Manage">
                     <MenuItem Header="_Clone..." Click="OnCloneClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
+                    <MenuItem Header="Re_name..." Command="{x:Static local:MainWindow.RenameVmCommand}" InputGestureText="F2" />
+                    <MenuItem Header="_Delete from Disk..." Command="{x:Static local:MainWindow.DeleteVmCommand}" InputGestureText="Del" />
                 </MenuItem>
                 <MenuItem Header="S_ettings..." Click="OnVmSettingsClick" InputGestureText="Ctrl+D" />
                 <Separator />

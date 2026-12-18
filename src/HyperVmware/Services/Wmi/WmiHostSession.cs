@@ -224,16 +224,37 @@ public sealed class WmiHostSession
     {
         foreach (string path in paths)
         {
-            TryCleanup(() =>
+            TryCleanup(() => DeleteHostFile(path));
+        }
+    }
+
+    /// <summary>
+    /// Deletes one file on the host. A file that is not there is not an error.
+    /// For this computer and for a network path the method deletes the file directly. For a remote host it uses CIM_DataFile.Delete.
+    /// </summary>
+    /// <param name="path">The full path of the file on the host.</param>
+    /// <exception cref="IOException">The file is there and cannot be deleted.</exception>
+    /// <exception cref="UnauthorizedAccessException">Access to the file is denied.</exception>
+    /// <exception cref="ManagementException">The WMI call failed.</exception>
+    public void DeleteHostFile(string path)
+    {
+        if (_connection.IsLocal || path.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            File.Delete(path);
+            return;
+        }
+
+        foreach (ManagementObject file in Query(CimScope, $"SELECT * FROM CIM_DataFile WHERE Name = {WmiText.Quote(path)}"))
+        {
+            using (file)
+            using (ManagementBaseObject result = file.InvokeMethod("Delete", null, null))
             {
-                foreach (ManagementObject file in Query(CimScope, $"SELECT * FROM CIM_DataFile WHERE Name = {WmiText.Quote(path)}"))
+                uint code = Convert.ToUInt32(result["ReturnValue"]);
+                if (code != 0)
                 {
-                    using (file)
-                    {
-                        file.InvokeMethod("Delete", null);
-                    }
+                    throw new IOException($"The host cannot delete {path} (CIM_DataFile error {code}).");
                 }
-            });
+            }
         }
     }
 
