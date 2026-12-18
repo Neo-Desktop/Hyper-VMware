@@ -324,7 +324,7 @@ public partial class MainWindow : Window
     /// <param name="e">Not used.</param>
     private void OnConsoleSessionSettingsClick(object sender, RoutedEventArgs e)
     {
-        if (SnapshotTarget() is not { } vm)
+        if (TargetVm(sender) is not { } vm)
         {
             return;
         }
