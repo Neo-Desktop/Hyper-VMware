@@ -20,6 +20,12 @@
     <SolidColorBrush x:Key="AccentDarkBrush" Color="#005C8A" />
     <!-- The background of an item under the mouse. -->
     <SolidColorBrush x:Key="AccentLightBrush" Color="#E1F1FB" />
+    <!-- The background of a list, grid or drop-down item under the mouse. Its text stays TextBrush. -->
+    <SolidColorBrush x:Key="ItemHoverBrush" Color="#E5F3FB" />
+    <!-- The background of the selected item of a list that has the focus. Its text stays TextBrush. -->
+    <SolidColorBrush x:Key="ItemSelectedBrush" Color="#CCE8FF" />
+    <!-- The background of the selected item of a list that does not have the focus. -->
+    <SolidColorBrush x:Key="ItemSelectedInactiveBrush" Color="#E1E1E1" />
     <!-- Normal text. -->
     <SolidColorBrush x:Key="TextBrush" Color="#1B1B1B" />
     <!-- Labels and hints. -->

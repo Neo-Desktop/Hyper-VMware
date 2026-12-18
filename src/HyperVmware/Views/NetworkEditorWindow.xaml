@@ -75,7 +75,7 @@
             <ListView Grid.Row="0" ItemsSource="{Binding Switches}" SelectedItem="{Binding SelectedSwitch}"
                       SelectionMode="Single" BorderBrush="{DynamicResource BorderBrush}">
                 <ListView.ItemContainerStyle>
-                    <Style TargetType="ListViewItem">
+                    <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
                         <Setter Property="Padding" Value="0,2" />
                     </Style>
                 </ListView.ItemContainerStyle>
