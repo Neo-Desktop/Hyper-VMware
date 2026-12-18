@@ -159,6 +159,7 @@ public static class TeamPower
         VmPowerAction.Suspend => "Suspending",
         VmPowerAction.PowerOff => "Powering off",
         VmPowerAction.Reset => "Resetting",
+        VmPowerAction.Pause => "Pausing",
         _ => "Changing",
     };
 
