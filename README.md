@@ -12,4 +12,6 @@ Click Edit > Virtual Network Editor to make, change and remove virtual switches:
 
 The New Virtual Machine wizard creates virtual machines, with Easy Install (unattended setup) for Windows, Ubuntu and the Red Hat family. See [docs/NEW-VM-WIZARD.md](docs/NEW-VM-WIZARD.md).
 
+Click Edit > Hyper-V Settings to change the default folders, NUMA spanning, live migration, storage migration and enhanced session mode of a host. See [docs/HOST-SETTINGS.md](docs/HOST-SETTINGS.md).
+
 For migration, see [docs/MIGRATION.md](docs/MIGRATION.md). For teams, see [docs/TEAMS.md](docs/TEAMS.md). For full instructions, see [docs/USER-GUIDE.md](docs/USER-GUIDE.md). For the Guest Additions, see [docs/GUEST-ADDITIONS.md](docs/GUEST-ADDITIONS.md). For shared folders and drag and drop, see [docs/SHARING.md](docs/SHARING.md). For the design, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

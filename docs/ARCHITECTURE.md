@@ -310,3 +310,7 @@ For the procedures, the WMI sources and the measurements, see [PERFORMANCE.md](P
 - `DiskUtilitiesViewModel` reads the hard disks of the virtual machine from `IVmSettingsService`. To let the virtual machine use a converted disk, it changes the media path of the drive through `IVmSettingsService.ApplyAsync`, so no new write code was necessary.
 
 For the user procedures, see [DISK-UTILITIES.md](DISK-UTILITIES.md).
+
+## 22. Host settings
+
+The Hyper-V Settings dialog changes the default folders, NUMA spanning, live migration, storage migration and the enhanced session mode policy of one host. `IHostSettingsService` (in `Services/HostSettings`) reads and writes the settings. `HostSettingsServiceBase` writes only the groups that changed. `HostSettingsDialogViewModel` and `VmSettingsDialogViewModel` share `SettingsDialogViewModelBase<TSettings>`, and all their pages extend `SettingsPageBase`. The Migrate dialog uses `LiveMigrationStatus` to offer to turn on live migration. For the classes and the WMI calls, see [HOST-SETTINGS.md](HOST-SETTINGS.md#7-design).
