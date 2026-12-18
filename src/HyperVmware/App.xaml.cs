@@ -17,7 +17,8 @@ namespace HyperVmware;
 /// Command line options:
 /// <list type="bullet">
 /// <item><c>--demo</c>: use sample data. Hyper-V is not necessary.</item>
-/// <item><c>--host NAME</c>: add the host NAME to the library, if it is not there. The library also has the saved hosts.</item>
+/// <item><c>--host NAME</c>: add the host NAME to the library, if it is not there. The library also has the saved hosts.
+/// When the application already runs, a second start only shows the window of the running instance, and the option has no effect.</item>
 /// <item><c>--provision-sharing FILE</c>: internal. The elevated helper for shared folders. It runs without a window.</item>
 /// </list>
 /// </remarks>
@@ -38,7 +39,9 @@ public partial class App : Application
         _ => new DemoNetworkService();
 
     /// <summary>
-    /// Makes the main window, shows it and connects to the saved hosts. Demo mode does not read or write the saved host list.
+    /// Reads the preferences, makes the main window and the notification area icon, shows the window, connects to the saved
+    /// hosts and runs the automatic update check. Demo mode does not read or write the saved host list or the preferences,
+    /// and does not check for updates automatically.
     /// </summary>
     /// <param name="e">The startup data, with the command line arguments.</param>
     protected override async void OnStartup(StartupEventArgs e)
@@ -59,6 +62,13 @@ public partial class App : Application
         bool demo = e.Args.Any(a => a.Equals("--demo", StringComparison.OrdinalIgnoreCase));
         string? host = ReadOption(e.Args, "--host");
 
+        // Demo mode can run next to the real application. Otherwise a second start shows the window of the first instance.
+        if (!demo && !ClaimSingleInstance())
+        {
+            Shutdown(0);
+            return;
+        }
+
         Func<HostConnection, IHyperVService> factory = demo
             ? c => new DemoHyperVService(c)
             : c => new WmiHyperVService(c);
@@ -78,6 +88,7 @@ public partial class App : Application
             ? _ => new DemoSharedFoldersService()
             : c => c.IsLocal ? new LocalSharedFoldersService() : new RemoteHostSharedFoldersService(c.Host);
 
+        LoadPreferences(demo);
         var broker = new GuestAgentBroker();
         string? listenerProblem = demo ? null : StartAgentListener(broker);
 
@@ -101,6 +112,8 @@ public partial class App : Application
             viewModel, sharedFoldersFactory, fileCopyFactory, broker, listenerProblem, prompt, new SharingDialogs(() => MainWindow));
         var window = new MainWindow(viewModel);
         MainWindow = window;
+        StartBackgroundMode(window, viewModel);
+        ListenForSecondInstance(window);
         window.Show();
 
         await viewModel.LoadHostsAsync(host);
@@ -108,14 +121,20 @@ public partial class App : Application
         {
             DemoLibrary.Seed(local.Library, local.VirtualMachines);
         }
+
+        if (!demo)
+        {
+            await CheckForUpdatesAtStartupAsync(window);
+        }
     }
 
     /// <summary>
-    /// Stops the guest agent listener and stops to follow the Windows theme.
+    /// Stops the guest agent listener, removes the notification area icon and stops to follow the Windows theme.
     /// </summary>
     /// <param name="e">The exit data.</param>
     protected override void OnExit(ExitEventArgs e)
     {
+        StopBackgroundMode();
         _agentListener?.Dispose();
         _theme?.Dispose();
         _systemTheme?.Dispose();

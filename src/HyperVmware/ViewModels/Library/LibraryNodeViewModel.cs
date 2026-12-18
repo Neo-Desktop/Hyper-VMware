@@ -221,7 +221,16 @@ public sealed class FolderNodeViewModel : ContainerNodeViewModel
     public override string Name => Owner.Library.FindFolder(_folderId)?.Name ?? string.Empty;
 
     /// <inheritdoc />
-    public override string Glyph => "\uE8B7";
+    /// <remarks>A team has the "people" icon, as a team in VMware Workstation.</remarks>
+    public override string Glyph => IsTeam ? "\uE716" : "\uE8B7";
+
+    /// <inheritdoc />
+    public override string? ToolTipText => Owner.Library.GetTeam(_folderId) is { } team
+        ? $"Team. Power On starts the virtual machines in the start order, with {team.StartDelaySeconds} s between two starts."
+        : null;
+
+    /// <summary>True when the folder is a team.</summary>
+    public bool IsTeam => Owner.Library.IsTeam(_folderId);
 
     /// <inheritdoc />
     public override string FolderId => _folderId;

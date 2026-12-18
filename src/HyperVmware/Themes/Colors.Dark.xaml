@@ -34,8 +34,10 @@
     <SolidColorBrush x:Key="SuccessBrush" Color="#6CC05C" />
     <!-- The background of a good-state marker. -->
     <SolidColorBrush x:Key="SuccessBackBrush" Color="#223822" />
-    <!-- Icons for a warning. -->
+    <!-- Icons and edges for a warning. -->
     <SolidColorBrush x:Key="WarningBrush" Color="#F2B33D" />
+    <!-- The background of a warning message. -->
+    <SolidColorBrush x:Key="WarningBackBrush" Color="#3A3218" />
     <!-- The area behind a virtual machine console. -->
     <SolidColorBrush x:Key="ConsoleBrush" Color="#161616" />
     <!-- The face of a push button. -->

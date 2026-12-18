@@ -49,6 +49,8 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `src/HyperVmware/Services/Provisioning` | `WmiVmProvisioner` and `DemoVmProvisioner`: the Hyper-V operations of the creation steps. |
 | `src/HyperVmware/ViewModels/NewVm`, `src/HyperVmware/Views/NewVm` | The New Virtual Machine wizard. |
 | `tests/HyperVmware.EasyInstall.Tests` | Tests for the Easy Install library. They run on Linux. |
+| `src/HyperVmware.Conversion` | The VMware and OVF import without Windows dependencies: the readers, the VMDK to VHDX conversion, the hardware mapping and the import steps. See [VMWARE-IMPORT-DETAILS.md](VMWARE-IMPORT-DETAILS.md). |
+| `tests/HyperVmware.Conversion.Tests` | Tests for the conversion library. They run on Linux and Windows. |
 | `tests/HyperVmware.Display.Tests` | Unit tests for `src/HyperVmware/Displays`. They run on Linux and Windows. |
 | `docs` | Documentation. |
 | `tests/HyperVmware.Hosts.Tests` | Unit tests for the multi-host parts that do not need WPF. They run on Windows and Linux. |
@@ -56,6 +58,10 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `src/HyperVmware/Services/Performance` | `IVmPerformanceService`, `WmiVmPerformanceService` and `DemoVmPerformanceService`. |
 | `tests/HyperVmware.Performance.Tests` | Unit tests for `src/HyperVmware/Performance` and the demo performance service. They run on Linux and Windows. |
 | `bench/HyperVmware.Benchmarks` | Synthetic benchmarks. Not in the solution. |
+| `src/HyperVmware/Preferences` | Preferences logic without WPF: `AppPreferences`, `PreferencesStore`, `Hotkeys`, `TrayPolicy` and `VmStateWatcher`. |
+| `src/HyperVmware/Services/Updates` | The update check without WPF: `AppVersion`, `ReleaseInfo`, `GitHubReleaseClient`, `UpdatePlanner`, `UpdateService`, `BuildInfo` and `ProjectLinks`. |
+| `src/HyperVmware/ViewModels/Preferences`, `src/HyperVmware/Views/Preferences` | The preferences dialog, the Software Updates dialog, the About box and the Keyboard Shortcuts dialog. `Views/TrayIcon.cs` is the notification area icon. |
+| `tests/HyperVmware.Preferences.Tests` | Unit tests for `Preferences` and `Services/Updates`. They run on Linux and Windows. |
 | `tools/Screenshot` | A tool that renders the main window in demo mode to PNG files. Run it on Windows: `dotnet run --project tools/Screenshot -- <folder>`. |
 
 ## 3. Data flow
@@ -156,6 +162,8 @@ The service changes WMI errors to `HyperVServiceException`. The message tells th
 
 Export and import use a separate service, `IVmTransferService`, with a WMI and a demo implementation. For the design and the WMI calls, see [EXPORT-IMPORT.md](EXPORT-IMPORT.md#5-design).
 
+The VMware and OVF import uses the conversion library and the provisioner of the New Virtual Machine wizard. For the design, see [VMWARE-IMPORT-DETAILS.md](VMWARE-IMPORT-DETAILS.md).
+
 ## 8.1 Clone
 
 Full and linked clones use a separate service, `IVmCloneService`, with a WMI and a demo implementation. The clone and the transfer services share these parts:
@@ -184,12 +192,14 @@ The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions C
 | `test.yml` | Pull requests that change `src/HyperVmware/Networking` or its tests, and each push to main | Runs the `Networking` unit tests on Linux. |
 | `display-tests.yml` | Pull requests that change `src/HyperVmware/Displays` or its tests, and each push to main | Runs the `Displays` unit tests on Linux. |
 | `easy-install.yml` | Pull requests that change `src/HyperVmware.EasyInstall` or its tests, and each push to main | Runs the Easy Install tests on Linux. |
+| `conversion.yml` | Pull requests that change `src/HyperVmware.Conversion`, the provisioning code of `src/HyperVmware.EasyInstall`, or the conversion tests, and each push to main | Runs the conversion tests on Linux and Windows. |
 | `library-tests.yml` | Pull requests that change `src/HyperVmware/Library` or its tests, and each push to main | Runs the library unit tests on Linux. |
 | `manage-tests.yml` | Pull requests that change `src/HyperVmware/Manage` or its tests, and each push to main | Runs the rename and delete rule tests on Linux. |
 | `hosts-tests.yml` | Pull requests that change the multi-host logic (`HostConnection`, `Services/Hosts`, `CollectionMerger`) or its tests, and each push to main | Runs the multi-host unit tests on Linux. |
 | `usb.yml` | Pull requests that change `src/HyperVmware.Usb` or its tests, and each push to main | Runs the USB unit tests on Linux. |
+| `preferences-tests.yml` | Pull requests that change `src/HyperVmware/Preferences`, `Services/Updates`, `Services/AtomicFile.cs` or the tests, and each push to main | Runs the preferences and update check unit tests on Linux. |
 | `performance-tests.yml` | Pull requests that change the performance logic (`Performance`, `Services/Performance`, `Models`) or its tests, and each push to main | Runs the performance unit tests on Linux. |
-| `all-tests.yml` | Called by `nightly.yml` and `release.yml` | Calls all the test workflows above, `hosts-tests.yml` included. |
+| `all-tests.yml` | Called by `nightly.yml` and `release.yml` | Calls all the test workflows above, `hosts-tests.yml` and `conversion.yml` included. |
 | `package.yml` | Called by `nightly.yml` and `release.yml`, pull requests that change the packaging, or by hand | Builds the application zip files and the Guest Additions ISO, and publishes them as a release. |
 | `nightly.yml` | Each day at 06:00 UTC when `main` has new commits, or by hand | Replaces the prerelease `nightly`. |
 | `release.yml` | Each pushed version tag (`v1.2.0`), or by hand | Publishes the release of the tag. |
@@ -259,7 +269,7 @@ Rules:
 - When a read fails, the host keeps its virtual machines and its tabs, and goes to the Error state. When the retry wait is complete, the next refresh connects again.
 - `MainViewModel.ConnectAsync` adds a new host only when the connection is good. For a host that is in the list, it connects again with the new credentials. If that fails, the host keeps its old connection.
 - Each `VmItemViewModel` has a `Host`. A tab, a console and a dialog use the host of their virtual machine. For a command on a virtual machine, use `MainViewModel.ConnectionFor(vm)`, not `Connection`.
-- Folders and tags belong to one host. A virtual machine or a folder cannot move to the library of a different host.
+- Folders and tags belong to one host. A folder cannot move to the library of a different host. A virtual machine that is dropped on a different host opens the Migrate dialog (section 18). After the move, `VmLibrary.TransferEntry` gives its tags and folder path to the library of the new host.
 
 For the user procedures, the saved data and the benchmark results, see [REMOTE-HOSTS.md](REMOTE-HOSTS.md).
 
@@ -271,7 +281,30 @@ For the user procedures, the saved data and the benchmark results, see [REMOTE-H
 - `DemoVmPowerService` sets the new state in `DemoHyperVService`, so that demo mode shows the change at the next refresh.
 - `MainWindow.PowerCommand` is one routed command. Its parameter is the `VmPowerAction`. The toolbar, the VM > Power menu and the power link use it.
 
-## 18. Rename, delete and the context menu
+## 18. Preferences, notification area icon and updates
+
+- `AppPreferences` is an immutable record. `PreferencesStore` reads and writes it as JSON. `PreferencesController` (`App.Preferences`) keeps the current record, saves each change and raises `Changed`. The main window applies the hotkeys again on `Changed`.
+- `AtomicFile` writes a temporary file and then replaces the old file. `PreferencesStore`, `HostListStore` and `JsonLibraryStore` use it.
+- `HotkeyModifiers` has the same values as the WPF `ModifierKeys`, so the platform-neutral code does not need WPF. `Hotkeys.Shortcuts` gives the one shortcut list for the Hotkeys page and Help > Keyboard Shortcuts.
+- `TrayPolicy` has the pure rules for the icon and the close button. `TrayIcon` uses a Windows Forms `NotifyIcon`, because WPF has none. Its timer runs each 3 seconds. `VmStateWatcher` compares the states in O(n) and reports only changes between stable states.
+- `MainWindow.HideOnClose` decides if the close button hides the window. `MainWindow.ExitApplication` always closes. The application also closes when the Windows session ends.
+- `GitHubReleaseClient` reads `GET /repos/{owner}/{repo}/releases` without a sign-in. `UpdatePlanner.Find` is pure: the stable channel compares Semantic Versioning 2.0 versions; the nightly channel also compares the nightly date and commit, and the publication time. A nightly build and a release candidate with the same numbers compare by date.
+- The application does not download or replace its own file. The user downloads the zip file in the web browser.
+
+For the user procedures, see [PREFERENCES.md](PREFERENCES.md).
+
+## 19. Migration and teams
+
+- `VmMigrationRules` (in `Models/VmMigration.cs`) has the pure rules: the `VmMigrationMode` for each `VmState`, the checks of `VmMigrationOptions` and the new disk paths. `HostPaths` (in `Services/HostPaths.cs`) has the Windows path rules for paths on a host. `tests/HyperVmware.Migration.Tests` tests them on Linux and Windows.
+- `IVmMigrationService` (in `Services/Migration`) has `CheckAsync` and `MigrateAsync`. `VmMigrationServiceBase` extends `HostOperationServiceBase`: it checks the settings and sends the first and last progress values.
+- `WmiVmMigrationService` calls `Msvm_VirtualSystemMigrationService.MigrateVirtualSystemToHost` and `CheckVirtualSystemIsMigratableToHost`. `MigrationType` is the `VmMigrationScope` value (32768 = host, 32769 = storage, 32771 = host and storage). For a move of the storage, it changes the data roots of `Msvm_VirtualSystemSettingData` and the `HostResource` of each `Msvm_StorageAllocationSettingData`.
+- `DemoVmMigrationService` shows sample progress and calls `DemoHyperVService.Relocate`, so that demo mode shows the virtual machine on the new host.
+- `MigrateDialogViewModel` extends `OperationDialogViewModelBase`, as the Export, Import and Clone dialogs do.
+- Teams and group power use `LibraryTeam`, `VmLibrary.GetGroupMembers` and `TeamPower` in `src/HyperVmware/Library`. `TeamPower.RunAsync` calls `IVmPowerService` for each member. See [TEAMS.md](TEAMS.md#4-design).
+
+For the procedures, see [MIGRATION.md](MIGRATION.md) and [TEAMS.md](TEAMS.md).
+
+## 20. Rename, delete and the context menu
 
 - `VmManageRules` and `VmDiskCleanupPlan` (in `Manage`) have the pure rules: the states that accept Delete from Disk, the name check, and the choice of the disks to delete. They do not use WPF, so `HyperVmware.Manage.Tests` runs them on Linux.
 - `IVmManageService` has `RenameAsync` and `DeleteAsync`. `VmManageServiceBase` checks the arguments through `ServiceGuard`. `WmiVmManageService` and `DemoVmManageService` do the work.
@@ -282,7 +315,7 @@ For the user procedures, the saved data and the benchmark results, see [REMOTE-H
 
 For the procedures and the WMI calls, see [MANAGE-VMS.md](MANAGE-VMS.md).
 
-## 19. Live performance and screen capture
+## 21. Live performance and screen capture
 
 - `VmItemViewModel.Performance` (`VmPerformance`) has the CPU, memory, disk and network graphs and the guest data (IP addresses, guest operating system). It is cleared when the virtual machine stops.
 - `MainWindow.Performance.cs` reads one sample each 2 seconds for the running virtual machine of the open tab, through `App.GetPerformanceService`. Each host connection keeps one service.
@@ -290,7 +323,7 @@ For the procedures and the WMI calls, see [MANAGE-VMS.md](MANAGE-VMS.md).
 
 For the procedures, the WMI sources and the measurements, see [PERFORMANCE.md](PERFORMANCE.md).
 
-## 20. Virtual disk utilities
+## 22. Virtual disk utilities
 
 - `VirtualDiskRules` (in `Models/Disks`) has the pure rules: which disks can be compacted, converted and mounted, the 2040 GB limit of VHD, the first proposed conversion and the name of the new file. Each check gives null or the text for the user. The dialog and the services use the same rules.
 - `IVirtualDiskService` has `GetInfoAsync`, `CompactAsync`, `ConvertAsync`, `MountAsync` and `UnmountAsync`. `VirtualDiskServiceBase` checks the path, reads the disk, applies the rules before each change and changes unexpected errors to `HyperVServiceException` through `ServiceGuard`. A subclass does only the host work.

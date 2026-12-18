@@ -14,11 +14,7 @@ public abstract class HostOperationServiceBase
     /// </summary>
     /// <param name="path">The path.</param>
     /// <returns>The path without trailing separators.</returns>
-    public static string TrimSeparators(string path)
-    {
-        string trimmed = path.Trim().TrimEnd('\\', '/');
-        return trimmed.Length == 2 && trimmed[1] == ':' ? trimmed + "\\" : trimmed;
-    }
+    public static string TrimSeparators(string path) => HostPaths.Trim(path);
 
     /// <summary>
     /// Makes sure that a value is a full path, for example "D:\Exports".
@@ -34,10 +30,7 @@ public abstract class HostOperationServiceBase
             throw new HyperVServiceException($"Type the {what}.");
         }
 
-        string p = path.Trim();
-        bool driveRooted = p.Length >= 3 && char.IsAsciiLetter(p[0]) && p[1] == ':' && (p[2] == '\\' || p[2] == '/');
-        bool uncRooted = p.StartsWith(@"\\", StringComparison.Ordinal) && p.Length > 2;
-        if (!driveRooted && !uncRooted)
+        if (!HostPaths.IsFull(path))
         {
             throw new HyperVServiceException($"The {what} must be a full path on the host, for example D:\\Hyper-V\\Exports.");
         }

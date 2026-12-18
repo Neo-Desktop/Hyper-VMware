@@ -22,6 +22,7 @@ public sealed class NewVmWizardViewModel : ObservableObject
     private bool _isCreating;
     private bool _isDone;
     private CancellationTokenSource? _creation;
+    private readonly string? _preferredLocation;
 
     /// <summary>
     /// Makes the wizard.
@@ -29,8 +30,12 @@ public sealed class NewVmWizardViewModel : ObservableObject
     /// <param name="provisioner">The provisioner of the connected host.</param>
     /// <param name="hostName">The host name to show.</param>
     /// <param name="existingNames">The names of the virtual machines on the host, to suggest a unique name.</param>
-    public NewVmWizardViewModel(IVmProvisioner provisioner, string hostName, IEnumerable<string> existingNames)
+    /// <param name="preferredLocation">
+    /// The default folder for virtual machines from Edit > Preferences, or null to use the default folder of the host.
+    /// </param>
+    public NewVmWizardViewModel(IVmProvisioner provisioner, string hostName, IEnumerable<string> existingNames, string? preferredLocation = null)
     {
+        _preferredLocation = string.IsNullOrWhiteSpace(preferredLocation) ? null : preferredLocation.Trim();
         Provisioner = provisioner;
         HostName = hostName;
         _existingNames = new HashSet<string>(existingNames, StringComparer.CurrentCultureIgnoreCase);
@@ -142,6 +147,7 @@ public sealed class NewVmWizardViewModel : ObservableObject
 
     /// <summary>
     /// Reads the host defaults: the folder, the switches and the number of processors.
+    /// The folder from Edit > Preferences, when there is one, replaces the default folder of the host.
     /// </summary>
     /// <returns>A task that completes when the defaults are read.</returns>
     public async Task LoadAsync()
@@ -150,7 +156,7 @@ public sealed class NewVmWizardViewModel : ObservableObject
         {
             ProvisioningDefaults defaults = await Provisioner.GetDefaultsAsync();
             Switches = defaults.Switches;
-            Draft.Location = defaults.VmLocation;
+            Draft.Location = _preferredLocation ?? defaults.VmLocation;
             Draft.SwitchName = defaults.DefaultSwitch;
             Draft.MaxProcessors = Math.Max(1, defaults.MaxProcessors);
             Draft.Processors = Math.Min(Draft.Processors, Draft.MaxProcessors);

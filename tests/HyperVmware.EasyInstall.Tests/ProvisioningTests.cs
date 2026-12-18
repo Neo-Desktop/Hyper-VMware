@@ -143,6 +143,64 @@ public class ProvisioningTests
     }
 
     /// <summary>
+    /// Checks that a plan with existing disks does not make a disk, and that each network adapter gets a step.
+    /// A failure does not delete the existing disks, because the caller owns them.
+    /// </summary>
+    [Fact]
+    public async Task ExistingDisksAndAdapters()
+    {
+        var plan = new NewVmPlan
+        {
+            Name = "Imported",
+            Location = @"D:\VMs",
+            StartAfterCreate = false,
+            ExistingDisks = new[] { @"D:\VMs\Imported\a.vhdx", @"D:\VMs\Imported\b.vhdx" },
+            NetworkAdapters = new[] { new PlannedNetworkAdapter("LAN", "005056AABBCC"), new PlannedNetworkAdapter(null, null, "Spare") },
+        };
+        var reports = new List<ProvisioningProgress>();
+        var fake = new FakeProvisioner();
+
+        await fake.CreateAsync(plan, new SyncProgress(reports.Add));
+
+        Assert.Equal(new[] { "define", "compute", "attach", "network", "network", "boot" }, fake.Calls);
+        Assert.Contains(reports, r => r.Text == "Attaching the disks and the DVD drives");
+        Assert.Contains(reports, r => r.Text == "Adding \"Spare\" (not connected)");
+        Assert.Equal(plan.ExistingDisks, plan.DiskPaths);
+
+        var failing = new FakeProvisioner { FailAt = "boot" };
+        await Assert.ThrowsAsync<ProvisioningException>(() => failing.CreateAsync(plan));
+        Assert.DoesNotContain(failing.Calls, c => c.StartsWith("delete-file", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Checks the rules for existing disks, the number of adapters and static MAC addresses.
+    /// </summary>
+    [Fact]
+    public void PlanChecksImportValues()
+    {
+        var plan = new NewVmPlan { Name = "a", Location = @"D:\VMs", DiskGB = 0, ExistingDisks = new[] { @"D:\a.vhdx" } };
+        Assert.Empty(plan.Validate());
+        Assert.NotEmpty((plan with { ExistingDisks = new[] { "a.vhdx" } }).Validate());
+        Assert.NotEmpty((plan with { NetworkAdapters = Enumerable.Repeat(new PlannedNetworkAdapter("x"), 9).ToArray() }).Validate());
+        Assert.NotEmpty((plan with { NetworkAdapters = new[] { new PlannedNetworkAdapter("x", "010203040506") } }).Validate());
+        Assert.Equal("Default", Assert.Single(new NewVmPlan { Name = "a", Location = @"D:\VMs", SwitchName = "Default" }.EffectiveNetworkAdapters).SwitchName);
+    }
+
+    /// <summary>
+    /// Checks the MAC address rules: 12 digits, no multicast bit, and the usual separators.
+    /// </summary>
+    /// <param name="input">The address text.</param>
+    /// <param name="expected">The normalized address, or null when it is not valid.</param>
+    [Theory]
+    [InlineData("00:50:56:a1:b2:c3", "005056A1B2C3")]
+    [InlineData("00-0C-29-01-02-03", "000C29010203")]
+    [InlineData("01:00:5e:00:00:01", null)]
+    [InlineData("00:00:00:00:00:00", null)]
+    [InlineData("0050", null)]
+    [InlineData("", null)]
+    public void NormalizeMac(string input, string? expected) => Assert.Equal(expected, PlannedNetworkAdapter.NormalizeMac(input));
+
+    /// <summary>
     /// Checks that a plan with errors stops before the first step.
     /// </summary>
     [Fact]
@@ -229,7 +287,7 @@ public class ProvisioningTests
         protected override Task AttachStorageAsync(string vmId, NewVmPlan plan, string? answerIsoPath, CancellationToken cancellationToken) => Record("attach");
 
         /// <inheritdoc />
-        protected override Task ConnectNetworkAsync(string vmId, string switchName, CancellationToken cancellationToken) => Record("network");
+        protected override Task ConnectNetworkAsync(string vmId, PlannedNetworkAdapter adapter, CancellationToken cancellationToken) => Record("network");
 
         /// <inheritdoc />
         protected override Task SetBootOrderAsync(string vmId, NewVmPlan plan, CancellationToken cancellationToken) => Record("boot");

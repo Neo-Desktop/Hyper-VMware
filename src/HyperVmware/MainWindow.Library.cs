@@ -319,7 +319,8 @@ public partial class MainWindow
     private void OnLibraryDragLeave(object sender, DragEventArgs e) => ClearDropTarget();
 
     /// <summary>
-    /// Does the operation of the node under the mouse for the dropped item: move to a folder, or add a tag.
+    /// Does the operation of the node under the mouse for the dropped item: move to a folder, add a tag,
+    /// or open the Migrate dialog for a virtual machine that is dropped on a different host.
     /// </summary>
     /// <param name="sender">The library tree.</param>
     /// <param name="e">The drag data.</param>
@@ -327,6 +328,15 @@ public partial class MainWindow
     {
         if (DropTargetAt(e, out object? item) is { DataContext: LibraryNodeViewModel node } && item is not null)
         {
+            if (IsMigrationDrop(node, item))
+            {
+                // A virtual machine that is dropped on a different host moves to that host.
+                ClearDropTarget();
+                e.Handled = true;
+                ShowMigrateDialog((VmItemViewModel)item, ((HostNodeViewModel)node).Host);
+                return;
+            }
+
             node.Drop(item);
         }
 
@@ -353,7 +363,7 @@ public partial class MainWindow
         {
             if (d is TreeViewItem { DataContext: LibraryNodeViewModel node } treeItem)
             {
-                return node.CanDrop(item) ? treeItem : null;
+                return node.CanDrop(item) || IsMigrationDrop(node, item) ? treeItem : null;
             }
         }
 
