@@ -207,11 +207,18 @@ public sealed class VmSettingsBuilder
     /// <summary>The COM ports.</summary>
     public List<ComPortSettings> ComPorts { get; } = new();
 
+    /// <summary>The GPU partition adapters.</summary>
+    public List<GpuPartitionSettings> GpuPartitions { get; } = new();
+
+    /// <summary>The assigned PCI Express devices.</summary>
+    public List<AssignedDeviceSettings> AssignedDevices { get; } = new();
+
     /// <summary>
-    /// Makes the edited settings.
+    /// Makes the edited settings. When the virtual machine has passthrough devices, the method also sets
+    /// the values that Hyper-V needs for them (see <see cref="PassthroughRequirements"/>).
     /// </summary>
     /// <returns>The settings with all the values of the pages.</returns>
-    public VmHardwareSettings Build() => _original with
+    public VmHardwareSettings Build() => PassthroughRequirements.Apply(_original with
     {
         General = General,
         AutomaticActions = AutomaticActions,
@@ -225,5 +232,7 @@ public sealed class VmSettingsBuilder
         Drives = Drives.ToList(),
         NetworkAdapters = NetworkAdapters.ToList(),
         ComPorts = ComPorts.ToList(),
-    };
+        GpuPartitions = GpuPartitions.ToList(),
+        AssignedDevices = AssignedDevices.ToList(),
+    });
 }
