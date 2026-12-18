@@ -7,6 +7,7 @@
         xmlns:local="clr-namespace:HyperVmware"
         xmlns:models="clr-namespace:HyperVmware.Models"
         xmlns:perf="clr-namespace:HyperVmware.Performance"
+        xmlns:services="clr-namespace:HyperVmware.Services"
         Title="{Binding HostName, StringFormat={}{0} - Hyper-VMware}"
         Width="1280" Height="800" MinWidth="900" MinHeight="560"
         Background="{StaticResource FrameBrush}"
@@ -20,6 +21,8 @@
         <CommandBinding Command="{x:Static local:MainWindow.SnapshotManagerCommand}" Executed="OnSnapshotManagerExecuted" CanExecute="OnSnapshotCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.PowerCommand}" Executed="OnPowerCommandExecuted" CanExecute="OnPowerCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.CaptureScreenCommand}" Executed="OnCaptureScreenExecuted" CanExecute="OnCaptureScreenCanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.TypeClipboardTextCommand}" Executed="OnTypeClipboardTextExecuted" CanExecute="OnTypeClipboardTextCanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.SendKeyCommand}" Executed="OnSendKeyExecuted" CanExecute="OnSendKeyCanExecute" />
         <CommandBinding Command="New" Executed="OnNewVmExecuted" />
     </Window.CommandBindings>
 
@@ -28,6 +31,7 @@
         <KeyBinding Key="F9" Command="{Binding ToggleLibraryCommand}" />
         <KeyBinding Key="Enter" Modifiers="Ctrl+Alt" Command="{Binding SelectedVm.Console.FullScreenCommand}" />
         <KeyBinding Key="U" Modifiers="Ctrl+Shift" Command="{Binding ToggleUnityCommand}" />
+        <KeyBinding Key="P" Modifiers="Ctrl+Shift" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Pause}" />
     </Window.InputBindings>
 
     <Window.Resources>
@@ -220,6 +224,31 @@
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE765;" FontSize="13" Margin="0,0,5,0" />
                                     <TextBlock Text="Ctrl+Alt+Del" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource ToolButton}" Command="{x:Static local:MainWindow.TypeClipboardTextCommand}"
+                                    ToolTip="Type the text of the clipboard in the guest, as keystrokes">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE77F;" FontSize="13" Margin="0,0,5,0" />
+                                    <TextBlock Text="Type clipboard" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource ToolButton}" Command="{Binding Console.ToggleEnhancedSessionCommand}"
+                                    ToolTip="Switch between a basic session and an enhanced session (shared clipboard, drives, printers, sound and any resolution)">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7F8;" FontSize="13" Margin="0,0,5,0" />
+                                    <TextBlock>
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="Basic session" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Console.WantsEnhancedSession}" Value="True">
+                                                        <Setter Property="Text" Value="Enhanced session" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource ToolButton}" Command="{Binding Console.ToggleStretchCommand}" ToolTip="Fit the display to the window, or show it at its real size">
@@ -579,10 +608,26 @@
                 <MenuItem Header="_Display Layout..." Click="OnDisplayLayoutClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
                 <MenuItem Header="_Unity" InputGestureText="Ctrl+Shift+U" Command="{Binding ToggleUnityCommand}"
                           IsChecked="{Binding SelectedVm.IsInUnity, Mode=OneWay}" />
+                <MenuItem Header="_Enhanced Session" Command="{Binding SelectedVm.Console.ToggleEnhancedSessionCommand}"
+                          IsChecked="{Binding SelectedVm.Console.WantsEnhancedSession, Mode=OneWay}" />
+                <MenuItem Header="Console Session Se_ttings..." Click="OnConsoleSessionSettingsClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
                 <Separator />
                 <MenuItem Header="Send _Ctrl+Alt+Del" Command="{Binding SelectedVm.Console.CtrlAltDelCommand}" />
+                <!-- Key combinations that the host keeps for itself, as VM > Send Key in VMware Workstation. -->
+                <MenuItem Header="Send _Key" ItemsSource="{x:Static services:GuestKeyCombo.All}">
+                    <MenuItem.ItemContainerStyle>
+                        <Style TargetType="MenuItem">
+                            <Setter Property="Header" Value="{Binding Name}" />
+                            <Setter Property="Command" Value="{x:Static local:MainWindow.SendKeyCommand}" />
+                            <Setter Property="CommandParameter" Value="{Binding}" />
+                        </Style>
+                    </MenuItem.ItemContainerStyle>
+                </MenuItem>
+                <MenuItem Header="Type Clip_board Text" Command="{x:Static local:MainWindow.TypeClipboardTextCommand}" />
                 <MenuItem Header="_Remote Console Access..." Click="OnRemoteAccessClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
-                <MenuItem Header="Removable _Devices (USB)..." Click="OnUsbDevicesClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
+                <MenuItem Header="Removable _Devices" SubmenuOpened="OnRemovableDevicesSubmenuOpened" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}">
+                    <MenuItem Header="_USB Devices..." Click="OnUsbDevicesClick" />
+                </MenuItem>
                 <Separator />
                 <MenuItem Header="_Move to Folder" SubmenuOpened="OnMoveToFolderSubmenuOpened" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}">
                     <MenuItem Header="(no folders)" IsEnabled="False" />
@@ -593,6 +638,7 @@
                     <MenuItem Header="Power _On" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.PowerOn}" />
                     <MenuItem Header="_Shut Down Guest" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.ShutDown}" />
                     <MenuItem Header="S_uspend" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Suspend}" />
+                    <MenuItem Header="_Pause" InputGestureText="Ctrl+Shift+P" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Pause}" />
                     <Separator />
                     <MenuItem Header="Power O_ff" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.PowerOff}" />
                     <MenuItem Header="_Reset" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Reset}" />
