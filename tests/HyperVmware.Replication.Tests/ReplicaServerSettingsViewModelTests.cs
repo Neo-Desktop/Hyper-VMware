@@ -49,7 +49,7 @@ public sealed class ReplicaServerSettingsViewModelTests
 
         Assert.Null(vm.ErrorText);
         Assert.False(vm.IsDirty);
-        ReplicaServerSettings saved = await hosts.Primary.GetServerSettingsAsync();
+        ReplicaServerSettings saved = await hosts.Primary.GetServerSettingsAsync(cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(saved.Enabled);
         Assert.Equal(new ReplicaAuthorizationEntry("*", @"E:\Replica"), Assert.Single(saved.Authorization));
     }
@@ -79,7 +79,7 @@ public sealed class ReplicaServerSettingsViewModelTests
         Assert.Single(vm.Entries);
 
         await vm.SaveAsync();
-        ReplicaServerSettings saved = await hosts.Primary.GetServerSettingsAsync();
+        ReplicaServerSettings saved = await hosts.Primary.GetServerSettingsAsync(cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(new ReplicaAuthorizationEntry("*.contoso.lab", @"C:\Hyper-V\Replica", "Site A"), Assert.Single(saved.Authorization));
 
         // Load again: the list comes back and "any server" is off.
