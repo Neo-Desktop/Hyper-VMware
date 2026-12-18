@@ -155,7 +155,7 @@ public sealed class ReplicationViewModelTests
         Assert.Null(vm.ErrorText);
         Assert.Contains("1. Send the last changes", Assert.Single(prompt.Questions));
         Assert.Equal(VmReplicationMode.Replica, vm.Info!.Mode);
-        Assert.Equal(VmReplicationMode.Primary, (await hosts.Replica.GetReplicationAsync(TestHosts.VmId)).Mode);
+        Assert.Equal(VmReplicationMode.Primary, (await hosts.Replica.GetReplicationAsync(TestHosts.VmId, cancellationToken: TestContext.Current.CancellationToken)).Mode);
         Assert.Empty(hosts.ReplicaPower.Calls);
     }
 

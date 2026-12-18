@@ -6,6 +6,12 @@
     <UseWPF>true</UseWPF>
     <!-- Windows Forms hosts the Remote Desktop ActiveX control for the live console. -->
     <UseWindowsForms>true</UseWindowsForms>
+    <!--
+      WFAC010 tells a Windows Forms application to set the DPI mode with Application.SetHighDpiMode.
+      This application starts as a WPF application. WPF reads the DPI mode only from app.manifest.
+      Thus the DPI settings must stay in app.manifest, and the warning does not apply.
+    -->
+    <NoWarn>$(NoWarn);WFAC010</NoWarn>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>

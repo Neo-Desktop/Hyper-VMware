@@ -19,7 +19,8 @@ public sealed class DemoReplicationServiceTests
         var hosts = new TestHosts();
         var steps = new List<int>();
         VmReplicationInfo primary = await hosts.Primary.EnableAsync(
-            TestHosts.VmId, TestHosts.Settings, InitialReplication.Now, new SyncProgress(p => steps.Add(p.Percent)));
+            TestHosts.VmId, TestHosts.Settings, InitialReplication.Now, new SyncProgress(p => steps.Add(p.Percent)),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(VmReplicationMode.Primary, primary.Mode);
         Assert.Equal(VmReplicationState.Replicating, primary.State);
@@ -28,7 +29,7 @@ public sealed class DemoReplicationServiceTests
         Assert.Equal(hosts.Now, primary.LastReplicationTime);
         Assert.Equal(100, steps[^1]);
 
-        VmReplicationInfo replica = await hosts.Replica.GetReplicationAsync(TestHosts.VmId);
+        VmReplicationInfo replica = await hosts.Replica.GetReplicationAsync(TestHosts.VmId, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(VmReplicationMode.Replica, replica.Mode);
         Assert.Equal(VmReplicationState.Replicating, replica.State);
         Assert.Equal(TestHosts.VmName, replica.VmName);
@@ -44,11 +45,12 @@ public sealed class DemoReplicationServiceTests
     {
         var hosts = new TestHosts();
         VmReplicationInfo info = await hosts.Primary.EnableAsync(
-            TestHosts.VmId, TestHosts.Settings, InitialReplication.Now with { StartTime = hosts.Now.AddHours(8) });
+            TestHosts.VmId, TestHosts.Settings, InitialReplication.Now with { StartTime = hosts.Now.AddHours(8) },
+            cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(VmReplicationState.ReadyForInitialReplication, info.State);
         Assert.Contains("scheduled", ReplicationActionText.Done(ReplicationAction.Enable, info));
 
-        info = await hosts.Primary.RunAsync(TestHosts.VmId, ReplicationAction.StartInitialReplication);
+        info = await hosts.Primary.RunAsync(TestHosts.VmId, ReplicationAction.StartInitialReplication, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(VmReplicationState.Replicating, info.State);
     }
 
@@ -57,18 +59,18 @@ public sealed class DemoReplicationServiceTests
     public async Task BadRequestsAreRefused()
     {
         var hosts = new TestHosts();
-        await Assert.ThrowsAsync<HyperVServiceException>(() => hosts.Primary.GetReplicationAsync("not-a-guid"));
+        await Assert.ThrowsAsync<HyperVServiceException>(() => hosts.Primary.GetReplicationAsync("not-a-guid", cancellationToken: TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<HyperVServiceException>(() =>
-            hosts.Primary.EnableAsync(TestHosts.VmId, TestHosts.Settings with { IntervalSeconds = 1 }, InitialReplication.Now));
+            hosts.Primary.EnableAsync(TestHosts.VmId, TestHosts.Settings with { IntervalSeconds = 1 }, InitialReplication.Now, cancellationToken: TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<HyperVServiceException>(() =>
-            hosts.Primary.EnableAsync(TestHosts.VmId, TestHosts.Settings, InitialReplication.Now with { StartTime = hosts.Now.AddDays(-1) }));
+            hosts.Primary.EnableAsync(TestHosts.VmId, TestHosts.Settings, InitialReplication.Now with { StartTime = hosts.Now.AddDays(-1) }, cancellationToken: TestContext.Current.CancellationToken));
         await Assert.ThrowsAsync<HyperVServiceException>(() =>
-            hosts.Primary.EnableAsync(TestHosts.VmId, TestHosts.Settings with { ReplicaServer = TestHosts.PrimaryName }, InitialReplication.Now));
-        var enable = await Assert.ThrowsAsync<HyperVServiceException>(() => hosts.Primary.RunAsync(TestHosts.VmId, ReplicationAction.Enable));
+            hosts.Primary.EnableAsync(TestHosts.VmId, TestHosts.Settings with { ReplicaServer = TestHosts.PrimaryName }, InitialReplication.Now, cancellationToken: TestContext.Current.CancellationToken));
+        var enable = await Assert.ThrowsAsync<HyperVServiceException>(() => hosts.Primary.RunAsync(TestHosts.VmId, ReplicationAction.Enable, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Contains("settings", enable.Message);
 
         // The rules refuse the operation; the text tells why.
-        var failover = await Assert.ThrowsAsync<HyperVServiceException>(() => hosts.Primary.RunAsync(TestHosts.VmId, ReplicationAction.TestFailover));
+        var failover = await Assert.ThrowsAsync<HyperVServiceException>(() => hosts.Primary.RunAsync(TestHosts.VmId, ReplicationAction.TestFailover, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Contains("not enabled", failover.Message);
     }
 
@@ -80,7 +82,7 @@ public sealed class DemoReplicationServiceTests
         hosts.World.SetServer(TestHosts.ReplicaName, new ReplicaServerSettings { Enabled = false });
         var error = await Assert.ThrowsAsync<HyperVServiceException>(hosts.EnableAsync);
         Assert.Contains("is not a Replica server", error.Message);
-        Assert.Equal(VmReplicationMode.None, (await hosts.Primary.GetReplicationAsync(TestHosts.VmId)).Mode);
+        Assert.Equal(VmReplicationMode.None, (await hosts.Primary.GetReplicationAsync(TestHosts.VmId, cancellationToken: TestContext.Current.CancellationToken)).Mode);
     }
 
     /// <summary>Pause and resume change the state of the primary virtual machine.</summary>
@@ -89,9 +91,9 @@ public sealed class DemoReplicationServiceTests
     {
         var hosts = new TestHosts();
         await hosts.EnableAsync();
-        Assert.Equal(VmReplicationState.Suspended, (await hosts.Primary.RunAsync(TestHosts.VmId, ReplicationAction.Pause)).State);
-        await Assert.ThrowsAsync<HyperVServiceException>(() => hosts.Primary.RunAsync(TestHosts.VmId, ReplicationAction.Pause));
-        Assert.Equal(VmReplicationState.Replicating, (await hosts.Primary.RunAsync(TestHosts.VmId, ReplicationAction.Resume)).State);
+        Assert.Equal(VmReplicationState.Suspended, (await hosts.Primary.RunAsync(TestHosts.VmId, ReplicationAction.Pause, cancellationToken: TestContext.Current.CancellationToken)).State);
+        await Assert.ThrowsAsync<HyperVServiceException>(() => hosts.Primary.RunAsync(TestHosts.VmId, ReplicationAction.Pause, cancellationToken: TestContext.Current.CancellationToken));
+        Assert.Equal(VmReplicationState.Replicating, (await hosts.Primary.RunAsync(TestHosts.VmId, ReplicationAction.Resume, cancellationToken: TestContext.Current.CancellationToken)).State);
     }
 
     /// <summary>A test failover makes a test virtual machine; Stop Test Failover deletes it. Replication continues.</summary>
@@ -101,16 +103,16 @@ public sealed class DemoReplicationServiceTests
         var hosts = new TestHosts();
         await hosts.EnableAsync();
 
-        VmReplicationInfo replica = await hosts.Replica.RunAsync(TestHosts.VmId, ReplicationAction.TestFailover);
+        VmReplicationInfo replica = await hosts.Replica.RunAsync(TestHosts.VmId, ReplicationAction.TestFailover, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal("Web01 - Test", replica.TestVmName);
         Assert.Equal(VmReplicationState.Replicating, replica.State);
         Assert.Contains(hosts.World.MachinesOn(TestHosts.ReplicaName), m => m.Name == "Web01 - Test" && m.Replication.Mode == VmReplicationMode.TestReplica);
 
         // A second test failover and a failover wait for the end of the test.
-        await Assert.ThrowsAsync<HyperVServiceException>(() => hosts.Replica.RunAsync(TestHosts.VmId, ReplicationAction.TestFailover));
-        await Assert.ThrowsAsync<HyperVServiceException>(() => hosts.Replica.RunAsync(TestHosts.VmId, ReplicationAction.Failover));
+        await Assert.ThrowsAsync<HyperVServiceException>(() => hosts.Replica.RunAsync(TestHosts.VmId, ReplicationAction.TestFailover, cancellationToken: TestContext.Current.CancellationToken));
+        await Assert.ThrowsAsync<HyperVServiceException>(() => hosts.Replica.RunAsync(TestHosts.VmId, ReplicationAction.Failover, cancellationToken: TestContext.Current.CancellationToken));
 
-        replica = await hosts.Replica.RunAsync(TestHosts.VmId, ReplicationAction.StopTestFailover);
+        replica = await hosts.Replica.RunAsync(TestHosts.VmId, ReplicationAction.StopTestFailover, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Null(replica.TestVmId);
         Assert.DoesNotContain(hosts.World.MachinesOn(TestHosts.ReplicaName), m => m.Name == "Web01 - Test");
     }
@@ -122,10 +124,10 @@ public sealed class DemoReplicationServiceTests
         var hosts = new TestHosts();
         await hosts.EnableAsync();
 
-        VmReplicationInfo replica = await hosts.Replica.RunAsync(TestHosts.VmId, ReplicationAction.Failover);
+        VmReplicationInfo replica = await hosts.Replica.RunAsync(TestHosts.VmId, ReplicationAction.Failover, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(VmReplicationState.FailedOverWaitingCompletion, replica.State);
 
-        replica = await hosts.Replica.RunAsync(TestHosts.VmId, ReplicationAction.CancelFailover);
+        replica = await hosts.Replica.RunAsync(TestHosts.VmId, ReplicationAction.CancelFailover, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(VmReplicationState.Replicating, replica.State);
         Assert.Equal(VmReplicationMode.Replica, replica.Mode);
     }
@@ -136,15 +138,15 @@ public sealed class DemoReplicationServiceTests
     {
         var hosts = new TestHosts();
         await hosts.EnableAsync();
-        await hosts.Replica.RunAsync(TestHosts.VmId, ReplicationAction.Failover);
+        await hosts.Replica.RunAsync(TestHosts.VmId, ReplicationAction.Failover, cancellationToken: TestContext.Current.CancellationToken);
 
-        VmReplicationInfo replica = await hosts.Replica.RunAsync(TestHosts.VmId, ReplicationAction.CompleteFailover);
+        VmReplicationInfo replica = await hosts.Replica.RunAsync(TestHosts.VmId, ReplicationAction.CompleteFailover, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(VmReplicationState.FailedOver, replica.State);
 
-        replica = await hosts.Replica.ReverseAsync(TestHosts.VmId, ReplicationRules.ReverseSettings(replica));
+        replica = await hosts.Replica.ReverseAsync(TestHosts.VmId, ReplicationRules.ReverseSettings(replica), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(VmReplicationMode.Primary, replica.Mode);
         Assert.Equal(TestHosts.PrimaryName, replica.ReplicaServer);
-        Assert.Equal(VmReplicationMode.Replica, (await hosts.Primary.GetReplicationAsync(TestHosts.VmId)).Mode);
+        Assert.Equal(VmReplicationMode.Replica, (await hosts.Primary.GetReplicationAsync(TestHosts.VmId, cancellationToken: TestContext.Current.CancellationToken)).Mode);
     }
 
     /// <summary>Remove stops replication on the two copies. The Replica copy stays as a virtual machine.</summary>
@@ -153,10 +155,10 @@ public sealed class DemoReplicationServiceTests
     {
         var hosts = new TestHosts();
         await hosts.EnableAsync();
-        VmReplicationInfo info = await hosts.Primary.RunAsync(TestHosts.VmId, ReplicationAction.Remove);
+        VmReplicationInfo info = await hosts.Primary.RunAsync(TestHosts.VmId, ReplicationAction.Remove, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(VmReplicationMode.None, info.Mode);
-        Assert.Equal(VmReplicationMode.None, (await hosts.Replica.GetReplicationAsync(TestHosts.VmId)).Mode);
+        Assert.Equal(VmReplicationMode.None, (await hosts.Replica.GetReplicationAsync(TestHosts.VmId, cancellationToken: TestContext.Current.CancellationToken)).Mode);
         Assert.Single(hosts.World.MachinesOn(TestHosts.ReplicaName));
     }
 
@@ -174,14 +176,14 @@ public sealed class DemoReplicationServiceTests
         Assert.Equal(4, failover.Steps(options, TestHosts.ReplicaName).Count);
 
         var steps = new List<VmTransferProgress>();
-        PlannedFailoverResult result = await failover.RunAsync(TestHosts.VmId, options, new SyncProgress(steps.Add));
+        PlannedFailoverResult result = await failover.RunAsync(TestHosts.VmId, options, new SyncProgress(steps.Add), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.True(result.Complete);
         Assert.Contains(TestHosts.PrimaryName, result.Text);
         Assert.Equal(new[] { 0, 25, 50, 75, 100 }, steps.Select(s => s.Percent));
 
-        VmReplicationInfo primary = await hosts.Primary.GetReplicationAsync(TestHosts.VmId);
-        VmReplicationInfo replica = await hosts.Replica.GetReplicationAsync(TestHosts.VmId);
+        VmReplicationInfo primary = await hosts.Primary.GetReplicationAsync(TestHosts.VmId, cancellationToken: TestContext.Current.CancellationToken);
+        VmReplicationInfo replica = await hosts.Replica.GetReplicationAsync(TestHosts.VmId, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(VmReplicationMode.Replica, primary.Mode);
         Assert.Equal(VmReplicationMode.Primary, replica.Mode);
         Assert.Equal(VmReplicationState.Replicating, replica.State);
@@ -199,10 +201,10 @@ public sealed class DemoReplicationServiceTests
         var options = new PlannedFailoverOptions(Reverse: false, StartReplica: false);
         Assert.Equal(2, failover.Steps(options, TestHosts.ReplicaName).Count);
 
-        PlannedFailoverResult result = await failover.RunAsync(TestHosts.VmId, options);
+        PlannedFailoverResult result = await failover.RunAsync(TestHosts.VmId, options, cancellationToken: TestContext.Current.CancellationToken);
         Assert.True(result.Complete);
-        Assert.Equal(VmReplicationState.FailedOverWaitingCompletion, (await hosts.Replica.GetReplicationAsync(TestHosts.VmId)).State);
-        Assert.Equal(VmReplicationState.PreparedForFailover, (await hosts.Primary.GetReplicationAsync(TestHosts.VmId)).State);
+        Assert.Equal(VmReplicationState.FailedOverWaitingCompletion, (await hosts.Replica.GetReplicationAsync(TestHosts.VmId, cancellationToken: TestContext.Current.CancellationToken)).State);
+        Assert.Equal(VmReplicationState.PreparedForFailover, (await hosts.Primary.GetReplicationAsync(TestHosts.VmId, cancellationToken: TestContext.Current.CancellationToken)).State);
         Assert.Empty(hosts.ReplicaPower.Calls);
     }
 
@@ -215,13 +217,13 @@ public sealed class DemoReplicationServiceTests
         var failover = new PlannedFailover(hosts.Primary, null, null);
         Assert.False(failover.CanReachReplica);
 
-        PlannedFailoverResult result = await failover.RunAsync(TestHosts.VmId, new PlannedFailoverOptions());
+        PlannedFailoverResult result = await failover.RunAsync(TestHosts.VmId, new PlannedFailoverOptions(), cancellationToken: TestContext.Current.CancellationToken);
         Assert.False(result.Complete);
         Assert.Contains("Connect to", result.Text);
-        Assert.Equal(VmReplicationState.PreparedForFailover, (await hosts.Primary.GetReplicationAsync(TestHosts.VmId)).State);
+        Assert.Equal(VmReplicationState.PreparedForFailover, (await hosts.Primary.GetReplicationAsync(TestHosts.VmId, cancellationToken: TestContext.Current.CancellationToken)).State);
 
         // A second run does not prepare again: the rules permit a prepared virtual machine.
-        await failover.RunAsync(TestHosts.VmId, new PlannedFailoverOptions());
+        await failover.RunAsync(TestHosts.VmId, new PlannedFailoverOptions(), cancellationToken: TestContext.Current.CancellationToken);
     }
 
     /// <summary>A running primary virtual machine refuses a planned failover, and nothing changes.</summary>
@@ -233,9 +235,9 @@ public sealed class DemoReplicationServiceTests
         hosts.SetPrimaryState(VmState.Running);
 
         var error = await Assert.ThrowsAsync<HyperVServiceException>(() =>
-            new PlannedFailover(hosts.Primary, hosts.Replica, hosts.ReplicaPower).RunAsync(TestHosts.VmId, new PlannedFailoverOptions()));
+            new PlannedFailover(hosts.Primary, hosts.Replica, hosts.ReplicaPower).RunAsync(TestHosts.VmId, new PlannedFailoverOptions(), cancellationToken: TestContext.Current.CancellationToken));
         Assert.Contains("Shut down", error.Message);
-        Assert.Equal(VmReplicationState.Replicating, (await hosts.Replica.GetReplicationAsync(TestHosts.VmId)).State);
+        Assert.Equal(VmReplicationState.Replicating, (await hosts.Replica.GetReplicationAsync(TestHosts.VmId, cancellationToken: TestContext.Current.CancellationToken)).State);
     }
 
     /// <summary>The server settings are checked, cleaned and kept.</summary>
@@ -243,17 +245,17 @@ public sealed class DemoReplicationServiceTests
     public async Task ServerSettingsAreCheckedAndKept()
     {
         var hosts = new TestHosts();
-        Assert.False((await hosts.Primary.GetServerSettingsAsync()).Enabled);
+        Assert.False((await hosts.Primary.GetServerSettingsAsync(cancellationToken: TestContext.Current.CancellationToken)).Enabled);
         await Assert.ThrowsAsync<HyperVServiceException>(() =>
-            hosts.Primary.SetServerSettingsAsync(new ReplicaServerSettings { Enabled = true }));
+            hosts.Primary.SetServerSettingsAsync(new ReplicaServerSettings { Enabled = true }, cancellationToken: TestContext.Current.CancellationToken));
 
         var settings = new ReplicaServerSettings
         {
             Enabled = true,
             Authorization = new[] { new ReplicaAuthorizationEntry(" hv-dr01 ", @" D:\Replica ") },
         };
-        await hosts.Primary.SetServerSettingsAsync(settings);
-        ReplicaAuthorizationEntry entry = Assert.Single((await hosts.Primary.GetServerSettingsAsync()).Authorization);
+        await hosts.Primary.SetServerSettingsAsync(settings, cancellationToken: TestContext.Current.CancellationToken);
+        ReplicaAuthorizationEntry entry = Assert.Single((await hosts.Primary.GetServerSettingsAsync(cancellationToken: TestContext.Current.CancellationToken)).Authorization);
         Assert.Equal(new ReplicaAuthorizationEntry("hv-dr01", @"D:\Replica"), entry);
     }
 
