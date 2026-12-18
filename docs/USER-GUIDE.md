@@ -271,7 +271,7 @@ For the details and the Help menu, see [PREFERENCES.md](PREFERENCES.md).
 4. Select the destination host and type the destination folder. Click Check Compatibility to do a check first.
 5. Click Migrate.
 
-A running virtual machine moves while it runs (live migration). The library of the new host gets its tags and its folder. For the host requirements and the troubleshooting, see [MIGRATION.md](MIGRATION.md).
+A running virtual machine moves while it runs (live migration). The library of the new host gets its tags and its folder. If live migration is off on a host, the dialog shows a note. Click Turn On Live Migration to turn it on. For the host requirements and the troubleshooting, see [MIGRATION.md](MIGRATION.md).
 
 ### 4.25 Power on or power off a group of virtual machines (teams)
 
@@ -298,6 +298,14 @@ Click VM > Capture Screen, or the camera button on the console bar. Then type a 
 ### 4.29 Map, compact or convert a virtual disk
 
 Click VM > Manage > Virtual Disk Utilities. You can mount a disk on the host to open its files, compact a disk to make its file smaller, and convert a disk to a different format (VHD or VHDX) or type (dynamically expanding or fixed size). The virtual machine must be off. For the procedures and the limits, see [DISK-UTILITIES.md](DISK-UTILITIES.md).
+
+### 4.29 Change the Hyper-V settings of a host
+
+1. Click Edit > Hyper-V Settings, or right-click a host node in the library and click Hyper-V Settings.
+2. Select a setting in the list: Virtual Hard Disks, Virtual Machines, NUMA Spanning, Live Migrations, Storage Migrations or Enhanced Session Mode Policy.
+3. Change the values, then click OK.
+
+For each setting, see [HOST-SETTINGS.md](HOST-SETTINGS.md).
 
 ## 5. Troubleshooting
 

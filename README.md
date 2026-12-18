@@ -12,6 +12,8 @@ Click Edit > Virtual Network Editor to make, change and remove virtual switches:
 
 The New Virtual Machine wizard creates virtual machines, with Easy Install (unattended setup) for Windows, Ubuntu and the Red Hat family. See [docs/NEW-VM-WIZARD.md](docs/NEW-VM-WIZARD.md).
 
+Click Edit > Hyper-V Settings to change the default folders, NUMA spanning, live migration, storage migration and enhanced session mode of a host. See [docs/HOST-SETTINGS.md](docs/HOST-SETTINGS.md).
+
 File > Import VMware or OVF Virtual Machine imports VMware virtual machines (.vmx), OVF and OVA packages, and VMware disks (.vmdk). It converts the disks to VHDX and maps the hardware. See [docs/VMWARE-IMPORT.md](docs/VMWARE-IMPORT.md).
 
 Edit > Preferences (Ctrl+P) sets the default folder for virtual machines, the hotkeys and the update check. By default, the close button keeps the application running in the notification area. The Help menu opens the documentation, checks for updates and helps you report a problem. See [docs/PREFERENCES.md](docs/PREFERENCES.md).

@@ -1,17 +1,14 @@
-using System.Runtime.CompilerServices;
 using HyperVmware.Models;
 using HyperVmware.Models.Settings;
 
 namespace HyperVmware.ViewModels.Settings;
 
 /// <summary>
-/// The base class of all the pages of the settings dialog. A page shows one item of the Hardware list
+/// The base class of the pages of the "Virtual Machine Settings" dialog. A page shows one item of the Hardware list
 /// or the Options list. It validates its values and puts them into a <see cref="VmSettingsBuilder"/>.
 /// </summary>
-public abstract class SettingsPageViewModel : ObservableObject
+public abstract class SettingsPageViewModel : SettingsPageBase
 {
-    private string? _error;
-
     /// <summary>
     /// Makes the page.
     /// </summary>
@@ -24,15 +21,6 @@ public abstract class SettingsPageViewModel : ObservableObject
     /// <summary>The settings that the service read. The page uses them for its start values and its limits.</summary>
     public VmHardwareSettings Original { get; }
 
-    /// <summary>The text in the Device or Item column, for example "Memory".</summary>
-    public abstract string Title { get; }
-
-    /// <summary>The Segoe icon glyph of the page.</summary>
-    public abstract string Glyph { get; }
-
-    /// <summary>The text in the Summary column, for example "4 GB".</summary>
-    public abstract string Summary { get; }
-
     /// <summary>The order of the page in its list. Pages with a lower rank come first.</summary>
     public abstract int SortRank { get; }
 
@@ -43,78 +31,13 @@ public abstract class SettingsPageViewModel : ObservableObject
     protected virtual bool LockedWhileRunning => false;
 
     /// <summary>True when the page is read-only because the virtual machine runs.</summary>
-    public bool IsLocked => IsRunning && LockedWhileRunning;
-
-    /// <summary>True when the user can change the page.</summary>
-    public bool IsEditable => !IsLocked;
-
-    /// <summary>The validation error of the page. Null when all the values are correct.</summary>
-    public string? Error
-    {
-        get => _error;
-        private set
-        {
-            if (SetProperty(ref _error, value))
-            {
-                OnPropertyChanged(nameof(HasError));
-            }
-        }
-    }
-
-    /// <summary>True when <see cref="Error"/> has a value.</summary>
-    public bool HasError => _error is not null;
+    public override bool IsLocked => IsRunning && LockedWhileRunning;
 
     /// <summary>
     /// Puts the values of the page into the builder.
     /// </summary>
     /// <param name="builder">The builder of the edited settings.</param>
     public abstract void Contribute(VmSettingsBuilder builder);
-
-    /// <summary>
-    /// Validates the values again and sends change events for <see cref="Title"/> and <see cref="Summary"/>.
-    /// </summary>
-    public void Refresh()
-    {
-        Error = Validate();
-        OnPropertyChanged(nameof(Title));
-        OnPropertyChanged(nameof(Summary));
-    }
-
-    /// <summary>
-    /// Checks the values of the page.
-    /// </summary>
-    /// <returns>The first error, or null when all the values are correct.</returns>
-    protected virtual string? Validate() => null;
-
-    /// <summary>
-    /// Sets a field of the page. When the value changes, the page validates again and updates its summary.
-    /// </summary>
-    /// <typeparam name="T">The type of the field.</typeparam>
-    /// <param name="field">The field to set.</param>
-    /// <param name="value">The new value.</param>
-    /// <param name="propertyName">The property name. The compiler supplies it.</param>
-    /// <returns>True when the value changed.</returns>
-    protected bool Edit<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
-    {
-        if (!SetProperty(ref field, value, propertyName))
-        {
-            return false;
-        }
-
-        Refresh();
-        return true;
-    }
-
-    /// <summary>
-    /// Gives a message when a number is out of its range.
-    /// </summary>
-    /// <param name="value">The number.</param>
-    /// <param name="min">The minimum.</param>
-    /// <param name="max">The maximum.</param>
-    /// <param name="name">The name of the value, for the message.</param>
-    /// <returns>The message, or null when the number is in the range.</returns>
-    protected static string? Range(double value, double min, double max, string name) =>
-        value < min || value > max ? $"{name} must be from {min:0.##} to {max:0.##}." : null;
 }
 
 /// <summary>

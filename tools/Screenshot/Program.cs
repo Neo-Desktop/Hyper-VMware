@@ -10,6 +10,7 @@ using HyperVmware.Models.Settings;
 using HyperVmware.Performance;
 using HyperVmware.Services;
 using HyperVmware.Services.Disks;
+using HyperVmware.Services.HostSettings;
 using HyperVmware.Services.Migration;
 using HyperVmware.Services.Performance;
 using HyperVmware.Services.Provisioning;
@@ -17,6 +18,7 @@ using HyperVmware.Services.Settings;
 using HyperVmware.Services.Updates;
 using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.Disks;
+using HyperVmware.ViewModels.HostSettings;
 using HyperVmware.ViewModels.Library;
 using HyperVmware.ViewModels.Preferences;
 using HyperVmware.ViewModels.Settings;
@@ -112,10 +114,20 @@ public static class Program
         RenderDialog(window, new AboutDialog(build, new ShellLauncher()), Path.Combine(outDir, "about.png"));
 
         // The Migrate dialog for a running virtual machine, with a second host connected.
+        // The demo hosts have live migration off, so the dialog offers to turn it on.
         VmItemViewModel ubuntu = vm.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu"));
         var migrate = new MigrateDialogViewModel(
-            new DemoVmMigrationService(local.Connection, TimeSpan.Zero), ubuntu, local.Connection.DisplayName, new[] { "hv-lab-02" });
+            new DemoVmMigrationService(local.Connection, TimeSpan.Zero), ubuntu, local.Connection.DisplayName, new[] { "hv-lab-02" },
+            liveMigrationSetup: new DemoLiveMigrationSetup());
+        Wait(migrate.RefreshLiveMigrationAsync());
         RenderDialog(new MigrateDialog(migrate), Path.Combine(outDir, "migrate.png"));
+
+        // The Hyper-V Settings dialog, as "Turn On Live Migration..." opens it, then on the Virtual Hard Disks page.
+        var liveSettings = new HostSettingsDialogViewModel(
+            new DemoHostSettingsService(local.Connection), canBrowse: true, HostSettingsPageKind.LiveMigrations, turnOnLiveMigration: true);
+        RenderDialog(new HostSettingsDialog(liveSettings), Path.Combine(outDir, "host-settings-live-migration.png"));
+        var hostSettings = new HostSettingsDialogViewModel(new DemoHostSettingsService(local.Connection), canBrowse: true);
+        RenderDialog(new HostSettingsDialog(hostSettings), Path.Combine(outDir, "host-settings.png"));
 
         // The Team Settings dialog of the "Lab" team of the demo library.
         string lab = local.Library.Library.FindFolderByPath("Lab")!;
@@ -307,5 +319,18 @@ public static class Program
         enc.Frames.Add(BitmapFrame.Create(bmp));
         using var fs = File.Create(path);
         enc.Save(fs);
+    }
+
+    /// <summary>
+    /// The live migration setup of the screenshots: it reads the demo host settings and does not open a dialog.
+    /// </summary>
+    private sealed class DemoLiveMigrationSetup : ILiveMigrationSetup
+    {
+        /// <inheritdoc />
+        public async Task<bool> IsEnabledAsync(string host, CancellationToken cancellationToken = default) =>
+            (await new DemoHostSettingsService(new HostConnection(host)).GetAsync(cancellationToken)).LiveMigration.Enabled;
+
+        /// <inheritdoc />
+        public Task<bool> TurnOnAsync(string host) => Task.FromResult(false);
     }
 }

@@ -28,13 +28,19 @@ public sealed class MigrateDialogViewModel : OperationDialogViewModelBase
     /// <param name="sourceHost">The display name of the host that has the virtual machine.</param>
     /// <param name="destinationHosts">The names of the other connected hosts. The source host must not be in the list.</param>
     /// <param name="preferredHost">The destination host to select first, for example the host that the user dropped the virtual machine on. Null selects the first host.</param>
+    /// <param name="liveMigrationSetup">
+    /// Reads the live migration setting of the hosts and opens Hyper-V Settings to turn it on. Null when the dialog
+    /// does not check the setting.
+    /// </param>
     public MigrateDialogViewModel(
         IVmMigrationService service,
         VmItemViewModel vm,
         string sourceHost,
         IReadOnlyList<string> destinationHosts,
-        string? preferredHost = null)
+        string? preferredHost = null,
+        ILiveMigrationSetup? liveMigrationSetup = null)
     {
+        LiveMigration = liveMigrationSetup is null ? null : new LiveMigrationStatus(liveMigrationSetup);
         _service = service;
         _vm = vm;
         SourceHost = sourceHost;
@@ -128,6 +134,7 @@ public sealed class MigrateDialogViewModel : OperationDialogViewModelBase
             if (SetProperty(ref _destinationHost, value))
             {
                 SettingsChanged();
+                _ = RefreshLiveMigrationAsync();
             }
         }
     }
@@ -166,6 +173,12 @@ public sealed class MigrateDialogViewModel : OperationDialogViewModelBase
         private set => SetProperty(ref _isChecking, value);
     }
 
+    /// <summary>
+    /// The live migration state of the source host and the destination host, with the command that turns live migration on.
+    /// Null when the dialog does not check the setting.
+    /// </summary>
+    public LiveMigrationStatus? LiveMigration { get; }
+
     /// <summary>The problem of the current settings, or null when they are correct. The dialog shows it below the settings.</summary>
     public string? Problem => VmMigrationRules.Check(_vm.State, SourceHost, Options);
 
@@ -197,6 +210,7 @@ public sealed class MigrateDialogViewModel : OperationDialogViewModelBase
         CheckText = "Checking...";
         try
         {
+            await RefreshLiveMigrationAsync();
             IReadOnlyList<string> problems = await _service.CheckAsync(_vm.Id, _vm.State, Options);
             CheckText = problems.Count == 0
                 ? "Compatibility check passed."
@@ -211,6 +225,16 @@ public sealed class MigrateDialogViewModel : OperationDialogViewModelBase
             IsChecking = false;
         }
     }
+
+    /// <summary>
+    /// Reads the live migration setting of the source host and the destination host again.
+    /// A move of the storage only does not need live migration, so the result is then empty.
+    /// </summary>
+    /// <returns>A task that completes when <see cref="LiveMigration"/> is current.</returns>
+    public Task RefreshLiveMigrationAsync() =>
+        LiveMigration?.RefreshAsync(NeedsHost && _destinationHost is { } destination
+            ? new[] { SourceHost, destination }
+            : Array.Empty<string>()) ?? Task.CompletedTask;
 
     /// <inheritdoc />
     protected override async Task<string> RunCoreAsync(IProgress<VmTransferProgress> progress, CancellationToken cancellationToken)
@@ -239,6 +263,7 @@ public sealed class MigrateDialogViewModel : OperationDialogViewModelBase
         OnPropertyChanged(nameof(NeedsHost));
         OnPropertyChanged(nameof(NeedsFolder));
         SettingsChanged();
+        _ = RefreshLiveMigrationAsync();
     }
 
     /// <summary>
