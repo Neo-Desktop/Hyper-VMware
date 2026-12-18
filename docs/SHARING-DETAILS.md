@@ -1,6 +1,6 @@
 # Shared Folders, Drag and Drop and File Copy: Technical Details
 
-This document is written in ASD-STE100 Simplified Technical English. For the overview and the procedures, see [SHARING.md](SHARING.md).
+For the overview and the procedures, see [SHARING.md](SHARING.md).
 
 ## 1. Parts
 

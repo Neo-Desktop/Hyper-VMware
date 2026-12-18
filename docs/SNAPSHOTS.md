@@ -1,8 +1,6 @@
 # Snapshots
 
-This document is written in ASD-STE100 Simplified Technical English.
-
-It gives the procedures for snapshots, and the design of the function. Hyper-V calls a snapshot a "checkpoint". This application uses the VMware word "snapshot".
+This document gives the procedures for snapshots, and the design of the function. Hyper-V calls a snapshot a "checkpoint". This application uses the VMware word "snapshot".
 
 ## 1. Snapshot Manager
 

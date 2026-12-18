@@ -1,8 +1,6 @@
 # Live performance, guest data and screen capture
 
-This document is written in ASD-STE100 Simplified Technical English.
-
-It gives the procedures for the performance graphs, the guest data and the Capture Screen command. It also gives the design of these functions.
+This document gives the procedures for the performance graphs, the guest data and the Capture Screen command. It also gives the design of these functions.
 
 ## 1. Performance graphs
 

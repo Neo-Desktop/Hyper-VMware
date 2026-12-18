@@ -1,6 +1,6 @@
 # Easy Install: Technical Details
 
-This document is written in ASD-STE100 Simplified Technical English. For the user procedures, see [NEW-VM-WIZARD.md](NEW-VM-WIZARD.md).
+For the user procedures, see [NEW-VM-WIZARD.md](NEW-VM-WIZARD.md).
 
 ## 1. Components
 

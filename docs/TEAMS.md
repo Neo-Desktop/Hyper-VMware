@@ -1,6 +1,6 @@
 # Teams and Group Power
 
-This document is written in ASD-STE100 Simplified Technical English. It gives the details of teams and group power operations. For the overview, see [USER-GUIDE.md](USER-GUIDE.md) section 4.24. For the library folders and tags, see [LIBRARY.md](LIBRARY.md).
+This document gives the details of teams and group power operations. For the overview, see [USER-GUIDE.md](USER-GUIDE.md) section 4.24. For the library folders and tags, see [LIBRARY.md](LIBRARY.md).
 
 ## 1. Function
 

@@ -1,7 +1,5 @@
 # Hyper-VMware Architecture
 
-This document is written in ASD-STE100 Simplified Technical English.
-
 ## 1. Technology
 
 | Item | Value |

@@ -1,6 +1,6 @@
 # Migrate Virtual Machines
 
-This document is written in ASD-STE100 Simplified Technical English. It gives the details of the Migrate function. For the overview, see [USER-GUIDE.md](USER-GUIDE.md) section 4.23 and [ARCHITECTURE.md](ARCHITECTURE.md) section 18.
+This document gives the details of the Migrate function. For the overview, see [USER-GUIDE.md](USER-GUIDE.md) section 4.23 and [ARCHITECTURE.md](ARCHITECTURE.md) section 18.
 
 ## 1. Function
 

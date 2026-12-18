@@ -1,7 +1,5 @@
 # Virtual Network Editor
 
-This document is written in ASD-STE100 Simplified Technical English.
-
 The Virtual Network Editor shows and changes the Hyper-V virtual switches of the connected host. It has a layout like the VMware Workstation Virtual Network Editor.
 
 ## 1. Open the editor

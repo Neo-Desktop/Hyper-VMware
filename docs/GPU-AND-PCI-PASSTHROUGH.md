@@ -1,7 +1,5 @@
 # GPU Partitions and PCI Devices
 
-This document is written in ASD-STE100 Simplified Technical English.
-
 The settings dialog can give a virtual machine a part of a host GPU (GPU partitioning, GPU-P) or all of a host PCI Express device (Discrete Device Assignment, DDA). VMware Workstation calls the second function "PCI passthrough". For the other settings, see [VM-SETTINGS.md](VM-SETTINGS.md).
 
 ## 1. Compare the two functions

@@ -1,8 +1,6 @@
 # Import VMware and OVF Virtual Machines: Design
 
-This document is written in ASD-STE100 Simplified Technical English.
-
-It gives the design of the VMware and OVF import. For the procedure, see [VMWARE-IMPORT.md](VMWARE-IMPORT.md).
+This document gives the design of the VMware and OVF import. For the procedure, see [VMWARE-IMPORT.md](VMWARE-IMPORT.md).
 
 ## 1. Parts
 

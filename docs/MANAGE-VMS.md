@@ -1,8 +1,6 @@
 # Rename and Delete a Virtual Machine
 
-This document is written in ASD-STE100 Simplified Technical English.
-
-It gives the procedures to rename a virtual machine and to delete a virtual machine from the disk, the context menu of a virtual machine, and the design of these functions.
+This document gives the procedures to rename a virtual machine and to delete a virtual machine from the disk, the context menu of a virtual machine, and the design of these functions.
 
 ## 1. The context menu of a virtual machine
 

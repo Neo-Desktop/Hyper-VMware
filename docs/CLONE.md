@@ -1,8 +1,6 @@
 # Clone a Virtual Machine
 
-This document is written in ASD-STE100 Simplified Technical English.
-
-It gives the procedure to clone a virtual machine, the two clone types, and the design of the function.
+This document gives the procedure to clone a virtual machine, the two clone types, and the design of the function.
 
 ## 1. Clone types
 

@@ -1,6 +1,6 @@
 # Unity Mode and Multiple Monitors
 
-This document is written in ASD-STE100 Simplified Technical English. It gives the details of two console functions:
+This document gives the details of two console functions:
 
 - **Unity mode**: the programs of the guest show on the host desktop as separate windows, as in VMware Workstation Unity.
 - **Multiple monitors**: the console uses more than one host monitor in full screen. The guest gets one monitor for each host monitor.

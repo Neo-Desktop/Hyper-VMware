@@ -1,8 +1,6 @@
 # Export and Import
 
-This document is written in ASD-STE100 Simplified Technical English.
-
-It gives the procedures to export and import virtual machines, and the design of the function.
+This document gives the procedures to export and import virtual machines, and the design of the function.
 
 To import a VMware virtual machine or an OVF package, see [VMWARE-IMPORT.md](VMWARE-IMPORT.md).
 

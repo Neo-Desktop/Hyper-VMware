@@ -1,7 +1,5 @@
 # Licensing
 
-This document is written in ASD-STE100 Simplified Technical English.
-
 Hyper-VMware has two licenses. You can use the code under one of them:
 
 1. The GNU Affero General Public License, version 3 only (SPDX identifier `AGPL-3.0-only`).

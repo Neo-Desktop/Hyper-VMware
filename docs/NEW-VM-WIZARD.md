@@ -1,6 +1,6 @@
 # New Virtual Machine Wizard and Easy Install
 
-This document is written in ASD-STE100 Simplified Technical English. For the technical data (answer files, WMI calls, boot commands), see [EASY-INSTALL-DETAILS.md](EASY-INSTALL-DETAILS.md).
+For the technical data (answer files, WMI calls, boot commands), see [EASY-INSTALL-DETAILS.md](EASY-INSTALL-DETAILS.md).
 
 ## 1. Overview
 

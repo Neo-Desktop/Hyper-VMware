@@ -1,6 +1,6 @@
 # USB Passthrough: Design
 
-This document is written in ASD-STE100 Simplified Technical English. For the user procedures, see [USB-PASSTHROUGH.md](USB-PASSTHROUGH.md).
+For the user procedures, see [USB-PASSTHROUGH.md](USB-PASSTHROUGH.md).
 
 ## 1. Selected method
 
