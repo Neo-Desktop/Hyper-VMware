@@ -452,11 +452,8 @@
                                     <RowDefinition />
                                     <RowDefinition />
                                     <RowDefinition />
+                                    <RowDefinition />
                                 </Grid.RowDefinitions>
-                                <TextBlock Grid.Row="7" Text="Folder:" Style="{StaticResource DetailLabel}" />
-                                <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding FolderText}" Style="{StaticResource DetailValue}" />
-                                <TextBlock Grid.Row="8" Text="Tags:" Style="{StaticResource DetailLabel}" />
-                                <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding TagsDetailText}" Style="{StaticResource DetailValue}" TextWrapping="Wrap" />
                                 <TextBlock Grid.Row="0" Text="State:" Style="{StaticResource DetailLabel}" />
                                 <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding StateText}" Style="{StaticResource DetailValue}" />
                                 <TextBlock Grid.Row="1" Text="Uptime:" Style="{StaticResource DetailLabel}" />
@@ -474,6 +471,10 @@
                                          BorderThickness="0" Background="Transparent" Margin="0,2" />
                                 <TextBlock Grid.Row="7" Text="Guest agent:" Style="{StaticResource DetailLabel}" />
                                 <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding GuestAgentText}" Style="{StaticResource DetailValue}" />
+                                <TextBlock Grid.Row="8" Text="Folder:" Style="{StaticResource DetailLabel}" />
+                                <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding FolderText}" Style="{StaticResource DetailValue}" />
+                                <TextBlock Grid.Row="9" Text="Tags:" Style="{StaticResource DetailLabel}" />
+                                <TextBlock Grid.Row="9" Grid.Column="1" Text="{Binding TagsDetailText}" Style="{StaticResource DetailValue}" TextWrapping="Wrap" />
                             </Grid>
                         </Border>
                     </StackPanel>
