@@ -6,7 +6,7 @@ using HyperVmware.Views;
 namespace HyperVmware;
 
 /// <summary>
-/// The part of <see cref="MainWindow"/> that opens the Export and Import dialogs.
+/// The part of <see cref="MainWindow"/> that opens the Export and Import dialogs, and the Import VMware or OVF dialog.
 /// </summary>
 public partial class MainWindow
 {
@@ -48,6 +48,23 @@ public partial class MainWindow
         var viewModel = new ImportDialogViewModel(App.CreateTransferService(connection)) { CanBrowse = connection.IsLocal };
         viewModel.Completed += async (_, _) => await _viewModel.RefreshAsync();
         new ImportDialog(viewModel) { Owner = this }.ShowDialog();
+    }
+
+    /// <summary>
+    /// Opens the Import VMware or OVF dialog. After a good import, the virtual machine list refreshes.
+    /// </summary>
+    /// <param name="sender">The menu item or tile.</param>
+    /// <param name="e">Not used.</param>
+    private void OnImportForeignClick(object sender, RoutedEventArgs e)
+    {
+        if (RequireConnection() is not { } connection)
+        {
+            return;
+        }
+
+        var viewModel = new ForeignImportDialogViewModel(App.CreateForeignImporter(connection)) { CanBrowse = connection.IsLocal };
+        viewModel.Completed += async (_, _) => await _viewModel.RefreshAsync();
+        new ForeignImportDialog(viewModel) { Owner = this }.ShowDialog();
     }
 
     /// <summary>

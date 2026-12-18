@@ -49,6 +49,8 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `src/HyperVmware/Services/Provisioning` | `WmiVmProvisioner` and `DemoVmProvisioner`: the Hyper-V operations of the creation steps. |
 | `src/HyperVmware/ViewModels/NewVm`, `src/HyperVmware/Views/NewVm` | The New Virtual Machine wizard. |
 | `tests/HyperVmware.EasyInstall.Tests` | Tests for the Easy Install library. They run on Linux. |
+| `src/HyperVmware.Conversion` | The VMware and OVF import without Windows dependencies: the readers, the VMDK to VHDX conversion, the hardware mapping and the import steps. See [VMWARE-IMPORT-DETAILS.md](VMWARE-IMPORT-DETAILS.md). |
+| `tests/HyperVmware.Conversion.Tests` | Tests for the conversion library. They run on Linux and Windows. |
 | `tests/HyperVmware.Display.Tests` | Unit tests for `src/HyperVmware/Displays`. They run on Linux and Windows. |
 | `docs` | Documentation. |
 | `tests/HyperVmware.Hosts.Tests` | Unit tests for the multi-host parts that do not need WPF. They run on Windows and Linux. |
@@ -160,6 +162,8 @@ The service changes WMI errors to `HyperVServiceException`. The message tells th
 
 Export and import use a separate service, `IVmTransferService`, with a WMI and a demo implementation. For the design and the WMI calls, see [EXPORT-IMPORT.md](EXPORT-IMPORT.md#5-design).
 
+The VMware and OVF import uses the conversion library and the provisioner of the New Virtual Machine wizard. For the design, see [VMWARE-IMPORT-DETAILS.md](VMWARE-IMPORT-DETAILS.md).
+
 ## 8.1 Clone
 
 Full and linked clones use a separate service, `IVmCloneService`, with a WMI and a demo implementation. The clone and the transfer services share these parts:
@@ -188,13 +192,14 @@ The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions C
 | `test.yml` | Pull requests that change `src/HyperVmware/Networking` or its tests, and each push to main | Runs the `Networking` unit tests on Linux. |
 | `display-tests.yml` | Pull requests that change `src/HyperVmware/Displays` or its tests, and each push to main | Runs the `Displays` unit tests on Linux. |
 | `easy-install.yml` | Pull requests that change `src/HyperVmware.EasyInstall` or its tests, and each push to main | Runs the Easy Install tests on Linux. |
+| `conversion.yml` | Pull requests that change `src/HyperVmware.Conversion`, the provisioning code of `src/HyperVmware.EasyInstall`, or the conversion tests, and each push to main | Runs the conversion tests on Linux and Windows. |
 | `library-tests.yml` | Pull requests that change `src/HyperVmware/Library` or its tests, and each push to main | Runs the library unit tests on Linux. |
 | `manage-tests.yml` | Pull requests that change `src/HyperVmware/Manage` or its tests, and each push to main | Runs the rename and delete rule tests on Linux. |
 | `hosts-tests.yml` | Pull requests that change the multi-host logic (`HostConnection`, `Services/Hosts`, `CollectionMerger`) or its tests, and each push to main | Runs the multi-host unit tests on Linux. |
 | `usb.yml` | Pull requests that change `src/HyperVmware.Usb` or its tests, and each push to main | Runs the USB unit tests on Linux. |
 | `preferences-tests.yml` | Pull requests that change `src/HyperVmware/Preferences`, `Services/Updates`, `Services/AtomicFile.cs` or the tests, and each push to main | Runs the preferences and update check unit tests on Linux. |
 | `performance-tests.yml` | Pull requests that change the performance logic (`Performance`, `Services/Performance`, `Models`) or its tests, and each push to main | Runs the performance unit tests on Linux. |
-| `all-tests.yml` | Called by `nightly.yml` and `release.yml` | Calls all the test workflows above, `hosts-tests.yml` included. |
+| `all-tests.yml` | Called by `nightly.yml` and `release.yml` | Calls all the test workflows above, `hosts-tests.yml` and `conversion.yml` included. |
 | `package.yml` | Called by `nightly.yml` and `release.yml`, pull requests that change the packaging, or by hand | Builds the application zip files and the Guest Additions ISO, and publishes them as a release. |
 | `nightly.yml` | Each day at 06:00 UTC when `main` has new commits, or by hand | Replaces the prerelease `nightly`. |
 | `release.yml` | Each pushed version tag (`v1.2.0`), or by hand | Publishes the release of the tag. |

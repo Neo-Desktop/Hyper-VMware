@@ -12,6 +12,7 @@ using HyperVmware.Services;
 using HyperVmware.Services.Disks;
 using HyperVmware.Services.Migration;
 using HyperVmware.Services.Performance;
+using HyperVmware.Services.Provisioning;
 using HyperVmware.Services.Settings;
 using HyperVmware.Services.Updates;
 using HyperVmware.ViewModels;
@@ -134,6 +135,21 @@ public static class Program
         Pump();
         Render(dialog, Path.Combine(outDir, "disk-utilities.png"));
         dialog.Close();
+
+        // The Import VMware or OVF dialog with the demo source.
+        var import = new ForeignImportDialogViewModel(new DemoForeignVmImporter(TimeSpan.Zero)) { SourcePath = @"D:\VMware\Web Server 2022\Web Server 2022.vmx" };
+        Wait(import.ReadAsync());
+        var importDialog = new ForeignImportDialog(import)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = -20000,
+            ShowActivated = false,
+        };
+        importDialog.Show();
+        Pump();
+        Render(importDialog, Path.Combine(outDir, "import-vmware.png"));
+        importDialog.Close();
 
         RenderPassthroughSettings(outDir);
         window.Close();

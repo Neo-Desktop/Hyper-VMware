@@ -1,0 +1,37 @@
+name: conversion
+
+# The unit tests of the VMware and OVF import: the readers, the VMDK to VHDX conversion, the mapping and the import steps.
+# A pull request runs them only when the conversion library, the provisioning library that it uses, or the tests change.
+# A push to main always runs them. The library has no Windows dependencies. The tests run on Linux and on Windows,
+# because the application opens the disk files on Windows.
+on:
+  # all-tests.yml calls this workflow for nightly builds and releases.
+  workflow_call:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - src/HyperVmware.Conversion/**
+      - src/HyperVmware.EasyInstall/Provisioning/**
+      - tests/HyperVmware.Conversion.Tests/**
+      - .github/workflows/conversion.yml
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Conversion tests (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      # An xunit v3 test project is an executable. "dotnet run" works with each SDK.
+      - name: Test
+        run: dotnet run --project tests/HyperVmware.Conversion.Tests/HyperVmware.Conversion.Tests.csproj -c Release
