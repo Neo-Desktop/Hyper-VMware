@@ -8,21 +8,21 @@
         xmlns:conv="clr-namespace:HyperVmware.Converters"
         Title="Preferences"
         Width="680" Height="520" MinWidth="600" MinHeight="460"
-        Background="{StaticResource FrameBrush}"
-        Foreground="{StaticResource TextBrush}"
+        Background="{DynamicResource FrameBrush}"
+        Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI" FontSize="12"
         ShowInTaskbar="False" ResizeMode="CanResizeWithGrip"
         WindowStartupLocation="CenterOwner">
 
     <Window.Resources>
         <conv:EqualsToVisibilityConverter x:Key="PageVisibility" />
-        <Style x:Key="DialogButton" TargetType="Button">
+        <Style x:Key="DialogButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
             <Setter Property="MinWidth" Value="84" />
             <Setter Property="Padding" Value="10,3" />
             <Setter Property="Margin" Value="8,0,0,0" />
         </Style>
         <Style x:Key="Hint" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource SubtleTextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Margin" Value="20,2,0,8" />
         </Style>
@@ -36,7 +36,7 @@
         </StackPanel>
 
         <!-- Page list. -->
-        <ListBox DockPanel.Dock="Left" Width="150" Margin="0,0,12,0" BorderBrush="{StaticResource BorderBrush}"
+        <ListBox DockPanel.Dock="Left" Width="150" Margin="0,0,12,0" BorderBrush="{DynamicResource BorderBrush}"
                  ItemsSource="{Binding Pages}" SelectedIndex="{Binding SelectedPage}">
             <ListBox.ItemContainerStyle>
                 <Style TargetType="ListBoxItem">
@@ -45,7 +45,7 @@
             </ListBox.ItemContainerStyle>
         </ListBox>
 
-        <Border Background="{StaticResource PaneBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+        <Border Background="{DynamicResource PaneBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
             <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="16,4,16,12">
                 <Grid>
                     <!-- Workspace. -->
@@ -86,7 +86,7 @@
                                       SelectedValuePath="Value" SelectedValue="{Binding HotkeyModifiers}" />
                         </DockPanel>
                         <TextBlock Text="Keyboard Shortcuts" Style="{StaticResource SectionHeader}" />
-                        <ListView ItemsSource="{Binding Shortcuts}" BorderBrush="{StaticResource BorderBrush}" MaxHeight="230">
+                        <ListView ItemsSource="{Binding Shortcuts}" BorderBrush="{DynamicResource BorderBrush}" MaxHeight="230">
                             <ListView.View>
                                 <GridView>
                                     <GridViewColumn Header="Action" Width="260" DisplayMemberBinding="{Binding Action}" />

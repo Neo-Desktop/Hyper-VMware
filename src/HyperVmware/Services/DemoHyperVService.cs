@@ -1,4 +1,5 @@
 using HyperVmware.Models;
+using HyperVmware.Services.Replication;
 
 namespace HyperVmware.Services;
 
@@ -188,7 +189,7 @@ public sealed class DemoHyperVService : IHyperVService
         TimeSpan elapsed = DateTime.UtcNow - Started;
         if (!_connection.IsLocal)
         {
-            return Task.FromResult(WithStates(WithRelocations(RemoteSamples(HostDisplayName, elapsed))));
+            return Task.FromResult(WithReplication(WithStates(WithRelocations(RemoteSamples(HostDisplayName, elapsed)))));
         }
 
         IReadOnlyList<VirtualMachine> list = new[]
@@ -210,7 +211,43 @@ public sealed class DemoHyperVService : IHyperVService
             }
         }
 
-        return Task.FromResult(WithStates(WithRelocations(list)));
+        return Task.FromResult(WithReplication(WithStates(WithRelocations(list))));
+    }
+
+    /// <summary>
+    /// Applies the demo replication data: the replication status of each virtual machine, and the virtual machines that
+    /// demo replication made on this host (the Replica copies and the test virtual machines).
+    /// </summary>
+    /// <param name="machines">The virtual machines of the host.</param>
+    /// <returns>The virtual machines with their replication status, and the replication virtual machines, sorted by name.</returns>
+    private IReadOnlyList<VirtualMachine> WithReplication(IReadOnlyList<VirtualMachine> machines)
+    {
+        DemoReplicaWorld world = DemoReplicaWorld.Shared;
+        string host = _connection.DisplayName;
+        IReadOnlyList<VirtualMachine> made = world.MachinesOn(host);
+        List<VirtualMachine> result = machines
+            .Select(m => world.StatusOf(host, m.Id) is { IsEnabled: true } status ? m with { Replication = status } : m)
+            .ToList();
+        if (made.Count > 0)
+        {
+            result.AddRange(made);
+            result.Sort((a, b) => StringComparer.CurrentCultureIgnoreCase.Compare(a.Name, b.Name));
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// Gives the GUID of a sample virtual machine. The GUID comes from the name, so it stays the same while the application runs.
+    /// </summary>
+    /// <param name="name">The display name of the sample.</param>
+    /// <returns>The GUID in upper case.</returns>
+    public static string SampleId(string name)
+    {
+        byte[] bytes = new byte[16];
+        BitConverter.GetBytes(name.GetHashCode(StringComparison.Ordinal)).CopyTo(bytes, 0);
+        bytes[15] = (byte)name.Length;
+        return new Guid(bytes).ToString().ToUpperInvariant();
     }
 
     /// <summary>
@@ -303,13 +340,9 @@ public sealed class DemoHyperVService : IHyperVService
     private static VirtualMachine Sample(
         string name, VmState state, TimeSpan uptime, int cpus, long memoryMB, bool dynamic, int generation, string notes)
     {
-        byte[] bytes = new byte[16];
-        BitConverter.GetBytes(name.GetHashCode(StringComparison.Ordinal)).CopyTo(bytes, 0);
-        bytes[15] = (byte)name.Length;
-
         return new VirtualMachine
         {
-            Id = new Guid(bytes).ToString().ToUpperInvariant(),
+            Id = SampleId(name),
             Name = name,
             State = state,
             Uptime = uptime,

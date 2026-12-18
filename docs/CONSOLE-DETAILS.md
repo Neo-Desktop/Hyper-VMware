@@ -1,0 +1,67 @@
+# Console Sessions: Design Details
+
+This page gives the design of the console features in [CONSOLE.md](CONSOLE.md).
+
+## Session type
+
+`RdpVmConsole` connects the tab with one of two endpoints from `RdpEndpoint.VmConnect`:
+
+- Basic session: port 2179 of the host, with the virtual machine GUID as the pre-connection blob (PCB).
+- Enhanced session: the same, with `;EnhancedMode=1` added to the PCB.
+
+`VmDisplaySettings.EnhancedSession` keeps the session type of each virtual machine. The default is a basic session, because a basic session works with each guest. When an enhanced session in the tab disconnects with an error, the console connects a basic session and shows a notice. Full screen on more than one monitor always uses an enhanced session. When it ends, the console goes back to the session type of the tab.
+
+`VmConsoleBase` owns the session settings (`SessionSettings`, `UseSessionSettings`, `ToggleEnhancedSessionCommand`). A subclass that supports enhanced sessions overrides `SupportsEnhancedSession` and `OnSessionSettingsChanged`. The picture console (`ThumbnailVmConsole`) does not support them, so the command is disabled for it.
+
+## Local resources
+
+`ConsoleResources` holds the resources of an enhanced session. Its defaults are the defaults of VMConnect: clipboard, printers and smart cards on; drives and microphone off; sound on this computer.
+
+`RdpClientDriver.ConfigureResources` sets these properties of the Remote Desktop ActiveX control:
+
+| Resource | Control property | .rdp file setting |
+|---|---|---|
+| Clipboard | `AdvancedSettings.RedirectClipboard` | `redirectclipboard` |
+| Printers | `AdvancedSettings.RedirectPrinters` | `redirectprinters` |
+| Smart cards | `AdvancedSettings.RedirectSmartCards` | `redirectsmartcards` |
+| Drives | `AdvancedSettings.RedirectDrives` | `drivestoredirect` |
+| Microphone | `AdvancedSettings.AudioCaptureRedirectionMode` | `audiocapturemode` |
+| Sound | `SecuredSettings2.AudioRedirectionMode` | `audiomode` |
+| Windows keys | `SecuredSettings2.KeyboardHookMode` | `keyboardhook` |
+
+A basic session sets all redirection properties to off, because only the Remote Desktop server of the guest can use them. An older control that does not have an optional property skips it, and the session connects without it.
+
+The same resources apply to full screen on more than one monitor, to Unity mode (`SeamlessSession.Resources`) and to the .rdp file (`RemoteConsoleFile.Build`).
+
+## Resolution and Autofit Guest
+
+`SessionResolution` holds a resolution of an enhanced session. The display control protocol (MS-RDPEDISP) accepts 200 to 8192 pixels, and the width must be an even number. `SessionResolution.Fit` applies these limits.
+
+- With a fixed resolution, the control gets `DesktopWidth` and `DesktopHeight` before it connects.
+- With "Fit the resolution to the console", the control gets the size of the console area.
+- With Autofit Guest, each size change of the console area starts a 600 ms timer. When the timer ends, the console calls `UpdateSessionDisplaySettings` on the control. The timer gives one change for one drag of the window border.
+
+A basic session cannot change the guest resolution: the guest sets it.
+
+## Keyboard input
+
+Type Clipboard Text and Send Key use the Hyper-V keyboard device (`Msvm_Keyboard`) through `IVmInputService`, not the Remote Desktop control. Thus they work in each session type and before the guest operating system starts.
+
+- `GuestKeyboardText.Plan` changes the text into steps in one pass. Printable ASCII characters go into `TypeText` steps of at most 256 characters. Line breaks (CR LF, CR or LF) become one `TypeKey` step with VK_RETURN, and tabs become VK_TAB. The service runs all steps in one background action, so that VNC input does not go between them.
+- `GuestKeyCombo` gives set 1 scan codes for `TypeScancodes`. The keys are pushed in order and released in the opposite order. An extended key has the 0xE0 prefix on its push and on its release.
+
+## Removable devices
+
+`RemovableDevices` makes a changed copy of `VmHardwareSettings`. The menu gives the original and the copy to `IVmSettingsService.ApplyAsync`, as the settings dialog does. The service changes only the DVD media path, the floppy disk (`WithFloppyMedia`, which can also ask for a new blank .vfd file) or the switch connection, and Hyper-V accepts these changes while the virtual machine runs. The menu reads the settings each time it opens.
+
+## Pause
+
+`VmPowerAction.Pause` calls `Msvm_ComputerSystem.RequestStateChange` with RequestedState 9 (Paused). Power On resumes a paused virtual machine with RequestedState 2.
+
+## Items not in this version
+
+| Item | Reason |
+|---|---|
+| Zoom levels (25% to 200%) of VMConnect | The console is a Windows Forms control in WPF. WPF cannot scale or clip it in a scroll area. "Fit to window" and "Real size" cover the usual cases. |
+| Resize the guest in a basic session | The basic session has no display control channel. A later version can set the resolution of a generation 2 guest with `Msvm_SyntheticDisplayControllerSettingData`, but that needs a restart of the guest. |
+| Selected drives and Plug and Play devices | The control needs the non-scriptable drive and device collections. USB devices use VM > Removable Devices > USB Devices. |

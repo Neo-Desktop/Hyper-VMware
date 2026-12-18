@@ -16,6 +16,7 @@ This document is written in ASD-STE100 Simplified Technical English. It gives a 
 - When a virtual machine is on, its tab shows the live console. When it is suspended, the tab shows a screenshot of its desktop.
 - Use full screen, multiple monitors and Unity mode (guest windows on the host desktop). See [UNITY-AND-MONITORS.md](UNITY-AND-MONITORS.md).
 - Get remote access through Remote Desktop or VNC. See [VNC.md](VNC.md).
+- The console can use a basic or an enhanced session, with drives, printers, sound and smart cards of this computer in the guest. It has Send Key, Type Clipboard Text and Removable Devices commands. See [CONSOLE.md](CONSOLE.md).
 - VM > Capture Screen saves a picture of the guest screen to a PNG file.
 
 ## Create and import virtual machines
@@ -30,11 +31,12 @@ This document is written in ASD-STE100 Simplified Technical English. It gives a 
 
 - VM > Settings (Ctrl+D) changes memory, processors, disks, network adapters, firmware, integration services and more. See [VM-SETTINGS.md](VM-SETTINGS.md).
 - Add GPU partitions (GPU-P) and host PCI devices (Discrete Device Assignment). See [GPU-AND-PCI-PASSTHROUGH.md](GPU-AND-PCI-PASSTHROUGH.md).
+- Generation 1 virtual machines have a floppy drive. Create, insert and eject .vfd images in the settings or in VM > Removable Devices.
 - The Access Control page encrypts and shields a virtual machine with a virtual TPM and a key protector. See [VM-ENCRYPTION.md](VM-ENCRYPTION.md).
 
 ## Manage virtual machines
 
-- The toolbar and the VM > Power menu power on, shut down, suspend, power off and reset a virtual machine.
+- The toolbar and the VM > Power menu power on, shut down, suspend, pause, power off and reset a virtual machine.
 - Right-click a virtual machine for all its commands, including Rename (F2) and Delete from Disk (Del). See [MANAGE-VMS.md](MANAGE-VMS.md).
 - The Snapshot Manager (Ctrl+M) shows the snapshot tree. It takes, reverts, branches and deletes snapshots. See [SNAPSHOTS.md](SNAPSHOTS.md).
 - Make full clones and linked clones of a virtual machine. See [CLONE.md](CLONE.md).
@@ -44,6 +46,8 @@ This document is written in ASD-STE100 Simplified Technical English. It gives a 
 ## Disks and networks
 
 - VM > Manage > Virtual Disk Utilities maps a virtual disk on the host and compacts it. It converts a disk between VHD and VHDX, and between dynamic and fixed size. See [DISK-UTILITIES.md](DISK-UTILITIES.md).
+- Edit > Hyper-V Settings changes the default folders, NUMA spanning, live migration, storage migration and enhanced session mode of a host. See [HOST-SETTINGS.md](HOST-SETTINGS.md).
+- Hyper-V Replica keeps a copy of a virtual machine on a second server. VM > Manage > Replication enables it and does test failover, planned failover and reverse replication. Edit > Replica Server Settings makes a host a Replica server. See [REPLICATION.md](REPLICATION.md).
 - Edit > Virtual Network Editor makes, changes and removes virtual switches: bridged (external), NAT, host-only (internal) and private. See [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
 
 ## Guest integration
@@ -57,4 +61,5 @@ This document is written in ASD-STE100 Simplified Technical English. It gives a 
 - Edit > Preferences (Ctrl+P) sets the default folder for virtual machines, the hotkeys and the update check. See [PREFERENCES.md](PREFERENCES.md).
 - By default, the close button keeps the application running in the notification area.
 - The Help menu opens the documentation, checks for updates and helps you report a problem.
+- The application uses the light or dark theme of Windows, and changes immediately when the Windows setting changes. See [THEMES.md](THEMES.md).
 - Releases and nightly builds are on the Releases page. See [RELEASES.md](RELEASES.md).

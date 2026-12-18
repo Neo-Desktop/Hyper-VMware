@@ -53,6 +53,10 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.Manage.Tests", 
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.Performance.Tests", "tests\HyperVmware.Performance.Tests\HyperVmware.Performance.Tests.csproj", "{85314933-29B4-40ED-8205-C69CCD6D193E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.Replication.Tests", "tests\HyperVmware.Replication.Tests\HyperVmware.Replication.Tests.csproj", "{7312197C-2232-4C89-978F-A6F026CB55F6}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.HostSettings.Tests", "tests\HyperVmware.HostSettings.Tests\HyperVmware.HostSettings.Tests.csproj", "{4E809B78-D4E8-4727-B4D5-0F02A64B6B90}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -147,6 +151,14 @@ Global
 		{85314933-29B4-40ED-8205-C69CCD6D193E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{85314933-29B4-40ED-8205-C69CCD6D193E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{85314933-29B4-40ED-8205-C69CCD6D193E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7312197C-2232-4C89-978F-A6F026CB55F6}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7312197C-2232-4C89-978F-A6F026CB55F6}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7312197C-2232-4C89-978F-A6F026CB55F6}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7312197C-2232-4C89-978F-A6F026CB55F6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{4E809B78-D4E8-4727-B4D5-0F02A64B6B90}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{4E809B78-D4E8-4727-B4D5-0F02A64B6B90}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{4E809B78-D4E8-4727-B4D5-0F02A64B6B90}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{4E809B78-D4E8-4727-B4D5-0F02A64B6B90}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{71BB0AA2-6D28-466E-A151-3F7480CC5FF5} = {A278BE8D-B24A-48CF-9A7C-6DEA4C5DE873}
@@ -170,5 +182,7 @@ Global
 		{A5B80FA3-C638-4D61-A64E-6D31213EA1F0} = {709B5557-4BE8-47DF-A14D-A319D307D690}
 		{7FB92038-FB19-41DE-B1F7-90DD68D8D659} = {709B5557-4BE8-47DF-A14D-A319D307D690}
 		{85314933-29B4-40ED-8205-C69CCD6D193E} = {709B5557-4BE8-47DF-A14D-A319D307D690}
+		{7312197C-2232-4C89-978F-A6F026CB55F6} = {709B5557-4BE8-47DF-A14D-A319D307D690}
+		{4E809B78-D4E8-4727-B4D5-0F02A64B6B90} = {709B5557-4BE8-47DF-A14D-A319D307D690}
 	EndGlobalSection
 EndGlobal

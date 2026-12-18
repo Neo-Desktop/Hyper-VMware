@@ -1,0 +1,85 @@
+<Window x:Class="HyperVmware.Views.ConsoleSessionSettingsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:HyperVmware.ViewModels"
+        Title="Console Session Settings"
+        Width="500" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
+    <StackPanel Margin="18">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE7F8;" FontSize="28" Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" />
+            <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Width="400">
+                <Run Text="Select how the console connects to" /> <Run Text="{Binding VmName, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="." />
+            </TextBlock>
+        </StackPanel>
+
+        <!-- Session type, as View > Enhanced Session in Virtual Machine Connection. -->
+        <CheckBox Content="Use an _enhanced session" IsChecked="{Binding EnhancedSession}" Margin="0,0,0,4" />
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" Margin="20,0,0,12">
+            An enhanced session gives the local resources below to the guest and can use any resolution. The guest must support
+            enhanced sessions, and you must sign in to the guest. A basic session works with each guest, also before the guest starts.
+        </TextBlock>
+
+        <GroupBox Header="Display" Padding="8" Margin="0,0,0,10" IsEnabled="{Binding EnhancedSession}">
+            <StackPanel>
+                <RadioButton GroupName="Resolution" Content="_Fit the resolution to the console" IsChecked="{Binding FitToWindow}" Margin="0,0,0,4" />
+                <CheckBox Content="_Autofit guest: change the resolution when the window changes size" IsChecked="{Binding AutofitGuest}"
+                          IsEnabled="{Binding FitToWindow}" Margin="20,0,0,6" />
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton GroupName="Resolution" Content="Use this _resolution:" IsChecked="{Binding UseFixedResolution}" VerticalAlignment="Center" />
+                    <ComboBox ItemsSource="{Binding Resolutions}" SelectedItem="{Binding Resolution}" Width="140" Margin="8,0,0,0"
+                              IsEnabled="{Binding UseFixedResolution}" />
+                </StackPanel>
+            </StackPanel>
+        </GroupBox>
+
+        <GroupBox Header="Local resources" Padding="8" Margin="0,0,0,10">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="Sound:" VerticalAlignment="Center" Margin="0,0,10,6" />
+                <ComboBox Grid.Row="0" Grid.Column="1" Margin="0,0,0,6" IsEnabled="{Binding EnhancedSession}"
+                          ItemsSource="{x:Static vm:ConsoleSessionSettingsViewModel.AudioChoices}"
+                          SelectedValuePath="Value" SelectedValue="{Binding Audio}" />
+                <CheckBox Grid.Row="1" Grid.Column="1" Content="Record from this _computer (microphone)" Margin="0,0,0,8"
+                          IsChecked="{Binding AudioRecording}" IsEnabled="{Binding EnhancedSession}" />
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="Windows keys:" VerticalAlignment="Center" Margin="0,0,10,8" />
+                <ComboBox Grid.Row="2" Grid.Column="1" Margin="0,0,0,8"
+                          ItemsSource="{x:Static vm:ConsoleSessionSettingsViewModel.WindowsKeyChoices}"
+                          SelectedValuePath="Value" SelectedValue="{Binding WindowsKeys}" />
+
+                <TextBlock Grid.Row="3" Grid.Column="0" Text="Share:" VerticalAlignment="Top" Margin="0,0,10,0" />
+                <StackPanel Grid.Row="3" Grid.Column="1" IsEnabled="{Binding EnhancedSession}">
+                    <CheckBox Content="C_lipboard" IsChecked="{Binding Clipboard}" Margin="0,0,0,4" />
+                    <CheckBox Content="_Printers" IsChecked="{Binding Printers}" Margin="0,0,0,4" />
+                    <CheckBox Content="_Smart cards" IsChecked="{Binding SmartCards}" Margin="0,0,0,4" />
+                    <CheckBox Content="_Drives of this computer" IsChecked="{Binding Drives}" />
+                </StackPanel>
+                <TextBlock Grid.Row="4" Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,8,0,0">
+                    For USB devices, use VM &gt; Removable Devices &gt; USB Devices.
+                </TextBlock>
+            </Grid>
+        </GroupBox>
+
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}">
+            When you click OK, the console connects again with the new settings.
+        </TextBlock>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="OK" Width="84" IsDefault="True" Click="OnOkClick" Margin="0,0,8,0" />
+            <Button Content="Cancel" Width="84" IsCancel="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

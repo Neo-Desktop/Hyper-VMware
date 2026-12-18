@@ -1,0 +1,187 @@
+<Window x:Class="HyperVmware.Views.Replication.ReplicationDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:HyperVmware.Views"
+        xmlns:models="clr-namespace:HyperVmware.Models"
+        xmlns:replication="clr-namespace:HyperVmware.ViewModels.Replication"
+        Title="{Binding Title}"
+        Width="760" Height="680" MinWidth="620" MinHeight="520"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
+    <DockPanel Margin="14">
+        <!-- Header. -->
+        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE8F7;" FontSize="28" Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" />
+            <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="640">
+                Hyper-V Replica keeps a copy of this virtual machine on a second Hyper-V server. When the primary server is not
+                available, start the copy on the Replica server. Test the copy without a stop of the replication.
+            </TextBlock>
+        </StackPanel>
+
+        <!-- Buttons. -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <Button DockPanel.Dock="Right" Content="Close" Width="84" IsCancel="True" />
+            <Button DockPanel.Dock="Right" Content="_Stop" Width="84" Margin="0,0,8,0" Command="{Binding StopCommand}"
+                    Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+            <Button DockPanel.Dock="Left" Content="_Refresh" Padding="10,2" HorizontalAlignment="Left" Command="{Binding RefreshCommand}" />
+        </DockPanel>
+
+        <!-- Progress, result and error. -->
+        <views:OperationStatusPanel DockPanel.Dock="Bottom" />
+
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <!-- Status of a virtual machine with replication. -->
+                <GroupBox Header="Replication status" Padding="8,4" Visibility="{Binding ShowStatus, Converter={StaticResource BoolToVisibility}}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="130" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Text="Role:" Style="{StaticResource DetailLabel}" />
+                        <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding ModeText}" Style="{StaticResource DetailValue}" FontWeight="SemiBold" />
+                        <TextBlock Grid.Row="1" Text="State:" Style="{StaticResource DetailLabel}" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding StateText}" Style="{StaticResource DetailValue}" />
+                        <TextBlock Grid.Row="2" Text="Health:" Style="{StaticResource DetailLabel}" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding HealthText}">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource DetailValue}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding Health}" Value="{x:Static models:VmReplicationHealth.Warning}">
+                                            <Setter Property="Foreground" Value="#B86E00" />
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding Health}" Value="{x:Static models:VmReplicationHealth.Critical}">
+                                            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Grid.Row="3" Text="Primary server:" Style="{StaticResource DetailLabel}" />
+                        <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding PrimaryServerText}" Style="{StaticResource DetailValue}" />
+                        <TextBlock Grid.Row="4" Text="Replica server:" Style="{StaticResource DetailLabel}" />
+                        <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding ReplicaServerText}" Style="{StaticResource DetailValue}" />
+                        <TextBlock Grid.Row="5" Text="Last replication:" Style="{StaticResource DetailLabel}" />
+                        <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding LastReplicationText}" Style="{StaticResource DetailValue}" />
+                        <TextBlock Grid.Row="6" Text="Settings:" Style="{StaticResource DetailLabel}" />
+                        <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding SettingsText}" Style="{StaticResource DetailValue}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Row="7" Text="Test VM:" Style="{StaticResource DetailLabel}" />
+                        <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding TestVmText}" Style="{StaticResource DetailValue}" />
+                    </Grid>
+                </GroupBox>
+
+                <!-- A test virtual machine or an extended Replica has no operations here. -->
+                <TextBlock Text="{Binding RoleNote}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource SubtleTextBrush}"
+                           Visibility="{Binding RoleNote, Converter={StaticResource NullToCollapsed}}" />
+
+                <!-- The operations of the role. A disabled button tells why in its tooltip. -->
+                <GroupBox Header="Operations" Padding="8,6" Margin="0,8,0,0" Visibility="{Binding ShowStatus, Converter={StaticResource BoolToVisibility}}">
+                    <ItemsControl ItemsSource="{Binding VisibleActions}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate DataType="{x:Type replication:ReplicationActionViewModel}">
+                                <Button Content="{Binding Label}" Command="{Binding Command}" ToolTip="{Binding ToolTip}"
+                                        ToolTipService.ShowOnDisabled="True" Padding="10,2" Margin="0,0,8,6" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </GroupBox>
+
+                <!-- Planned failover of a primary virtual machine. -->
+                <GroupBox Header="Planned failover" Padding="8,4" Margin="0,8,0,0"
+                          Visibility="{Binding ShowPlannedFailover, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel>
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,0,6"
+                                   Text="Moves the virtual machine to the Replica server without data loss, for example before maintenance. Shut down the virtual machine first. The Replica server must accept replication from this server for reverse replication." />
+                        <CheckBox Content="Re_verse replication after the failover" IsChecked="{Binding ReverseAfterFailover}" Margin="0,2" />
+                        <CheckBox Content="Start the virtual machine on the Replica server after the _failover" IsChecked="{Binding StartAfterFailover}" Margin="0,2" />
+                        <ItemsControl ItemsSource="{Binding PlannedFailoverSteps}" Margin="0,6,0,0" Foreground="{DynamicResource SubtleTextBrush}" />
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,2">
+                            <Button Content="_Planned Failover..." Padding="10,2" Margin="0,0,12,0" Command="{Binding PlannedFailoverCommand}" />
+                            <TextBlock Text="{Binding PlannedFailoverProblem}" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="460"
+                                       Foreground="{DynamicResource SubtleTextBrush}" />
+                        </StackPanel>
+                    </StackPanel>
+                </GroupBox>
+
+                <!-- Enable replication. -->
+                <GroupBox Header="Enable replication" Padding="8,4" Visibility="{Binding ShowEnable, Converter={StaticResource BoolToVisibility}}">
+                    <Grid IsEnabled="{Binding IsIdle}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="150" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                        </Grid.RowDefinitions>
+                        <TextBlock Grid.Row="0" Grid.ColumnSpan="2" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,0,6"
+                                   Text="Type the Replica server. On that server, open Edit > Replica Server Settings and permit replication from this server first." />
+                        <TextBlock Grid.Row="1" Text="Replica server:" Style="{StaticResource DetailLabel}" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ReplicaServer, UpdateSourceTrigger=PropertyChanged}" Margin="0,2" />
+                        <TextBlock Grid.Row="2" Text="Authentication:" Style="{StaticResource DetailLabel}" />
+                        <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
+                            <RadioButton GroupName="Authentication" Content="_Kerberos (HTTP)" IsChecked="{Binding UseKerberos}" Margin="0,0,16,0" />
+                            <RadioButton GroupName="Authentication" Content="_Certificate (HTTPS)" IsChecked="{Binding UseCertificate}" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="3" Text="Port:" Style="{StaticResource DetailLabel}" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Port, UpdateSourceTrigger=PropertyChanged}" Width="80" HorizontalAlignment="Left" Margin="0,2" />
+                        <TextBlock Grid.Row="4" Text="Certificate thumbprint:" Style="{StaticResource DetailLabel}" VerticalAlignment="Center" />
+                        <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding CertificateThumbprint, UpdateSourceTrigger=PropertyChanged}" Margin="0,2"
+                                 IsEnabled="{Binding UseCertificate}" FontFamily="Consolas" />
+                        <TextBlock Grid.Row="5" Text="Frequency:" Style="{StaticResource DetailLabel}" VerticalAlignment="Center" />
+                        <ComboBox Grid.Row="5" Grid.Column="1" ItemsSource="{Binding Intervals}" SelectedItem="{Binding Interval}" Width="160"
+                                  HorizontalAlignment="Left" Margin="0,2" />
+                        <TextBlock Grid.Row="6" Text="Recovery points:" Style="{StaticResource DetailLabel}" VerticalAlignment="Center" />
+                        <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
+                            <TextBox Text="{Binding RecoveryPoints, UpdateSourceTrigger=PropertyChanged}" Width="50" />
+                            <TextBlock Text="additional hourly points (0 to 24; 0 keeps only the latest point)" VerticalAlignment="Center" Margin="8,0,0,0"
+                                       Foreground="{DynamicResource SubtleTextBrush}" />
+                        </StackPanel>
+                        <TextBlock Grid.Row="7" Text="Application-consistent:" Style="{StaticResource DetailLabel}" VerticalAlignment="Center" />
+                        <StackPanel Grid.Row="7" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
+                            <TextBox Text="{Binding AppConsistentHours, UpdateSourceTrigger=PropertyChanged}" Width="50" />
+                            <TextBlock Text="hours between VSS recovery points (0 for none, 1 to 12)" VerticalAlignment="Center" Margin="8,0,0,0"
+                                       Foreground="{DynamicResource SubtleTextBrush}" />
+                        </StackPanel>
+                        <CheckBox Grid.Row="8" Grid.Column="1" Content="Co_mpress the data on the network" IsChecked="{Binding Compression}" Margin="0,4" />
+                        <TextBlock Grid.Row="9" Text="Initial copy:" Style="{StaticResource DetailLabel}" VerticalAlignment="Center" />
+                        <DockPanel Grid.Row="9" Grid.Column="1" Margin="0,4">
+                            <CheckBox Content="_Schedule the network copy at:" IsChecked="{Binding ScheduleStart}" VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBox Text="{Binding StartTimeText, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding ScheduleStart}" Width="160"
+                                     HorizontalAlignment="Left" />
+                        </DockPanel>
+                        <StackPanel Grid.Row="10" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,2">
+                            <Button Content="_Enable Replication" Padding="10,2" Margin="0,0,12,0" Command="{Binding EnableCommand}" />
+                            <TextBlock Text="{Binding EnableProblem}" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="380"
+                                       Foreground="{DynamicResource SubtleTextBrush}" />
+                        </StackPanel>
+                    </Grid>
+                </GroupBox>
+            </StackPanel>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

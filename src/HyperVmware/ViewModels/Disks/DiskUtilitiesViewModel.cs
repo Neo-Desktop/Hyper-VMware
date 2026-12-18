@@ -14,19 +14,13 @@ namespace HyperVmware.ViewModels.Disks;
 /// map (mount) a disk on the host, compact it, and convert it to a different format or type.
 /// One operation runs at a time. The dialog shows its progress, and the user can stop a compact or convert operation.
 /// </summary>
-public sealed class DiskUtilitiesViewModel : ObservableObject
+public sealed class DiskUtilitiesViewModel : HostOperationsViewModelBase
 {
     private readonly IVirtualDiskService _disks;
     private readonly IVmSettingsService _settings;
     private readonly string _vmId;
     private readonly VmState _state;
-    private readonly List<DelegateCommand> _commands = new();
-    private CancellationTokenSource? _cancellation;
     private DiskItemViewModel? _selectedDisk;
-    private bool _isBusy;
-    private int _percent;
-    private string _statusText = string.Empty;
-    private string? _errorText;
     private bool _mountReadOnly = true;
     private bool _convertToVhdx = true;
     private bool _convertToFixed;
@@ -54,7 +48,6 @@ public sealed class DiskUtilitiesViewModel : ObservableObject
         MountCommand = Command(async _ => await MountAsync(), _ => MountProblem is null);
         UnmountCommand = Command(async _ => await UnmountAsync(), _ => !IsBusy && SelectedDisk?.IsMounted == true);
         RefreshCommand = Command(async _ => await LoadAsync(), _ => !IsBusy);
-        StopCommand = new DelegateCommand(_ => _cancellation?.Cancel());
     }
 
     /// <summary>The dialog title.</summary>
@@ -80,9 +73,6 @@ public sealed class DiskUtilitiesViewModel : ObservableObject
 
     /// <summary>Reads the disks again.</summary>
     public DelegateCommand RefreshCommand { get; }
-
-    /// <summary>Stops the operation that runs.</summary>
-    public DelegateCommand StopCommand { get; }
 
     /// <summary>The text that tells why the virtual machine state prevents the utilities. Null when the virtual machine is off.</summary>
     public string? StateProblem => VirtualDiskRules.StateProblem(_state);
@@ -116,49 +106,6 @@ public sealed class DiskUtilitiesViewModel : ObservableObject
             }
         }
     }
-
-    /// <summary>True while an operation runs.</summary>
-    public bool IsBusy
-    {
-        get => _isBusy;
-        private set
-        {
-            if (SetProperty(ref _isBusy, value))
-            {
-                Changed();
-            }
-        }
-    }
-
-    /// <summary>The percent complete of the operation, from 0 to 100.</summary>
-    public int Percent
-    {
-        get => _percent;
-        private set => SetProperty(ref _percent, value);
-    }
-
-    /// <summary>The step that runs, or the result of the last operation.</summary>
-    public string StepText
-    {
-        get => _statusText;
-        private set => SetProperty(ref _statusText, value);
-    }
-
-    /// <summary>The error of the last operation. Null when there is no error.</summary>
-    public string? ErrorText
-    {
-        get => _errorText;
-        private set
-        {
-            if (SetProperty(ref _errorText, value))
-            {
-                OnPropertyChanged(nameof(HasError));
-            }
-        }
-    }
-
-    /// <summary>True when <see cref="ErrorText"/> has a value.</summary>
-    public bool HasError => !string.IsNullOrEmpty(_errorText);
 
     /// <summary>True to mount the disk read-only (the default, as in VMware Workstation).</summary>
     public bool MountReadOnly
@@ -382,77 +329,6 @@ public sealed class DiskUtilitiesViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Runs one operation: sets the busy state, shows the progress and shows the result, the error or "Stopped".
-    /// </summary>
-    /// <param name="step">The first progress text.</param>
-    /// <param name="operation">The operation. It gets the progress and the stop token, and gives the result text.</param>
-    /// <returns>A task that completes when the operation ends.</returns>
-    private async Task RunAsync(string step, Func<IProgress<VmTransferProgress>, CancellationToken, Task<string>> operation)
-    {
-        if (IsBusy)
-        {
-            return;
-        }
-
-        using var cancellation = new CancellationTokenSource();
-        _cancellation = cancellation;
-        ErrorText = null;
-        Percent = 0;
-        StepText = step;
-        IsBusy = true;
-        // Without a WPF dispatcher, Progress sends the reports to the thread pool. A late report must not
-        // replace the result text, so the lock stops the reports when the operation ends.
-        var progressLock = new object();
-        bool ended = false;
-        var progress = new Progress<VmTransferProgress>(p =>
-        {
-            lock (progressLock)
-            {
-                if (!ended)
-                {
-                    Percent = p.Percent;
-                    StepText = p.Step;
-                }
-            }
-        });
-
-        // Stops the progress reports. The caller sets the end text after this call.
-        void End()
-        {
-            lock (progressLock)
-            {
-                ended = true;
-            }
-        }
-
-        try
-        {
-            string result = await operation(progress, cancellation.Token);
-            End();
-            StepText = result;
-            Percent = 0;
-        }
-        catch (OperationCanceledException)
-        {
-            End();
-            StepText = "Stopped.";
-            Percent = 0;
-        }
-        catch (HyperVServiceException ex)
-        {
-            End();
-            ErrorText = ex.Message;
-            StepText = string.Empty;
-            Percent = 0;
-        }
-        finally
-        {
-            _cancellation = null;
-            IsBusy = false;
-        }
-    }
-
-    /// <summary>
     /// Puts a name for the converted file in <see cref="TargetPath"/>, from the selected disk and the format and type.
     /// </summary>
     private void SuggestTarget()
@@ -466,30 +342,11 @@ public sealed class DiskUtilitiesViewModel : ObservableObject
         }
     }
 
-    /// <summary>
-    /// Tells the view that the checks and the commands can have a different result.
-    /// </summary>
-    private void Changed()
+    /// <inheritdoc />
+    protected override void OnChanged()
     {
         OnPropertyChanged(nameof(CompactProblem));
         OnPropertyChanged(nameof(ConvertProblem));
         OnPropertyChanged(nameof(MountProblem));
-        foreach (DelegateCommand command in _commands)
-        {
-            command.RaiseCanExecuteChanged();
-        }
-    }
-
-    /// <summary>
-    /// Makes a command and keeps it, so that <see cref="Changed"/> can update it.
-    /// </summary>
-    /// <param name="execute">The action.</param>
-    /// <param name="canExecute">The check.</param>
-    /// <returns>The command.</returns>
-    private DelegateCommand Command(Action<object?> execute, Func<object?, bool> canExecute)
-    {
-        var command = new DelegateCommand(execute, canExecute);
-        _commands.Add(command);
-        return command;
     }
 }

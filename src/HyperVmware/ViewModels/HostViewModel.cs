@@ -416,6 +416,33 @@ public sealed class HostViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Keeps the console session settings of a virtual machine, and gives them to the open console.
+    /// Only the session values change: the monitor layout and the Unity programs on the disk stay.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    /// <param name="settings">The settings with the new session values.</param>
+    public void SetSessionSettings(VmItemViewModel vm, VmDisplaySettings settings)
+    {
+        VmDisplaySettings saved = WithSessionValues(LoadDisplaySettings(vm), settings);
+        SaveDisplaySettings(vm, saved);
+        vm.Console?.UseSessionSettings(saved);
+    }
+
+    /// <summary>
+    /// Gives settings with the session values of other settings: basic or enhanced session, resources, resolution and Autofit Guest.
+    /// </summary>
+    /// <param name="target">The settings to change.</param>
+    /// <param name="source">The settings with the session values.</param>
+    /// <returns>The changed settings.</returns>
+    public static VmDisplaySettings WithSessionValues(VmDisplaySettings target, VmDisplaySettings source) => target with
+    {
+        EnhancedSession = source.EnhancedSession,
+        Resources = source.Resources,
+        Resolution = source.Resolution,
+        AutofitGuest = source.AutofitGuest,
+    };
+
+    /// <summary>
     /// Gives true when a virtual machine of this host can enter or leave Unity mode.
     /// </summary>
     /// <param name="vm">The virtual machine.</param>
@@ -442,7 +469,9 @@ public sealed class HostViewModel : ObservableObject
         }
 
         CloseConsole(vm);
-        var unity = new UnitySessionViewModel(session, LoadDisplaySettings(vm), settings => SaveDisplaySettings(vm, settings));
+        VmDisplaySettings display = LoadDisplaySettings(vm);
+        session.Resources = display.GetResources();
+        var unity = new UnitySessionViewModel(session, display, settings => SaveDisplaySettings(vm, settings));
         session.Ended += (_, _) => OnUnityEnded(vm, unity);
         vm.Unity = unity;
         new HyperVmware.Views.UnityBar(unity).Show();
@@ -631,8 +660,12 @@ public sealed class HostViewModel : ObservableObject
 
         VmConsoleBase console = _services.ConsoleFactory.Create(_service, _connection, vm.Id, vm.Name);
         console.FilesDropped += (_, paths) => _owner.OnConsoleFilesDropped(new FileDropRequest(vm, paths));
-        console.MonitorLayout = LoadDisplaySettings(vm).GetLayout();
+        VmDisplaySettings display = LoadDisplaySettings(vm);
+        console.MonitorLayout = display.GetLayout();
+        console.UseSessionSettings(display);
         console.MonitorLayoutChanged += (_, _) => SetMonitorLayout(vm, console.MonitorLayout);
+        console.SessionSettingsChanged += (_, _) =>
+            SaveDisplaySettings(vm, WithSessionValues(LoadDisplaySettings(vm), console.SessionSettings));
         vm.ShowSummary = false;
         vm.Console = console;
         console.Connect();

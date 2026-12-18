@@ -10,19 +10,26 @@ using HyperVmware.Models.Settings;
 using HyperVmware.Performance;
 using HyperVmware.Services;
 using HyperVmware.Services.Disks;
+using HyperVmware.Services.HostSettings;
 using HyperVmware.Services.Migration;
 using HyperVmware.Services.Performance;
+using HyperVmware.Services.Power;
 using HyperVmware.Services.Provisioning;
+using HyperVmware.Services.Replication;
 using HyperVmware.Services.Settings;
 using HyperVmware.Services.Updates;
+using HyperVmware.Themes;
 using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.Disks;
+using HyperVmware.ViewModels.HostSettings;
 using HyperVmware.ViewModels.Library;
 using HyperVmware.ViewModels.Preferences;
+using HyperVmware.ViewModels.Replication;
 using HyperVmware.ViewModels.Settings;
 using HyperVmware.Views;
 using HyperVmware.Views.Disks;
 using HyperVmware.Views.Preferences;
+using HyperVmware.Views.Replication;
 using HyperVmware.Views.Settings;
 
 namespace Screenshot;
@@ -112,35 +119,26 @@ public static class Program
         RenderDialog(window, new AboutDialog(build, new ShellLauncher()), Path.Combine(outDir, "about.png"));
 
         // The Migrate dialog for a running virtual machine, with a second host connected.
+        // The demo hosts have live migration off, so the dialog offers to turn it on.
         VmItemViewModel ubuntu = vm.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu"));
         var migrate = new MigrateDialogViewModel(
-            new DemoVmMigrationService(local.Connection, TimeSpan.Zero), ubuntu, local.Connection.DisplayName, new[] { "hv-lab-02" });
+            new DemoVmMigrationService(local.Connection, TimeSpan.Zero), ubuntu, local.Connection.DisplayName, new[] { "hv-lab-02" },
+            liveMigrationSetup: new DemoLiveMigrationSetup());
+        Wait(migrate.RefreshLiveMigrationAsync());
         RenderDialog(new MigrateDialog(migrate), Path.Combine(outDir, "migrate.png"));
+
+        // The Hyper-V Settings dialog, as "Turn On Live Migration..." opens it, then on the Virtual Hard Disks page.
+        var liveSettings = new HostSettingsDialogViewModel(
+            new DemoHostSettingsService(local.Connection), canBrowse: true, HostSettingsPageKind.LiveMigrations, turnOnLiveMigration: true);
+        RenderDialog(new HostSettingsDialog(liveSettings), Path.Combine(outDir, "host-settings-live-migration.png"));
+        var hostSettings = new HostSettingsDialogViewModel(new DemoHostSettingsService(local.Connection), canBrowse: true);
+        RenderDialog(new HostSettingsDialog(hostSettings), Path.Combine(outDir, "host-settings.png"));
 
         // The Team Settings dialog of the "Lab" team of the demo library.
         string lab = local.Library.Library.FindFolderByPath("Lab")!;
         var team = new TeamSettingsViewModel(
             "Lab", local.Library.Library.GetGroupMembers(lab, local.VirtualMachines), local.Library.Library.GetTeam(lab));
         RenderDialog(new TeamSettingsDialog(team), Path.Combine(outDir, "team-settings.png"));
-
-        // The Virtual Disk Utilities dialog for a virtual machine that is off.
-        VmItemViewModel off = local.VirtualMachines.First(v => v.State == VmState.Off);
-        var disks = new DiskUtilitiesViewModel(
-            new DemoVirtualDiskService(TimeSpan.Zero), VmSettingsServiceFactory.Create(local.Service)!, off.Id, off.Name, off.State);
-        var dialog = new DiskUtilitiesDialog(disks)
-        {
-            WindowStartupLocation = WindowStartupLocation.Manual,
-            Left = -20000,
-            Top = -20000,
-            ShowInTaskbar = false,
-            ShowActivated = false,
-        };
-        dialog.Show();
-        Pump();
-        Wait(disks.LoadAsync());
-        Pump();
-        Render(dialog, Path.Combine(outDir, "disk-utilities.png"));
-        dialog.Close();
 
         // The Import VMware or OVF dialog with the demo source.
         var import = new ForeignImportDialogViewModel(new DemoForeignVmImporter(TimeSpan.Zero)) { SourcePath = @"D:\VMware\Web Server 2022\Web Server 2022.vmx" };
@@ -157,8 +155,118 @@ public static class Program
         Render(importDialog, Path.Combine(outDir, "import-vmware.png"));
         importDialog.Close();
 
-        RenderPassthroughSettings(outDir);
+        RenderDiskUtilities(local, outDir, string.Empty);
+        RenderPassthroughSettings(outDir, string.Empty);
+        RenderReplication(outDir, local);
+
+        // The same views in the dark theme. The open window changes its colors at once, as it does when the Windows theme changes.
+        new ThemeManager(app).Apply(AppTheme.Dark);
+        vm.GoHomeCommand.Execute(null);
+        vm.SelectedVm = vm.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu"));
+        Pump();
+        Render(window, Path.Combine(outDir, "home-dark.png"));
+
+        vm.OpenVmCommand.Execute(domainController);
+        Pump();
+        Render(window, Path.Combine(outDir, "vm-tab-dark.png"));
+
+        RenderDialog(window, new PreferencesDialog(new PreferencesViewModel(App.Preferences, 0)), Path.Combine(outDir, "preferences-workspace-dark.png"));
+        RenderDiskUtilities(local, outDir, "-dark");
+        RenderPassthroughSettings(outDir, "-dark");
         window.Close();
+    }
+
+    /// <summary>
+    /// Opens the Virtual Disk Utilities dialog for a demo virtual machine that is off, and writes a PNG file.
+    /// </summary>
+    /// <param name="local">The local demo host.</param>
+    /// <param name="outDir">The output folder.</param>
+    /// <param name="suffix">The text after the file name, for example "-dark".</param>
+    private static void RenderDiskUtilities(HostViewModel local, string outDir, string suffix)
+    {
+        VmItemViewModel off = local.VirtualMachines.First(v => v.State == VmState.Off);
+        var disks = new DiskUtilitiesViewModel(
+            new DemoVirtualDiskService(TimeSpan.Zero), VmSettingsServiceFactory.Create(local.Service)!, off.Id, off.Name, off.State);
+        var dialog = new DiskUtilitiesDialog(disks)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = -20000,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+        };
+        dialog.Show();
+        Pump();
+        Wait(disks.LoadAsync());
+        Pump();
+        Render(dialog, Path.Combine(outDir, $"disk-utilities{suffix}.png"));
+        dialog.Close();
+    }
+
+    /// <summary>
+    /// Renders the Hyper-V Replica dialogs with the demo replication data: the Replication dialog of the sample primary
+    /// virtual machine, the Enable Replication settings of a virtual machine without replication, and the Replica Server
+    /// Settings of this computer.
+    /// </summary>
+    /// <param name="outDir">The output folder.</param>
+    /// <param name="local">The host of this computer.</param>
+    private static void RenderReplication(string outDir, HostViewModel local)
+    {
+        var replicaHost = new HostConnection(DemoReplicaWorld.SampleReplicaServer);
+        IReplicationService localReplication = DemoReplication(HostConnection.Local);
+        var peer = new ReplicaPeer(replicaHost.DisplayName, DemoReplication(replicaHost), new DemoVmPowerService(TimeSpan.Zero, replicaHost));
+        var prompt = new MessageBoxPrompt(() => null);
+
+        VmItemViewModel primary = local.VirtualMachines.First(v => v.Name == "Windows 11 Test");
+        var replication = new ReplicationViewModel(localReplication, primary.Id, primary.Name, prompt, _ => peer);
+        RenderDialog(new ReplicationDialog(replication), replication.LoadAsync, Path.Combine(outDir, "replication-primary.png"));
+
+        VmItemViewModel other = local.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu", StringComparison.Ordinal));
+        var enable = new ReplicationViewModel(localReplication, other.Id, other.Name, prompt, _ => null)
+        {
+            ReplicaServer = DemoReplicaWorld.SampleReplicaServer,
+            RecoveryPoints = 4,
+        };
+        RenderDialog(new ReplicationDialog(enable), enable.LoadAsync, Path.Combine(outDir, "replication-enable.png"));
+
+        var server = new ReplicaServerSettingsViewModel(localReplication, local.DisplayName);
+        RenderDialog(new ReplicaServerSettingsDialog(server), server.LoadAsync, Path.Combine(outDir, "replica-server-settings.png"));
+    }
+
+    /// <summary>
+    /// Makes the demo replication service of a host with the shared demo data.
+    /// </summary>
+    /// <param name="host">The host.</param>
+    /// <returns>The service.</returns>
+    private static IReplicationService DemoReplication(HostConnection host)
+    {
+        var machines = new DemoHyperVService(host);
+        return new DemoReplicationService(
+            host,
+            DemoReplicaWorld.Shared,
+            async (id, token) => (await machines.GetVirtualMachinesAsync(token)).FirstOrDefault(v => v.Id == id),
+            TimeSpan.Zero);
+    }
+
+    /// <summary>
+    /// Shows a dialog without a modal loop and out of view, renders it to a PNG file, then closes it.
+    /// </summary>
+    /// <param name="dialog">The dialog.</param>
+    /// <param name="load">Loads the data of the dialog.</param>
+    /// <param name="path">The PNG file path.</param>
+    private static void RenderDialog(Window dialog, Func<Task> load, string path)
+    {
+        dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+        dialog.Left = -20000;
+        dialog.Top = -20000;
+        dialog.ShowInTaskbar = false;
+        dialog.ShowActivated = false;
+        dialog.Show();
+        Pump();
+        Wait(load());
+        Pump();
+        Render(dialog, path);
+        dialog.Close();
     }
 
     /// <summary>
@@ -183,7 +291,8 @@ public static class Program
     /// and writes a PNG file for each page.
     /// </summary>
     /// <param name="outDir">The output folder.</param>
-    private static void RenderPassthroughSettings(string outDir)
+    /// <param name="suffix">The text after the file names, for example "-dark".</param>
+    private static void RenderPassthroughSettings(string outDir, string suffix)
     {
         var source = new DemoHyperVService();
         Task<IReadOnlyList<VirtualMachine>> list = source.GetVirtualMachinesAsync();
@@ -213,11 +322,11 @@ public static class Program
         gpu.CustomResources = true;
         gpu.UseGpuDefaults();
         Pump();
-        Render(dialog, Path.Combine(outDir, "settings-gpu-partition.png"));
+        Render(dialog, Path.Combine(outDir, $"settings-gpu-partition{suffix}.png"));
 
         editor.Add(AddableDevice.PciDevice);
         Pump();
-        Render(dialog, Path.Combine(outDir, "settings-pci-device.png"));
+        Render(dialog, Path.Combine(outDir, $"settings-pci-device{suffix}.png"));
         dialog.Close();
     }
 
@@ -307,5 +416,18 @@ public static class Program
         enc.Frames.Add(BitmapFrame.Create(bmp));
         using var fs = File.Create(path);
         enc.Save(fs);
+    }
+
+    /// <summary>
+    /// The live migration setup of the screenshots: it reads the demo host settings and does not open a dialog.
+    /// </summary>
+    private sealed class DemoLiveMigrationSetup : ILiveMigrationSetup
+    {
+        /// <inheritdoc />
+        public async Task<bool> IsEnabledAsync(string host, CancellationToken cancellationToken = default) =>
+            (await new DemoHostSettingsService(new HostConnection(host)).GetAsync(cancellationToken)).LiveMigration.Enabled;
+
+        /// <inheritdoc />
+        public Task<bool> TurnOnAsync(string host) => Task.FromResult(false);
     }
 }

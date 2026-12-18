@@ -16,7 +16,8 @@ public partial class MainWindow
     /// <summary>The data format for a dragged library item.</summary>
     private const string DragFormat = "HyperVmware.LibraryItem";
 
-    private static readonly Brush DropHighlight = new SolidColorBrush(Color.FromRgb(0xC7, 0xE4, 0xF6));
+    /// <summary>The palette key of the background of a library node under a dragged item.</summary>
+    private const string DropHighlightKey = "DropHighlightBrush";
 
     private Point _dragStart;
     private object? _dragItem;
@@ -305,7 +306,7 @@ public partial class MainWindow
             if (target is not null)
             {
                 _dropTarget = target;
-                target.Background = DropHighlight;
+                target.SetResourceReference(BackgroundProperty, DropHighlightKey);
             }
         }
     }

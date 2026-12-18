@@ -4,10 +4,10 @@
         Title="Remote Console Access"
         Width="500" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="{StaticResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
+        Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
     <StackPanel Margin="18">
         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-            <TextBlock Style="{StaticResource Icon}" Text="&#xE8AF;" FontSize="28" Foreground="{StaticResource AccentBrush}" Margin="0,0,12,0" />
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE8AF;" FontSize="28" Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" />
             <TextBlock x:Name="Intro" TextWrapping="Wrap" VerticalAlignment="Center" Width="400" />
         </StackPanel>
 
@@ -35,14 +35,14 @@
         <CheckBox x:Name="EnhancedBox" Margin="0,10,0,0"
                   Content="Enhanced session (clipboard, drives, any resolution; the guest must support it)" />
 
-        <TextBlock TextWrapping="Wrap" Margin="0,12,0,0" Foreground="{StaticResource SubtleTextBrush}">
+        <TextBlock TextWrapping="Wrap" Margin="0,12,0,0" Foreground="{DynamicResource SubtleTextBrush}">
             Sign in with an account that has Hyper-V permissions on the host. The host firewall must let TCP port 2179 through
             (the "Hyper-V" rule group). Use the Windows Remote Desktop client (mstsc), or FreeRDP with the /vmconnect option.
         </TextBlock>
 
         <!-- VNC, as the VMware "Remote Display" setting. -->
         <TextBlock Text="VNC" Style="{StaticResource SectionHeader}" />
-        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
+        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0">
             <StackPanel x:Name="VncPanel">
                 <CheckBox x:Name="VncEnabledBox" Content="_Enable VNC access to this virtual machine" />
                 <Grid Margin="0,8,0,0">
@@ -61,7 +61,7 @@
                                  ToolTip="VNC uses the first 8 characters only." />
                 </Grid>
                 <CheckBox x:Name="VncLocalBox" Margin="0,6,0,0" Content="Listen on this computer only (for an SSH tunnel)" />
-                <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource SubtleTextBrush}">
+                <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource SubtleTextBrush}">
                     The VNC server runs in Hyper-VMware, so it stops when Hyper-VMware closes. VNC passwords are weak: use VNC on a
                     trusted network only. The Windows firewall must let the port through.
                 </TextBlock>

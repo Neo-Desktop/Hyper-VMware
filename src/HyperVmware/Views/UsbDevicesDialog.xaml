@@ -5,11 +5,11 @@
         Title="{Binding Title}"
         Width="720" Height="560" MinWidth="560" MinHeight="420"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="{StaticResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
+        Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
     <DockPanel Margin="14">
         <!-- Header. -->
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
-            <TextBlock Style="{StaticResource Icon}" Text="&#xE88E;" FontSize="28" Foreground="{StaticResource AccentBrush}" Margin="0,0,12,0" />
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE88E;" FontSize="28" Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" />
             <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="600">
                 Connect USB devices of this computer to the virtual machine. Hyper-V does not pass USB devices through,
                 so Hyper-VMware uses USB/IP: usbipd-win shares the device, and a USB/IP client in the guest attaches it.
@@ -17,13 +17,13 @@
         </StackPanel>
 
         <!-- Server problem, for example usbipd-win is not installed. -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource ErrorBackBrush}" BorderBrush="{StaticResource ErrorBrush}"
+        <Border DockPanel.Dock="Top" Background="{DynamicResource ErrorBackBrush}" BorderBrush="{DynamicResource ErrorBrush}"
                 BorderThickness="1" Padding="8" Margin="0,0,0,10"
                 Visibility="{Binding HasHostMessage, Converter={StaticResource BoolToVisibility}}">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="Copy install command" Padding="8,2" Margin="8,0,0,0"
                         VerticalAlignment="Center" Click="OnCopyInstallClick" />
-                <TextBlock Text="{Binding HostMessage}" TextWrapping="Wrap" Foreground="{StaticResource ErrorBrush}" />
+                <TextBlock Text="{Binding HostMessage}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}" />
             </DockPanel>
         </Border>
 
@@ -31,11 +31,11 @@
         <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
             <Button DockPanel.Dock="Right" Content="Close" Width="84" IsCancel="True" />
             <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0"
-                       Foreground="{StaticResource SubtleTextBrush}" />
+                       Foreground="{DynamicResource SubtleTextBrush}" />
         </DockPanel>
 
         <!-- Guest options. -->
-        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,10,0,0">
+        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0" Margin="0,10,0,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="120" />
@@ -62,15 +62,15 @@
                         <DataTemplate>
                             <TextBlock>
                                 <Run Text="{Binding Address, Mode=OneWay}" />
-                                <Run Text=" - " Foreground="{StaticResource SubtleTextBrush}" />
-                                <Run Text="{Binding InterfaceName, Mode=OneWay}" Foreground="{StaticResource SubtleTextBrush}" />
+                                <Run Text=" - " Foreground="{DynamicResource SubtleTextBrush}" />
+                                <Run Text="{Binding InterfaceName, Mode=OneWay}" Foreground="{DynamicResource SubtleTextBrush}" />
                             </TextBlock>
                         </DataTemplate>
                     </ComboBox.ItemTemplate>
                 </ComboBox>
 
                 <TextBlock Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding AttachMethodText}" TextWrapping="Wrap"
-                           Foreground="{StaticResource SubtleTextBrush}" Margin="0,4" />
+                           Foreground="{DynamicResource SubtleTextBrush}" Margin="0,4" />
 
                 <TextBlock Grid.Row="3" Text="Guest user name:" Style="{StaticResource DetailLabel}"
                            Visibility="{Binding NeedsCredential, Converter={StaticResource BoolToVisibility}}" />
@@ -87,7 +87,7 @@
                 <Button Grid.Row="4" Grid.Column="2" Content="_Copy" Padding="10,2" Margin="6,2,0,2" Click="OnCopyCommandClick" />
 
                 <TextBlock Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Text="{Binding InstallHint}" TextWrapping="Wrap"
-                           Foreground="{StaticResource SubtleTextBrush}" Margin="0,4,0,0" />
+                           Foreground="{DynamicResource SubtleTextBrush}" Margin="0,4,0,0" />
             </Grid>
         </Border>
 
@@ -111,7 +111,7 @@
                         <GridViewColumn.CellTemplate>
                             <DataTemplate DataType="{x:Type usb:UsbDeviceItemViewModel}">
                                 <StackPanel Orientation="Horizontal">
-                                    <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Margin="0,0,8,0" Foreground="{StaticResource AccentBrush}" />
+                                    <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Margin="0,0,8,0" Foreground="{DynamicResource AccentBrush}" />
                                     <TextBlock Text="{Binding Description}" />
                                 </StackPanel>
                             </DataTemplate>

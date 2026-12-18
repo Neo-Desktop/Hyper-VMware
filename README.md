@@ -12,6 +12,7 @@ Hyper-VMware is a replacement front end for Microsoft Hyper-V. It has the look a
 - Change all virtual machine settings, including GPU partitions, PCI devices and encryption.
 - Use snapshots, clones, live migration, teams, virtual disk utilities and the virtual network editor.
 - Install the Guest Additions for shared folders, drag and drop and file copy, and connect USB devices.
+- Set up Hyper-V Replica and the host settings. The application follows the light or dark theme of Windows.
 
 For the full list of features, see [docs/FEATURES.md](docs/FEATURES.md).
 

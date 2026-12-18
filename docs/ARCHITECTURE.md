@@ -57,6 +57,8 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `src/HyperVmware/Performance` | Platform-neutral performance logic: value history, graphs, scales, text formats and guest address list. See [PERFORMANCE.md](PERFORMANCE.md). |
 | `src/HyperVmware/Services/Performance` | `IVmPerformanceService`, `WmiVmPerformanceService` and `DemoVmPerformanceService`. |
 | `tests/HyperVmware.Performance.Tests` | Unit tests for `src/HyperVmware/Performance` and the demo performance service. They run on Linux and Windows. |
+| `src/HyperVmware/Models/Replication`, `Services/Replication`, `ViewModels/Replication`, `Views/Replication` | Hyper-V Replica. See [REPLICATION-DETAILS.md](REPLICATION-DETAILS.md). |
+| `tests/HyperVmware.Replication.Tests` | Unit tests for Hyper-V Replica. They run on Linux and Windows. |
 | `bench/HyperVmware.Benchmarks` | Synthetic benchmarks. Not in the solution. |
 | `src/HyperVmware/Preferences` | Preferences logic without WPF: `AppPreferences`, `PreferencesStore`, `Hotkeys`, `TrayPolicy` and `VmStateWatcher`. |
 | `src/HyperVmware/Services/Updates` | The update check without WPF: `AppVersion`, `ReleaseInfo`, `GitHubReleaseClient`, `UpdatePlanner`, `UpdateService`, `BuildInfo` and `ProjectLinks`. |
@@ -332,3 +334,24 @@ For the procedures, the WMI sources and the measurements, see [PERFORMANCE.md](P
 - `DiskUtilitiesViewModel` reads the hard disks of the virtual machine from `IVmSettingsService`. To let the virtual machine use a converted disk, it changes the media path of the drive through `IVmSettingsService.ApplyAsync`, so no new write code was necessary.
 
 For the user procedures, see [DISK-UTILITIES.md](DISK-UTILITIES.md).
+
+## 23. Host settings
+
+The Hyper-V Settings dialog changes the default folders, NUMA spanning, live migration, storage migration and the enhanced session mode policy of one host. `IHostSettingsService` (in `Services/HostSettings`) reads and writes the settings. `HostSettingsServiceBase` writes only the groups that changed. `HostSettingsDialogViewModel` and `VmSettingsDialogViewModel` share `SettingsDialogViewModelBase<TSettings>`, and all their pages extend `SettingsPageBase`. The Migrate dialog uses `LiveMigrationStatus` to offer to turn on live migration. For the classes and the WMI calls, see [HOST-SETTINGS.md](HOST-SETTINGS.md#7-design).
+
+## 24. Light and dark themes
+
+- `Themes/Colors.Light.xaml` and `Themes/Colors.Dark.xaml` are the palettes. `Themes/Controls.xaml` styles the standard controls with the palette brushes. `Themes/Workstation.xaml` has the named styles.
+- `ThemeManager` puts one palette into the application resources. `WindowsSystemThemeSource` tells it when the Windows app mode changes. All views use the palette brushes with `DynamicResource`, so the colors change in the open windows.
+
+For the rules for views, see [THEMES.md](THEMES.md).
+
+## 25. Hyper-V Replica
+
+- `VirtualMachine.Replication` has the role, the state and the health. `WmiHyperVService` reads them from the `Msvm_ComputerSystem` objects of the VM list, so no new query runs each 5 seconds.
+- `ReplicationRules` (in `Models/Replication`) tells which operation each role and state permits. The services and the dialogs use the same rules.
+- `IReplicationService` has the Replica server settings and the operations of one virtual machine. `ReplicationServiceBase` applies the rules and the error wrap; `WmiReplicationService` uses `Msvm_ReplicationService`; `DemoReplicationService` changes `DemoReplicaWorld`, which the demo hosts share.
+- `PlannedFailover` does a planned failover across two connected hosts.
+- `HostOperationsViewModelBase` runs one host operation at a time with progress and stop. The Replication dialogs and the Virtual Disk Utilities dialog use it.
+
+For the design and the plan, see [REPLICATION-DETAILS.md](REPLICATION-DETAILS.md).

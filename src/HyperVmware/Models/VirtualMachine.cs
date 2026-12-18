@@ -41,4 +41,7 @@ public sealed record VirtualMachine
 
     /// <summary>The encryption and shielding level.</summary>
     public VmProtection Protection { get; init; }
+
+    /// <summary>The Hyper-V Replica role, state and health.</summary>
+    public VmReplicationStatus Replication { get; init; }
 }

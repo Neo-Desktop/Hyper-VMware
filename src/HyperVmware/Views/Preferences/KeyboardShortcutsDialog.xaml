@@ -5,15 +5,15 @@
         Title="Keyboard Shortcuts"
         Width="470" Height="420" ResizeMode="CanResizeWithGrip"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="{StaticResource FrameBrush}" Foreground="{StaticResource TextBrush}"
+        Background="{DynamicResource FrameBrush}" Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI" FontSize="12">
     <DockPanel Margin="12">
         <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
             <Button DockPanel.Dock="Right" Content="Close" MinWidth="84" Padding="10,3" IsDefault="True" IsCancel="True" Click="OnCloseClick" />
             <TextBlock Text="To change the hotkeys, use Edit > Preferences > Hotkeys." VerticalAlignment="Center"
-                       Foreground="{StaticResource SubtleTextBrush}" />
+                       Foreground="{DynamicResource SubtleTextBrush}" />
         </DockPanel>
-        <ListView x:Name="ShortcutList" BorderBrush="{StaticResource BorderBrush}">
+        <ListView x:Name="ShortcutList" BorderBrush="{DynamicResource BorderBrush}">
             <ListView.View>
                 <GridView>
                     <GridViewColumn Header="Action" Width="270" DisplayMemberBinding="{Binding Action}" />

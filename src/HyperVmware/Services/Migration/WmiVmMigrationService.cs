@@ -21,9 +21,6 @@ public sealed class WmiVmMigrationService : VmMigrationServiceBase
     /// <summary>The class of the migration service.</summary>
     private const string MigrationServiceClass = "Msvm_VirtualSystemMigrationService";
 
-    /// <summary>The class of the migration settings of the host.</summary>
-    private const string ServiceSettingsClass = "Msvm_VirtualSystemMigrationServiceSettingData";
-
     private readonly WmiHostSession _session;
 
     /// <summary>
@@ -41,12 +38,9 @@ public sealed class WmiVmMigrationService : VmMigrationServiceBase
         string vmId, VmMigrationOptions options, CancellationToken cancellationToken) =>
         Task.Run<IReadOnlyList<string>>(() =>
         {
+            // The Migrate dialog checks the live migration setting of both hosts with IHostSettingsService,
+            // and offers to turn it on. Thus, this check asks Hyper-V only.
             var problems = new List<string>();
-            if (options.MovesHost && !IsMigrationEnabled())
-            {
-                problems.Add($"Live migration is off on {Source.DisplayName}. Turn it on in Hyper-V Settings, Live Migrations, on both hosts.");
-            }
-
             using ManagementObject vm = _session.GetVirtualMachine(vmId);
             using ManagementObject service = _session.GetSingleton(MigrationServiceClass);
             try
@@ -97,17 +91,6 @@ public sealed class WmiVmMigrationService : VmMigrationServiceBase
                 99,
                 cancellationToken).Dispose();
         }, cancellationToken);
-
-    /// <summary>
-    /// Gives true when the host accepts live migrations. An older host without the settings class gives true,
-    /// so that the compatibility check of Hyper-V gives the answer.
-    /// </summary>
-    /// <returns>True when migrations are on.</returns>
-    private bool IsMigrationEnabled()
-    {
-        using ManagementObject? settings = _session.Query($"SELECT * FROM {ServiceSettingsClass}").Cast<ManagementObject>().FirstOrDefault();
-        return settings?["EnableVirtualSystemMigration"] is not false;
-    }
 
     /// <summary>
     /// Makes the input parameters of MigrateVirtualSystemToHost and CheckVirtualSystemIsMigratableToHost.

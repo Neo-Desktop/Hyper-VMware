@@ -308,6 +308,14 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
     public void SetMonitorLayout(VmItemViewModel vm, MonitorLayout? layout) => vm.Host?.SetMonitorLayout(vm, layout);
 
     /// <summary>
+    /// Keeps the console session settings of a virtual machine (basic or enhanced session, local resources, resolution
+    /// and Autofit Guest), and gives them to the open console.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    /// <param name="settings">The display settings with the new session settings.</param>
+    public void SetSessionSettings(VmItemViewModel vm, VmDisplaySettings settings) => vm.Host?.SetSessionSettings(vm, settings);
+
+    /// <summary>
     /// Adds the saved hosts to the library and connects to all of them at the same time.
     /// When there is no saved list, the library gets this computer. Hosts that are already in the library do not change.
     /// </summary>

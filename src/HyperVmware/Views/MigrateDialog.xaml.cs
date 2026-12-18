@@ -20,6 +20,7 @@ public partial class MigrateDialog : TransferDialogWindow
         InitializeComponent();
         _viewModel = viewModel;
         Attach(viewModel);
+        Loaded += async (_, _) => await viewModel.RefreshLiveMigrationAsync();
     }
 
     /// <summary>

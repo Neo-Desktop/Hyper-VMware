@@ -55,7 +55,7 @@ Select "Keep the virtual hard disks in the old location" to keep the source disk
 
 | Requirement | Necessary for |
 |---|---|
-| Live migration is on, on both hosts (Hyper-V Settings > Live Migrations > Enable incoming and outgoing live migrations). | A move to a different host |
+| Live migration is on, on both hosts (Edit > Hyper-V Settings > Live Migrations > Enable incoming and outgoing live migrations). The Migrate dialog shows when it is off and can turn it on. | A move to a different host |
 | The two hosts are in the same domain, or in trusted domains. | A move to a different host |
 | Kerberos authentication with constrained delegation from the source host to the destination host (services "Microsoft Virtual System Migration Service" and "cifs"). CredSSP works only from a session on the source host, and this application connects to the source host through WMI. | A move to a different host, when this application runs on a different computer than the source host |
 | The two hosts have compatible processors, or the virtual machine has processor compatibility on (VM > Settings > Processors). | Live migration and saved-state migration |
@@ -67,7 +67,7 @@ Select "Keep the virtual hard disks in the old location" to keep the source disk
 
 | Message | Cause | Remedy |
 |---|---|---|
-| "Live migration is off on ..." | The source host does not accept migrations. | Turn on live migration in Hyper-V Settings on both hosts. |
+| "Live migration is off on ..." | The source host or the destination host does not accept migrations. | Click Turn On Live Migration in the Migrate dialog. It opens Hyper-V Settings for each host with live migration off. See [HOST-SETTINGS.md](HOST-SETTINGS.md#4-turn-on-live-migration-from-the-migrate-dialog). |
 | "The destination host is the host of the virtual machine." | You selected the same host. | Select a different host, or select "Change the storage only". |
 | A check or a move fails with "Access denied" or a Kerberos error | Constrained delegation is not set up. | Set up constrained delegation for the source host in Active Directory, or start the move from a session on the source host. |
 | "Hyper-V cannot move the virtual machine with these settings." | The processor, the virtual switch or the configuration version is not compatible. | Turn on processor compatibility, make the virtual switch on the destination host, or update the configuration version. |

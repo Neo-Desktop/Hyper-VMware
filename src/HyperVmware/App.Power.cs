@@ -18,5 +18,5 @@ public partial class App
     /// <param name="connection">The connected host.</param>
     /// <returns>The service.</returns>
     public static IVmPowerService GetPowerService(HostConnection connection) =>
-        IsDemo ? new DemoVmPowerService() : PowerServices.Get(connection);
+        IsDemo ? new DemoVmPowerService(host: connection) : PowerServices.Get(connection);
 }

@@ -101,6 +101,54 @@ public sealed class WmiVmInputService : IVmInputService
         });
     }
 
+    /// <inheritdoc />
+    /// <remarks>
+    /// Text steps use Msvm_Keyboard.TypeText and key steps use Msvm_Keyboard.TypeKey. The steps run in one background
+    /// action, so that other input (for example from a VNC client) does not go between them.
+    /// </remarks>
+    public async Task<bool> TypeTextAsync(string vmId, GuestKeyboardText text, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (text.IsEmpty)
+        {
+            return true;
+        }
+
+        return await RunAsync(vmId, devices =>
+        {
+            if (devices.Keyboard is not { } keyboard)
+            {
+                return false;
+            }
+
+            foreach (TypedTextStep step in text.Steps)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                object result = step.IsKey
+                    ? keyboard.InvokeMethod("TypeKey", new object[] { (uint)step.VirtualKey })
+                    : keyboard.InvokeMethod("TypeText", new object[] { step.Text! });
+                if (ToUInt64(result) != 0)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>The keys go to Msvm_Keyboard.TypeScancodes in one call.</remarks>
+    public async Task<bool> SendKeyComboAsync(string vmId, GuestKeyCombo combo)
+    {
+        ArgumentNullException.ThrowIfNull(combo);
+        byte[] codes = combo.ToScancodes();
+        return await RunAsync(vmId, devices =>
+            devices.Keyboard is { } keyboard
+            && ToUInt64(keyboard.InvokeMethod("TypeScancodes", new object[] { codes })) == 0).ConfigureAwait(false);
+    }
+
     /// <summary>
     /// Releases the cached device objects.
     /// </summary>
