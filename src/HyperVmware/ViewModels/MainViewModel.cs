@@ -395,6 +395,9 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
         {
             _isRefreshing = false;
             OnPropertyChanged(nameof(IsBusy));
+
+            // The power and snapshot commands depend on the power states, so ask WPF to check them again.
+            System.Windows.Input.CommandManager.InvalidateRequerySuggested();
         }
     }
 

@@ -255,3 +255,11 @@ Rules:
 - Folders and tags belong to one host. A virtual machine or a folder cannot move to the library of a different host.
 
 For the user procedures, the saved data and the benchmark results, see [REMOTE-HOSTS.md](REMOTE-HOSTS.md).
+
+## 17. Power control
+
+- `VmPowerRules` (in `Models/VmPowerAction.cs`) has the pure rules: which `VmPowerAction` each `VmState` accepts, the main action of the power link and the actions that need a confirmation. The UI and the tests use the same rules.
+- `IVmPowerService` has one method, `ChangeStateAsync`. `VmPowerServiceBase` checks the GUID and changes unexpected errors to `HyperVServiceException` through `ServiceGuard`, which `SnapshotServiceBase` also uses.
+- `WmiVmPowerService` calls `Msvm_ComputerSystem.RequestStateChange` (2 = running, 3 = off, 6 = saved, 11 = reset). For a shut down of the guest, it calls `Msvm_ShutdownComponent.InitiateShutdown`.
+- `DemoVmPowerService` sets the new state in `DemoHyperVService`, so that demo mode shows the change at the next refresh.
+- `MainWindow.PowerCommand` is one routed command. Its parameter is the `VmPowerAction`. The toolbar, the VM > Power menu and the power link use it.

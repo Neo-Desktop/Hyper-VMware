@@ -159,6 +159,9 @@ public sealed class VmItemViewModel : ObservableObject, ILibrarySearchable
         _ => "Power on this virtual machine",
     };
 
+    /// <summary>The power operation of the power link: shut down when running, power on or resume in all other states.</summary>
+    public VmPowerAction PowerAction => VmPowerRules.PrimaryAction(_model.State);
+
     /// <summary>The Segoe icon glyph for <see cref="PowerActionText"/>: stop when running, play in all other states.</summary>
     public string PowerActionGlyph => _model.State == VmState.Running ? "\uE71A" : "\uE768";
 
