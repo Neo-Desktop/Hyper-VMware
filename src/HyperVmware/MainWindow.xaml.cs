@@ -34,11 +34,12 @@ public partial class MainWindow : Window
         viewModel.Library.Dialogs = new WindowLibraryDialogs(this);
 
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
-        Closing += (_, _) => viewModel.Shutdown();
+        Closing += OnWindowClosing;
         StartPerformanceSampling();
 
         // Ctrl+D opens the settings, as in VMware Workstation.
         InputBindings.Add(new KeyBinding(new RelayCommand(_ => OpenVmSettings()), Key.D, ModifierKeys.Control));
+        InitializePreferences();
     }
 
     /// <summary>
@@ -316,24 +317,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Shows the "About" box.
+    /// Closes the application, also when the background mode is on.
     /// </summary>
     /// <param name="sender">The menu item.</param>
     /// <param name="e">Not used.</param>
-    private void OnAboutClick(object sender, RoutedEventArgs e)
-    {
-        MessageBox.Show(
-            this,
-            "Hyper-VMware\n\nA VMware-style console for Microsoft Hyper-V.",
-            "About Hyper-VMware",
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
-    }
-
-    /// <summary>
-    /// Closes the application.
-    /// </summary>
-    /// <param name="sender">The menu item.</param>
-    /// <param name="e">Not used.</param>
-    private void OnExitClick(object sender, RoutedEventArgs e) => Close();
+    private void OnExitClick(object sender, RoutedEventArgs e) => ExitApplication();
 }

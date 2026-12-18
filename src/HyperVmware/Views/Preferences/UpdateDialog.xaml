@@ -1,0 +1,37 @@
+<!-- The "Software Updates" dialog: Help > Check for Updates, and the result of the automatic check. -->
+<Window x:Class="HyperVmware.Views.Preferences.UpdateDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Software Updates"
+        Width="460" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource FrameBrush}" Foreground="{StaticResource TextBrush}"
+        FontFamily="Segoe UI" FontSize="12">
+    <StackPanel Margin="18">
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE895;" FontSize="30"
+                       Foreground="{StaticResource AccentBrush}" Margin="0,0,14,0" VerticalAlignment="Top" />
+            <StackPanel>
+                <TextBlock Text="{Binding StatusText}" FontSize="14" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding OfferTitle}" FontWeight="SemiBold" Margin="0,6,0,0"
+                           Visibility="{Binding HasOffer, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Margin="0,6,0,0" Foreground="{StaticResource SubtleTextBrush}">
+                    <Run Text="Current version:" /> <Run Text="{Binding CurrentVersionText, Mode=OneWay}" />
+                </TextBlock>
+                <TextBlock TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource SubtleTextBrush}"
+                           Visibility="{Binding HasOffer, Converter={StaticResource BoolToVisibility}}"
+                           Text="Download opens the zip file in your web browser. Close Hyper-VMware, extract the zip file and start the new HyperVmware.exe. Your virtual machines do not change." />
+            </StackPanel>
+        </DockPanel>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,18,0,0">
+            <Button Content="_Download" MinWidth="84" Padding="10,3" Margin="8,0,0,0" IsDefault="True" Command="{Binding DownloadCommand}"
+                    Visibility="{Binding HasOffer, Converter={StaticResource BoolToVisibility}}" />
+            <Button Content="_Release Notes" MinWidth="84" Padding="10,3" Margin="8,0,0,0" Command="{Binding ReleaseNotesCommand}" />
+            <Button Content="_Skip This Version" MinWidth="84" Padding="10,3" Margin="8,0,0,0" Command="{Binding SkipCommand}"
+                    Visibility="{Binding HasOffer, Converter={StaticResource BoolToVisibility}}" />
+            <Button Content="Check _Again" MinWidth="84" Padding="10,3" Margin="8,0,0,0" Command="{Binding CheckCommand}" />
+            <Button Content="Close" MinWidth="84" Padding="10,3" Margin="8,0,0,0" IsCancel="True" Click="OnCloseClick" />
+        </StackPanel>
+    </StackPanel>
+</Window>

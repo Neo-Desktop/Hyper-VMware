@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\src\HyperVmware\Library\*.cs" Link="Linked\Library\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\HyperVmware\Services\AtomicFile.cs" Link="Linked\Services\AtomicFile.cs" />
     <!-- The team power rules use the power states and operations of the models. -->
     <Compile Include="..\..\src\HyperVmware\Models\VmState.cs" Link="Linked\Models\VmState.cs" />
     <Compile Include="..\..\src\HyperVmware\Models\VmPowerAction.cs" Link="Linked\Models\VmPowerAction.cs" />
