@@ -201,7 +201,7 @@ public partial class MainWindow
     /// </summary>
     /// <returns>The target, or null when no virtual machine is selected or its host has no settings support.</returns>
     private RemovableTargetInfo? RemovableTarget()
-        => SnapshotTarget() is { } vm && VmSettingsServiceFactory.Create(vm.Host?.Service ?? _viewModel.Service) is { } service
+        => TargetVm(null) is { } vm && VmSettingsServiceFactory.Create(vm.Host?.Service ?? _viewModel.Service) is { } service
             ? new RemovableTargetInfo(vm, service)
             : null;
 

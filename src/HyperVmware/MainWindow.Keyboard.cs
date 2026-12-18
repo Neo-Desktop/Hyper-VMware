@@ -61,7 +61,7 @@ public partial class MainWindow
     /// <param name="e">The command data. The parameter is the key combination.</param>
     private async void OnSendKeyExecuted(object sender, ExecutedRoutedEventArgs e)
     {
-        if (e.Parameter is not GuestKeyCombo combo || SnapshotTarget() is not { Host.Input: { } input } vm)
+        if (e.Parameter is not GuestKeyCombo combo || TargetVm(null) is not { Host.Input: { } input } vm)
         {
             return;
         }
@@ -84,7 +84,7 @@ public partial class MainWindow
         // WPF asks during InitializeComponent, before the constructor sets the view model.
         return _viewModel is not null
             && !_typingClipboard
-            && SnapshotTarget() is { IsShielded: false, State: VmState.Running, Host.Input: not null };
+            && TargetVm(null) is { IsShielded: false, State: VmState.Running, Host.Input: not null };
     }
 
     /// <summary>
@@ -95,7 +95,7 @@ public partial class MainWindow
     /// <param name="e">Not used.</param>
     private async void OnTypeClipboardTextExecuted(object sender, ExecutedRoutedEventArgs e)
     {
-        if (SnapshotTarget() is not { Host.Input: { } input } vm)
+        if (TargetVm(null) is not { Host.Input: { } input } vm)
         {
             return;
         }
