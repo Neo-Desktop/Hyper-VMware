@@ -1,0 +1,45 @@
+<Window x:Class="HyperVmware.Views.TeamSettingsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding Title}" Width="440" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{StaticResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
+    <StackPanel Margin="18">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE716;" FontSize="28" Foreground="{StaticResource AccentBrush}" Margin="0,0,12,0" />
+            <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Width="340"
+                       Text="A team powers on and powers off all the virtual machines in the folder together. Power On uses the start order. Shut Down, Suspend and Power Off use the opposite order." />
+        </StackPanel>
+
+        <CheckBox Content="_Make this folder a team" IsChecked="{Binding IsTeam}" FontWeight="SemiBold" />
+
+        <StackPanel IsEnabled="{Binding IsTeam}" Margin="0,10,0,0">
+            <DockPanel>
+                <Label Content="_Delay between starts (seconds):" Target="{Binding ElementName=DelayBox}" Padding="0,0,8,0" VerticalAlignment="Center" />
+                <TextBox x:Name="DelayBox" Width="60" HorizontalAlignment="Left" Padding="2"
+                         Text="{Binding DelayText, UpdateSourceTrigger=PropertyChanged}" />
+            </DockPanel>
+
+            <Label Content="_Start order:" Target="{Binding ElementName=MemberList}" Padding="0,10,0,4" />
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Margin="8,0,0,0">
+                    <Button Content="Move _Up" Width="84" Command="{Binding MoveUpCommand}" Margin="0,0,0,6" />
+                    <Button Content="Move Do_wn" Width="84" Command="{Binding MoveDownCommand}" />
+                </StackPanel>
+                <ListBox x:Name="MemberList" Height="160" ItemsSource="{Binding Members}" SelectedItem="{Binding SelectedMember}"
+                         DisplayMemberPath="Name" />
+            </DockPanel>
+            <TextBlock Text="The folder has no virtual machines. Move virtual machines into it first." Margin="0,4,0,0"
+                       Foreground="{StaticResource SubtleTextBrush}" TextWrapping="Wrap"
+                       Visibility="{Binding HasNoMembers, Converter={StaticResource BoolToVisibility}}" />
+        </StackPanel>
+
+        <TextBlock Text="{Binding Problem}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" Margin="0,10,0,0"
+                   Visibility="{Binding Problem, Converter={StaticResource NullToCollapsed}}" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="OK" Width="84" IsDefault="True" Click="OnOkClick" Margin="0,0,8,0" />
+            <Button Content="Cancel" Width="84" IsCancel="True" />
+        </StackPanel>
+    </StackPanel>
+</Window>

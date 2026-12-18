@@ -19,6 +19,8 @@
         <CommandBinding Command="{x:Static local:MainWindow.RevertSnapshotCommand}" Executed="OnRevertSnapshotExecuted" CanExecute="OnSnapshotCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.SnapshotManagerCommand}" Executed="OnSnapshotManagerExecuted" CanExecute="OnSnapshotCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.PowerCommand}" Executed="OnPowerCommandExecuted" CanExecute="OnPowerCommandCanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.RenameVmCommand}" Executed="OnRenameVmExecuted" CanExecute="OnManageCommandCanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.DeleteVmCommand}" Executed="OnDeleteVmExecuted" CanExecute="OnManageCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.CaptureScreenCommand}" Executed="OnCaptureScreenExecuted" CanExecute="OnCaptureScreenCanExecute" />
         <CommandBinding Command="New" Executed="OnNewVmExecuted" />
     </Window.CommandBindings>
@@ -26,7 +28,7 @@
     <Window.InputBindings>
         <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
         <KeyBinding Key="F9" Command="{Binding ToggleLibraryCommand}" />
-        <KeyBinding Key="Enter" Modifiers="Ctrl+Alt" Command="{Binding SelectedVm.Console.FullScreenCommand}" />
+        <!-- The full screen hotkey uses the hotkey combination from Edit > Preferences. MainWindow.Background.cs adds it. -->
         <KeyBinding Key="U" Modifiers="Ctrl+Shift" Command="{Binding ToggleUnityCommand}" />
     </Window.InputBindings>
 
@@ -47,22 +49,53 @@
             </StackPanel>
         </DataTemplate>
 
-        <!-- Context menu of a virtual machine, in the library tree and in the Home list. -->
-        <ContextMenu x:Key="VmContextMenu">
+        <!--
+            Context menu of a virtual machine, in the library tree and in the Home list, as in VMware Workstation.
+            OnVmContextMenuOpened makes the commands start at the clicked item, so that they act on the clicked virtual machine.
+        -->
+        <ContextMenu x:Key="VmContextMenu" Opened="OnVmContextMenuOpened">
             <MenuItem Header="_Open" Click="OnOpenVmClick" />
+            <Separator />
+            <MenuItem Header="_Power">
+                <MenuItem Header="Power _On" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.PowerOn}" />
+                <MenuItem Header="_Shut Down Guest" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.ShutDown}" />
+                <MenuItem Header="S_uspend" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Suspend}" />
+                <Separator />
+                <MenuItem Header="Power O_ff" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.PowerOff}" />
+                <MenuItem Header="_Reset" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Reset}" />
+            </MenuItem>
+            <MenuItem Header="_Snapshot">
+                <MenuItem Header="_Take Snapshot..." Command="{x:Static local:MainWindow.TakeSnapshotCommand}" />
+                <MenuItem Header="_Revert to Snapshot" Command="{x:Static local:MainWindow.RevertSnapshotCommand}" />
+                <Separator />
+                <MenuItem Header="Snapshot _Manager..." Command="{x:Static local:MainWindow.SnapshotManagerCommand}" />
+            </MenuItem>
+            <MenuItem Header="Capture Scree_n..." Command="{x:Static local:MainWindow.CaptureScreenCommand}" />
             <Separator />
             <MenuItem Header="_Move to Folder" SubmenuOpened="OnMoveToFolderSubmenuOpened">
                 <!-- The handler puts the folders here when the submenu opens. -->
                 <MenuItem Header="(no folders)" IsEnabled="False" />
             </MenuItem>
             <MenuItem Header="Edit _Tags..." Click="OnEditTagsClick" />
+            <MenuItem Header="Re_name..." Command="{x:Static local:MainWindow.RenameVmCommand}" InputGestureText="F2" />
             <Separator />
+            <MenuItem Header="M_anage">
+                <MenuItem Header="_Clone..." Click="OnCloneClick" />
+                <MenuItem Header="M_igrate..." Click="OnMigrateClick" />
+                <MenuItem Header="_Delete from Disk..." Command="{x:Static local:MainWindow.DeleteVmCommand}" InputGestureText="Del" />
+            </MenuItem>
             <MenuItem Header="_Remote Console Access..." Click="OnRemoteAccessClick" />
+            <Separator />
+            <MenuItem Header="S_ettings..." Click="OnVmSettingsClick" InputGestureText="Ctrl+D" />
         </ContextMenu>
 
         <!-- Context menu of the host node. -->
         <ContextMenu x:Key="HostContextMenu">
             <MenuItem Header="New _Folder..." Click="OnNewFolderClick" />
+            <MenuItem Header="_Power" SubmenuOpened="OnGroupPowerSubmenuOpened">
+                <!-- The handler puts the power operations for all virtual machines of the host here when the submenu opens. -->
+                <MenuItem Header="(no virtual machines)" IsEnabled="False" />
+            </MenuItem>
             <Separator />
             <MenuItem Header="_Connect" Click="OnHostConnectClick" />
             <MenuItem Header="Connect _As..." Click="OnConnectAsClick" />
@@ -77,6 +110,21 @@
             <MenuItem Header="Re_name..." Click="OnRenameFolderClick" InputGestureText="F2" />
             <MenuItem Header="_Delete Folder" Click="OnDeleteFolderClick" InputGestureText="Del"
                       ToolTip="Delete the folder. Its contents move to the parent folder. The virtual machines do not change." />
+            <Separator />
+            <MenuItem Header="_Power" SubmenuOpened="OnGroupPowerSubmenuOpened">
+                <!-- The handler puts the power operations for the folder or team here when the submenu opens. -->
+                <MenuItem Header="(no virtual machines)" IsEnabled="False" />
+            </MenuItem>
+            <MenuItem Header="_Team Settings..." Click="OnTeamSettingsClick"
+                      ToolTip="Make the folder a team, and set the start order and the delay between starts." />
+        </ContextMenu>
+
+        <!-- Context menu of a tag node. -->
+        <ContextMenu x:Key="TagContextMenu">
+            <MenuItem Header="_Power" SubmenuOpened="OnGroupPowerSubmenuOpened">
+                <!-- The handler puts the power operations for the virtual machines with the tag here when the submenu opens. -->
+                <MenuItem Header="(no virtual machines)" IsEnabled="False" />
+            </MenuItem>
         </ContextMenu>
 
         <!-- Tree item styles of the library: nodes bind the expanded state and get a context menu for their kind. -->
@@ -88,6 +136,9 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Kind}" Value="{x:Static lib:LibraryNodeKind.Folder}">
                     <Setter Property="ContextMenu" Value="{StaticResource FolderContextMenu}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="{x:Static lib:LibraryNodeKind.Tag}">
+                    <Setter Property="ContextMenu" Value="{StaticResource TagContextMenu}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -144,6 +195,13 @@
                             <StackPanel>
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE838;" FontSize="40" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" />
                                 <TextBlock Text="Import a&#x0a;Virtual Machine" TextAlignment="Center" Margin="0,12,0,0" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource HomeTile}" Click="OnImportForeignClick"
+                                ToolTip="Import a VMware virtual machine (.vmx), an OVF package (.ovf, .ova) or a VMware disk (.vmdk)">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8B5;" FontSize="40" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" />
+                                <TextBlock Text="Import VMware&#x0a;or OVF" TextAlignment="Center" Margin="0,12,0,0" />
                             </StackPanel>
                         </Button>
                         <Button Style="{StaticResource HomeTile}" Click="OnConnectClick">
@@ -388,6 +446,12 @@
                                 <TextBlock Text="Clone this virtual machine..." />
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource LinkButton}" Command="{x:Static local:MainWindow.RenameVmCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8AC;" Margin="0,0,8,0" />
+                                <TextBlock Text="Rename this virtual machine..." />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource LinkButton}" Command="{x:Static local:MainWindow.SnapshotManagerCommand}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE722;" Margin="0,0,8,0" />
@@ -580,12 +644,15 @@
                 <MenuItem Header="_Remove Server from Library..." Click="OnHostRemoveClick" />
                 <Separator />
                 <MenuItem Header="_Import Virtual Machine..." Click="OnImportClick" />
+                <MenuItem Header="Import V_Mware or OVF Virtual Machine..." Click="OnImportForeignClick" />
                 <MenuItem Header="_Export Virtual Machine..." Click="OnExportClick" />
                 <Separator />
                 <MenuItem Header="E_xit" Click="OnExitClick" />
             </MenuItem>
             <MenuItem Header="_Edit">
                 <MenuItem Header="Virtual _Network Editor..." Click="OnNetworkEditorClick" IsEnabled="{Binding IsConnected}" />
+                <Separator />
+                <MenuItem Header="_Preferences..." Click="OnPreferencesClick" InputGestureText="Ctrl+P" />
             </MenuItem>
             <MenuItem Header="_View">
                 <MenuItem Header="_Library" IsCheckable="True" IsChecked="{Binding IsLibraryVisible}" InputGestureText="F9" />
@@ -594,7 +661,7 @@
                 <MenuItem Header="_Refresh" Command="{Binding RefreshCommand}" InputGestureText="F5" />
             </MenuItem>
             <MenuItem Header="V_M">
-                <MenuItem Header="_Full Screen" InputGestureText="Ctrl+Alt+Enter" Command="{Binding SelectedVm.Console.FullScreenCommand}" />
+                <MenuItem x:Name="FullScreenMenuItem" Header="_Full Screen" InputGestureText="Ctrl+Alt+Enter" Command="{Binding SelectedVm.Console.FullScreenCommand}" />
                 <MenuItem Header="Full Screen on _Multiple Monitors" Command="{Binding SelectedVm.Console.MultiMonitorCommand}" />
                 <MenuItem Header="C_ycle Multiple Monitors" Command="{Binding SelectedVm.Console.CycleMonitorsCommand}" />
                 <MenuItem Header="_Display Layout..." Click="OnDisplayLayoutClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
@@ -627,6 +694,9 @@
                 <MenuItem Header="Capture Scree_n..." Command="{x:Static local:MainWindow.CaptureScreenCommand}" />
                 <MenuItem Header="_Manage">
                     <MenuItem Header="_Clone..." Click="OnCloneClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
+                    <MenuItem Header="M_igrate..." Click="OnMigrateClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
+                    <MenuItem Header="Re_name..." Command="{x:Static local:MainWindow.RenameVmCommand}" InputGestureText="F2" />
+                    <MenuItem Header="_Delete from Disk..." Command="{x:Static local:MainWindow.DeleteVmCommand}" InputGestureText="Del" />
                     <MenuItem Header="Virtual _Disk Utilities..." Click="OnDiskUtilitiesClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
                 </MenuItem>
                 <MenuItem Header="S_ettings..." Click="OnVmSettingsClick" InputGestureText="Ctrl+D" />
@@ -637,6 +707,15 @@
                 <MenuItem Header="Open Files from _Guest" Command="{Binding Sharing.OpenReceivedFilesCommand}" />
             </MenuItem>
             <MenuItem Header="_Help">
+                <MenuItem Header="Help _Topics" Click="OnHelpTopicsClick" InputGestureText="F1" />
+                <MenuItem Header="Online _Documentation" Click="OnOnlineDocsClick" />
+                <MenuItem Header="_Keyboard Shortcuts..." Click="OnKeyboardShortcutsClick" />
+                <Separator />
+                <MenuItem Header="Check for _Updates..." Click="OnCheckForUpdatesClick" />
+                <MenuItem Header="_Release Notes" Click="OnReleaseNotesClick" />
+                <MenuItem Header="Report a _Problem..." Click="OnReportProblemClick" />
+                <MenuItem Header="Open _Settings Folder" Click="OnOpenSettingsFolderClick" />
+                <Separator />
                 <MenuItem Header="_About Hyper-VMware" Click="OnAboutClick" />
             </MenuItem>
         </Menu>
@@ -684,6 +763,10 @@
             <Separator Visibility="{Binding Sharing.TransferText, Converter={StaticResource NullToCollapsed}}" />
             <StatusBarItem Visibility="{Binding Sharing.TransferText, Converter={StaticResource NullToCollapsed}}">
                 <TextBlock Text="{Binding Sharing.TransferText}" TextTrimming="CharacterEllipsis" />
+            </StatusBarItem>
+            <Separator Visibility="{Binding ActivityText, Converter={StaticResource NullToCollapsed}}" />
+            <StatusBarItem Visibility="{Binding ActivityText, Converter={StaticResource NullToCollapsed}}">
+                <TextBlock Text="{Binding ActivityText}" TextTrimming="CharacterEllipsis" />
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
                 <TextBlock Text="{Binding SummaryText}" Foreground="{StaticResource SubtleTextBrush}" />

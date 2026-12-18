@@ -10,12 +10,19 @@ using HyperVmware.Models.Settings;
 using HyperVmware.Performance;
 using HyperVmware.Services;
 using HyperVmware.Services.Disks;
+using HyperVmware.Services.Migration;
 using HyperVmware.Services.Performance;
+using HyperVmware.Services.Provisioning;
 using HyperVmware.Services.Settings;
+using HyperVmware.Services.Updates;
 using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.Disks;
+using HyperVmware.ViewModels.Library;
+using HyperVmware.ViewModels.Preferences;
 using HyperVmware.ViewModels.Settings;
+using HyperVmware.Views;
 using HyperVmware.Views.Disks;
+using HyperVmware.Views.Preferences;
 using HyperVmware.Views.Settings;
 
 namespace Screenshot;
@@ -92,6 +99,29 @@ public static class Program
         vm.Library.SearchText = "tag:windows -is:off";
         Pump();
         Render(window, Path.Combine(outDir, "library-search.png"));
+        vm.Library.SearchText = string.Empty;
+
+        // Edit > Preferences, one file for each page, and the About box.
+        string[] pageFiles = { "preferences-workspace.png", "preferences-hotkeys.png", "preferences-updates.png" };
+        for (int page = 0; page < pageFiles.Length; page++)
+        {
+            RenderDialog(window, new PreferencesDialog(new PreferencesViewModel(App.Preferences, page)), Path.Combine(outDir, pageFiles[page]));
+        }
+
+        var build = BuildInfo.ForCurrentProcess(AppVersion.FromAssembly(typeof(App).Assembly));
+        RenderDialog(window, new AboutDialog(build, new ShellLauncher()), Path.Combine(outDir, "about.png"));
+
+        // The Migrate dialog for a running virtual machine, with a second host connected.
+        VmItemViewModel ubuntu = vm.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu"));
+        var migrate = new MigrateDialogViewModel(
+            new DemoVmMigrationService(local.Connection, TimeSpan.Zero), ubuntu, local.Connection.DisplayName, new[] { "hv-lab-02" });
+        RenderDialog(new MigrateDialog(migrate), Path.Combine(outDir, "migrate.png"));
+
+        // The Team Settings dialog of the "Lab" team of the demo library.
+        string lab = local.Library.Library.FindFolderByPath("Lab")!;
+        var team = new TeamSettingsViewModel(
+            "Lab", local.Library.Library.GetGroupMembers(lab, local.VirtualMachines), local.Library.Library.GetTeam(lab));
+        RenderDialog(new TeamSettingsDialog(team), Path.Combine(outDir, "team-settings.png"));
 
         // The Virtual Disk Utilities dialog for a virtual machine that is off.
         VmItemViewModel off = local.VirtualMachines.First(v => v.State == VmState.Off);
@@ -112,8 +142,40 @@ public static class Program
         Render(dialog, Path.Combine(outDir, "disk-utilities.png"));
         dialog.Close();
 
+        // The Import VMware or OVF dialog with the demo source.
+        var import = new ForeignImportDialogViewModel(new DemoForeignVmImporter(TimeSpan.Zero)) { SourcePath = @"D:\VMware\Web Server 2022\Web Server 2022.vmx" };
+        Wait(import.ReadAsync());
+        var importDialog = new ForeignImportDialog(import)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = -20000,
+            ShowActivated = false,
+        };
+        importDialog.Show();
+        Pump();
+        Render(importDialog, Path.Combine(outDir, "import-vmware.png"));
+        importDialog.Close();
+
         RenderPassthroughSettings(outDir);
         window.Close();
+    }
+
+    /// <summary>
+    /// Shows a dialog without a modal loop and out of view, renders it to a PNG file, then closes it.
+    /// </summary>
+    /// <param name="dialog">The dialog.</param>
+    /// <param name="path">The PNG file.</param>
+    private static void RenderDialog(Window dialog, string path)
+    {
+        dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+        dialog.Left = -20000;
+        dialog.Top = -20000;
+        dialog.ShowActivated = false;
+        dialog.Show();
+        Pump();
+        Render(dialog, path);
+        dialog.Close();
     }
 
     /// <summary>
@@ -200,6 +262,25 @@ public static class Program
             Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => frame.Continue = false);
             Dispatcher.PushFrame(frame);
         }
+    }
+
+    /// <summary>
+    /// Shows a dialog outside the screen, renders it to a PNG file and closes it.
+    /// </summary>
+    /// <param name="owner">The main window.</param>
+    /// <param name="dialog">The dialog.</param>
+    /// <param name="path">The PNG file path.</param>
+    private static void RenderDialog(Window owner, Window dialog, string path)
+    {
+        dialog.Owner = owner;
+        dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+        dialog.Left = -20000;
+        dialog.Top = -20000;
+        dialog.ShowActivated = false;
+        dialog.Show();
+        Pump();
+        Render(dialog, path);
+        dialog.Close();
     }
 
     /// <summary>

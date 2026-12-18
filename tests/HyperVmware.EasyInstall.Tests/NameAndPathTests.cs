@@ -53,6 +53,10 @@ public class NameAndPathTests
     public void HostPaths()
     {
         Assert.Equal(@"D:\VMs\a\b.vhdx", HostPath.Combine(@"D:\VMs\", "a", "b.vhdx"));
+        Assert.Equal(@"D:\VMs\a", HostPath.GetFolder(@"D:\VMs\a\b.vhdx"));
+        Assert.Equal("b.vhdx", HostPath.GetFileName(@"D:\VMs\a/b.vhdx"));
+        Assert.Equal("b", HostPath.GetFileNameWithoutExtension(@"D:\VMs\b.vhdx"));
+        Assert.Equal("x", HostPath.GetFileName("x"));
         Assert.Equal(@"\\hv01\D$\VMs\a.iso", HostPath.ToAdminShare("hv01", @"d:\VMs\a.iso"));
         Assert.Equal(@"\\nas\isos\a.iso", HostPath.ToAdminShare("hv01", @"\\nas\isos\a.iso"));
         Assert.Throws<ArgumentException>(() => HostPath.ToAdminShare("hv01", "relative.iso"));

@@ -167,7 +167,7 @@ public partial class MainWindow
         // WPF asks during InitializeComponent, before the constructor sets the view model.
         e.CanExecute = _viewModel is not null
             && !_capturing
-            && SnapshotTarget() is { IsShielded: false, State: VmState.Running or VmState.Paused or VmState.Saved } target
+            && TargetVm(e.OriginalSource) is { IsShielded: false, State: VmState.Running or VmState.Paused or VmState.Saved } target
             && (target.Host?.Service ?? _viewModel.Service) is not null;
     }
 
@@ -176,10 +176,10 @@ public partial class MainWindow
     /// The picture is read before the dialog opens, so that it shows the screen at the time of the command.
     /// </summary>
     /// <param name="sender">The window.</param>
-    /// <param name="e">Not used.</param>
+    /// <param name="e">The command data.</param>
     private async void OnCaptureScreenExecuted(object sender, ExecutedRoutedEventArgs e)
     {
-        if (SnapshotTarget() is not { } vm || (vm.Host?.Service ?? _viewModel.Service) is not { } service)
+        if (TargetVm(e.OriginalSource) is not { } vm || (vm.Host?.Service ?? _viewModel.Service) is not { } service)
         {
             return;
         }
