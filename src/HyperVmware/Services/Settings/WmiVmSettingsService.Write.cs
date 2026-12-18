@@ -115,7 +115,7 @@ public sealed partial class WmiVmSettingsService
     /// Does the steps of one apply operation. The class keeps the management services
     /// and the map from temporary identifiers to the paths that the host gives.
     /// </summary>
-    private sealed class ApplyRun
+    private sealed partial class ApplyRun
     {
         private readonly ManagementScope _scope;
         private readonly string _vmId;
@@ -153,7 +153,7 @@ public sealed partial class WmiVmSettingsService
             using ManagementObject service = Single(_scope, "SELECT * FROM Msvm_VirtualSystemManagementService", "the management service");
 
             RemoveDevices(service);
-            if (_plan.SystemChanged)
+            if (_plan.SystemChanged || _plan.MmioChanged)
             {
                 ApplySystem(service);
             }
@@ -172,6 +172,7 @@ public sealed partial class WmiVmSettingsService
             ChangeDrives(service);
             AddAdapters(service);
             ChangeAdapters(service);
+            ApplyPassthrough(service);
         }
 
         /// <summary>
@@ -186,6 +187,7 @@ public sealed partial class WmiVmSettingsService
             Remove(service, _plan.RemovedControllers.Select(c => c.Id), "Remove the controllers");
             Remove(service, _plan.RemovedAdapters.Where(n => n.ConnectionId is not null).Select(n => n.ConnectionId!), "Disconnect the network adapters");
             Remove(service, _plan.RemovedAdapters.Select(n => n.Id), "Remove the network adapters");
+            RemovePassthrough(service);
         }
 
         /// <summary>
@@ -228,6 +230,12 @@ public sealed partial class WmiVmSettingsService
                     TryWrite(vssd, "SecureBootTemplateId", firmware.SecureBootTemplateId);
                 }
             }
+
+            // GPU partitions and assigned devices need these values. Older hosts do not have them.
+            MmioSettings mmio = _edited.Mmio;
+            TryWrite(vssd, "GuestControlledCacheTypes", mmio.GuestControlledCacheTypes);
+            TryWrite(vssd, "LowMmioGapSize", mmio.LowMmioGapMB);
+            TryWrite(vssd, "HighMmioGapSize", mmio.HighMmioGapMB);
 
             Call(_scope, service, "ModifySystemSettings", p => p["SystemSettings"] = Text(vssd), "Change the virtual machine options", _token);
         }

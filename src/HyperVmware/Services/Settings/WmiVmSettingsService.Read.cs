@@ -139,6 +139,8 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
             var controllers = BuildControllers(parts);
             var drives = BuildDrives(scope, parts, controllers, cancellationToken);
             var adapters = parts.Adapters.Select(a => BuildAdapter(a, parts, switches)).ToList();
+            List<HostGpu> gpus = ReadHostGpus(scope);
+            List<HostPciDevice> pciDevices = ReadHostPciDevices(scope, id);
 
             using ManagementObject? defaults = First(scope, "SELECT * FROM Msvm_VirtualSystemManagementServiceSettingData");
 
@@ -177,6 +179,14 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
                 Drives = drives,
                 NetworkAdapters = adapters,
                 ComPorts = parts.ComPorts.OrderBy(p => p.Number).ToList(),
+                Mmio = new MmioSettings(
+                    ReadBool(vssd, "GuestControlledCacheTypes"),
+                    Read(vssd, "LowMmioGapSize") is null ? MmioSettings.Default.LowMmioGapMB : ReadLong(vssd, "LowMmioGapSize"),
+                    Read(vssd, "HighMmioGapSize") is null ? MmioSettings.Default.HighMmioGapMB : ReadLong(vssd, "HighMmioGapSize")),
+                GpuPartitions = BuildGpuPartitions(parts.GpuPartitions, gpus),
+                AssignedDevices = BuildAssignedDevices(scope, parts.PciDevices, pciDevices),
+                AvailableGpus = gpus,
+                AvailablePciDevices = pciDevices,
             };
         }
         finally
@@ -542,6 +552,12 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
         /// <summary>The COM ports.</summary>
         public List<ComPortSettings> ComPorts { get; } = new();
 
+        /// <summary>The GPU partition adapters.</summary>
+        public List<ManagementObject> GpuPartitions { get; } = new();
+
+        /// <summary>The assigned PCI Express devices.</summary>
+        public List<ManagementObject> PciDevices { get; } = new();
+
         /// <summary>
         /// Sorts one object into the correct list, or releases it when the dialog does not use it.
         /// </summary>
@@ -581,6 +597,12 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
                     }
 
                     break;
+                case GpuPartitionClass:
+                    GpuPartitions.Add(Keep(item));
+                    return;
+                case PciExpressClass:
+                    PciDevices.Add(Keep(item));
+                    return;
                 case "Msvm_SerialPortSettingData":
                     string name = ReadString(item, "ElementName");
                     int number = int.TryParse(name.AsSpan(name.LastIndexOf(' ') + 1), out int n) ? n : ComPorts.Count + 1;
