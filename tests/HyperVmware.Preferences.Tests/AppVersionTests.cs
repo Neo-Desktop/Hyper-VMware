@@ -139,4 +139,12 @@ public sealed class BuildInfoTests
         Assert.StartsWith(ProjectLinks.Home + "/issues/new?title=A%20%26%20B&body=line%201%0Aline%202", url);
         Assert.Equal(ProjectLinks.Home + "/blob/main/docs/USER-GUIDE.md", ProjectLinks.Doc("USER-GUIDE.md"));
     }
+
+    /// <summary>The license links go to the license files in the root of the repository.</summary>
+    [Fact]
+    public void LicenseLinksPointToRootFiles()
+    {
+        Assert.Equal(ProjectLinks.Home + "/blob/main/LICENSE", ProjectLinks.License);
+        Assert.Equal(ProjectLinks.Home + "/blob/main/LICENSING.md", ProjectLinks.Licensing);
+    }
 }

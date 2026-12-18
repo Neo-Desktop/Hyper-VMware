@@ -35,3 +35,7 @@ Add `-- --demo` to see sample data on a computer without Hyper-V.
 - [Features](docs/FEATURES.md): all features, with a link to each guide.
 - [User guide](docs/USER-GUIDE.md): full instructions.
 - [Architecture](docs/ARCHITECTURE.md): the design of the application.
+
+## License
+
+Hyper-VMware has the [GNU AGPL version 3 only](LICENSE) license. A commercial license is also available. For the terms, the commercial license and the contribution terms, see [LICENSING.md](LICENSING.md).
