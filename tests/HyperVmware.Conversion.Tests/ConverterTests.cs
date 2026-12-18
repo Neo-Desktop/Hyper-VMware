@@ -29,7 +29,7 @@ public sealed class ConverterTests
         {
             expected = TestHost.ReadAll(source.Content);
             using FileStream target = File.Create(host.ToLocal(@"D:\v\d.vhdx"));
-            DiskConversionResult result = new VhdxDiskConverter { BlockSize = VhdxDiskConverter.LinuxBlockSize }.Convert(source, target);
+            DiskConversionResult result = new VhdxDiskConverter { BlockSize = VhdxDiskConverter.LinuxBlockSize }.Convert(source, target, cancellationToken: TestContext.Current.CancellationToken);
             Assert.Equal(24L << 20, result.CapacityBytes);
             Assert.True(result.WrittenBytes <= result.ReadBytes);
         }
@@ -53,7 +53,7 @@ public sealed class ConverterTests
         using (DiskImage source = new VmdkStreamSource("s.vmdk", () => File.OpenRead(Fixtures.StreamOptimized)).Open())
         using (FileStream output = File.Create(target))
         {
-            result = new VhdxDiskConverter { BlockSize = VhdxDiskConverter.LinuxBlockSize }.Convert(source, output);
+            result = new VhdxDiskConverter { BlockSize = VhdxDiskConverter.LinuxBlockSize }.Convert(source, output, cancellationToken: TestContext.Current.CancellationToken);
         }
 
         // Two 64 KiB grains have data. The rest of the disk has no data.
@@ -78,7 +78,7 @@ public sealed class ConverterTests
 
         using DiskImage source = new VmdkFileSource(@"D:\v\base-000001.vmdk", host.ToLocal).Open();
         using var target = new MemoryStream();
-        new VhdxDiskConverter { BlockSize = VhdxDiskConverter.LinuxBlockSize }.Convert(source, target);
+        new VhdxDiskConverter { BlockSize = VhdxDiskConverter.LinuxBlockSize }.Convert(source, target, cancellationToken: TestContext.Current.CancellationToken);
         target.Position = 0;
         using var vhdx = new DiscUtils.Vhdx.Disk(target, Ownership.None);
         Assert.Equal(Fixtures.SnapshotContent(), TestHost.ReadAll(vhdx));
@@ -95,7 +95,7 @@ public sealed class ConverterTests
         using DiskImage source = new VmdkFileSource(@"D:\v\p.vmdk", host.ToLocal).Open();
 
         var reports = new List<double>();
-        new VhdxDiskConverter { ChunkSize = 1 << 20 }.Convert(source, new MemoryStream(), new SyncProgress<double>(reports.Add));
+        new VhdxDiskConverter { ChunkSize = 1 << 20 }.Convert(source, new MemoryStream(), new SyncProgress<double>(reports.Add), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(1.0, reports[^1]);
         Assert.True(reports.Count > 2);
         Assert.Equal(reports.Order(), reports);

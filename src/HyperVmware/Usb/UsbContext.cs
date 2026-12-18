@@ -1,5 +1,4 @@
 using System.Net;
-using System.Security.Principal;
 using HyperVmware.Usb.Guest;
 
 namespace HyperVmware.Usb;
@@ -47,9 +46,5 @@ public sealed record UsbContext(
     /// Gives true when the application runs as administrator.
     /// </summary>
     /// <returns>True for an elevated process.</returns>
-    private static bool IsElevated()
-    {
-        using WindowsIdentity identity = WindowsIdentity.GetCurrent();
-        return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
-    }
+    private static bool IsElevated() => HyperVmware.Startup.ProcessElevation.IsElevated;
 }

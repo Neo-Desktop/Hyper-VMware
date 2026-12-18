@@ -56,14 +56,7 @@ public static class ShareProvisioner
     /// <summary>
     /// Gives true when this process runs as administrator.
     /// </summary>
-    public static bool IsElevated
-    {
-        get
-        {
-            using var identity = WindowsIdentity.GetCurrent();
-            return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
-        }
-    }
+    public static bool IsElevated => HyperVmware.Startup.ProcessElevation.IsElevated;
 
     /// <summary>
     /// Makes the host objects match the request. The caller must be an administrator.

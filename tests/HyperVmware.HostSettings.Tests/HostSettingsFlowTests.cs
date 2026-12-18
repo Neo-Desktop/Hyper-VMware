@@ -22,16 +22,16 @@ public sealed class HostSettingsFlowTests
     {
         var service = new DemoHostSettingsService(new HostConnection("demo-a-" + Guid.NewGuid()));
         var other = new DemoHostSettingsService(new HostConnection("demo-b-" + Guid.NewGuid()));
-        HostHyperVSettings original = await service.GetAsync();
+        HostHyperVSettings original = await service.GetAsync(cancellationToken: TestContext.Current.CancellationToken);
         HostHyperVSettings updated = HostSettingsRules.WithLiveMigrationEnabled(original) with { VirtualMachinePath = @"E:\VMs\" };
 
-        HostSettingsChange change = await service.ApplyAsync(original, updated);
-        HostHyperVSettings read = await service.GetAsync();
+        HostSettingsChange change = await service.ApplyAsync(original, updated, cancellationToken: TestContext.Current.CancellationToken);
+        HostHyperVSettings read = await service.GetAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(HostSettingsChange.ManagementService | HostSettingsChange.MigrationService, change);
         Assert.True(read.LiveMigration.Enabled);
         Assert.Equal(@"E:\VMs", read.VirtualMachinePath);
-        Assert.False((await other.GetAsync()).LiveMigration.Enabled);
+        Assert.False((await other.GetAsync(cancellationToken: TestContext.Current.CancellationToken)).LiveMigration.Enabled);
     }
 
     /// <summary>
@@ -45,7 +45,7 @@ public sealed class HostSettingsFlowTests
         var service = new RecordingService();
         HostHyperVSettings original = HostSettingsRulesTests.Sample();
 
-        Assert.Equal(HostSettingsChange.None, await service.ApplyAsync(original, original));
+        Assert.Equal(HostSettingsChange.None, await service.ApplyAsync(original, original, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Empty(service.Writes);
 
         HostHyperVSettings all = original with
@@ -54,11 +54,11 @@ public sealed class HostSettingsFlowTests
             MaximumStorageMigrations = 3,
             LiveMigration = original.LiveMigration with { Networks = new[] { new MigrationNetwork("10.0.20.0", 24) } },
         };
-        await service.ApplyAsync(original, all);
+        await service.ApplyAsync(original, all, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(new[] { "management", "networks", "migration" }, service.Writes);
 
         service.Writes.Clear();
-        var wrong = await Assert.ThrowsAsync<HyperVServiceException>(() => service.ApplyAsync(original, all with { VirtualHardDiskPath = "relative" }));
+        var wrong = await Assert.ThrowsAsync<HyperVServiceException>(() => service.ApplyAsync(original, all with { VirtualHardDiskPath = "relative" }, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Contains("full path", wrong.Message, StringComparison.Ordinal);
         Assert.Empty(service.Writes);
     }
@@ -73,7 +73,7 @@ public sealed class HostSettingsFlowTests
         var service = new RecordingService { Failure = new InvalidOperationException("access denied") };
         HostHyperVSettings original = HostSettingsRulesTests.Sample();
 
-        var error = await Assert.ThrowsAsync<HyperVServiceException>(() => service.ApplyAsync(original, original with { NumaSpanningEnabled = false }));
+        var error = await Assert.ThrowsAsync<HyperVServiceException>(() => service.ApplyAsync(original, original with { NumaSpanningEnabled = false }, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal("The change of the Hyper-V settings failed: access denied", error.Message);
     }
@@ -87,7 +87,7 @@ public sealed class HostSettingsFlowTests
     {
         var dialog = new HostSettingsDialogViewModel(NewDemo(), canBrowse: false, HostSettingsPageKind.StorageMigrations);
 
-        Assert.True(await dialog.LoadAsync());
+        Assert.True(await dialog.LoadAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Equal(6, dialog.Pages.Count);
         Assert.Equal(HostSettingsPageKind.StorageMigrations, dialog.SelectedPage!.Kind);
@@ -106,7 +106,7 @@ public sealed class HostSettingsFlowTests
     {
         DemoHostSettingsService service = NewDemo();
         var dialog = new HostSettingsDialogViewModel(service, canBrowse: false);
-        await dialog.LoadAsync();
+        await dialog.LoadAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         dialog.Page<HostFolderPageViewModel>(HostSettingsPageKind.VirtualHardDisks)!.Path = @"F:\Disks";
         dialog.Page<HostTogglePageViewModel>(HostSettingsPageKind.NumaSpanning)!.IsOn = false;
@@ -117,9 +117,9 @@ public sealed class HostSettingsFlowTests
         live.MaximumMigrations = 4;
         dialog.SelectedPage = live;
 
-        Assert.True(await dialog.ApplyAsync());
+        Assert.True(await dialog.ApplyAsync(cancellationToken: TestContext.Current.CancellationToken));
 
-        HostHyperVSettings read = await service.GetAsync();
+        HostHyperVSettings read = await service.GetAsync(cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(@"F:\Disks", read.VirtualHardDiskPath);
         Assert.False(read.NumaSpanningEnabled);
         Assert.Equal(
@@ -138,16 +138,16 @@ public sealed class HostSettingsFlowTests
     {
         DemoHostSettingsService service = NewDemo();
         var dialog = new HostSettingsDialogViewModel(service, canBrowse: false);
-        await dialog.LoadAsync();
+        await dialog.LoadAsync(cancellationToken: TestContext.Current.CancellationToken);
         LiveMigrationsPageViewModel live = dialog.Page<LiveMigrationsPageViewModel>(HostSettingsPageKind.LiveMigrations)!;
         live.Enabled = true;
         live.UseSelectedNetworks = true;
 
-        Assert.False(await dialog.ApplyAsync());
+        Assert.False(await dialog.ApplyAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Same(live, dialog.SelectedPage);
         Assert.StartsWith("Live Migrations: Add at least one network", dialog.ErrorText, StringComparison.Ordinal);
-        Assert.False((await service.GetAsync()).LiveMigration.Enabled);
+        Assert.False((await service.GetAsync(cancellationToken: TestContext.Current.CancellationToken)).LiveMigration.Enabled);
     }
 
     /// <summary>
@@ -200,13 +200,13 @@ public sealed class HostSettingsFlowTests
     {
         DemoHostSettingsService service = NewDemo();
         var dialog = new HostSettingsDialogViewModel(service, canBrowse: false, HostSettingsPageKind.LiveMigrations, turnOnLiveMigration: true);
-        await dialog.LoadAsync();
+        await dialog.LoadAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(dialog.Current!.LiveMigration.Enabled);
         Assert.True(dialog.Page<LiveMigrationsPageViewModel>(HostSettingsPageKind.LiveMigrations)!.Enabled);
         Assert.Contains("Click OK", dialog.NoteText, StringComparison.Ordinal);
 
-        Assert.True(await dialog.ApplyAsync());
+        Assert.True(await dialog.ApplyAsync(cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.True(dialog.Current!.LiveMigration.Enabled);
         Assert.Null(dialog.NoteText);
@@ -223,7 +223,7 @@ public sealed class HostSettingsFlowTests
         var setup = new FakeSetup { Enabled = { ["HV01"] = true, ["HV02"] = false, ["HV03"] = false } };
         var status = new LiveMigrationStatus(setup);
 
-        await status.RefreshAsync(new[] { "HV01", "HV02", "OFFLINE" });
+        await status.RefreshAsync(new[] { "HV01", "HV02", "OFFLINE" }, cancellationToken: TestContext.Current.CancellationToken);
         Assert.Equal(new[] { "HV02" }, status.OffHosts);
         Assert.True(status.TurnOnCommand.CanExecute(null));
         Assert.StartsWith("Live migration is off on HV02.", status.Text, StringComparison.Ordinal);
@@ -232,7 +232,7 @@ public sealed class HostSettingsFlowTests
         Assert.Equal(new[] { "HV02" }, setup.Opened);
         Assert.False(status.HasProblem);
 
-        await status.RefreshAsync(Array.Empty<string>());
+        await status.RefreshAsync(Array.Empty<string>(), cancellationToken: TestContext.Current.CancellationToken);
         Assert.Empty(status.OffHosts);
     }
 
@@ -245,7 +245,7 @@ public sealed class HostSettingsFlowTests
     {
         var setup = new FakeSetup { Enabled = { ["HV01"] = false, ["HV02"] = false }, Accept = false };
         var status = new LiveMigrationStatus(setup);
-        await status.RefreshAsync(new[] { "HV01", "HV02" });
+        await status.RefreshAsync(new[] { "HV01", "HV02" }, cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(await status.TurnOnAsync());
 

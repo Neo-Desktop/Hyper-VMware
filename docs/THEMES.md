@@ -15,7 +15,7 @@ All open windows of the application change their colors immediately. You do not 
 | Part | Function |
 |---|---|
 | `Themes/Colors.Light.xaml`, `Themes/Colors.Dark.xaml` | The palettes. Each palette has the same brush keys, for example `PaneBrush`, `TextBrush` and `AccentBrush`. The dark palette also sets the Windows system color keys, so that controls with no style of their own also become dark. |
-| `Themes/Controls.xaml` | The styles of the standard WPF controls. The standard Windows templates have fixed light colors. Thus buttons, check boxes, radio buttons, combo boxes, group boxes, menus, tabs and column headers have their own templates. |
+| `Themes/Controls.xaml` | The styles of the standard WPF controls. The standard Windows templates have fixed light colors. Thus buttons, check boxes, radio buttons, combo boxes, group boxes, menus, tabs, column headers and list items have their own templates. List, drop-down and data grid items use `ItemHoverBrush`, `ItemSelectedBrush` and `ItemSelectedInactiveBrush` under the normal text color. |
 | `Themes/Workstation.xaml` | The named styles of the application, for example `ToolButton`, `HomeTile` and `SectionHeader`. |
 | `WindowsSystemThemeSource` | Reads the DWORD value `AppsUseLightTheme` of `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize` (0 is dark). It reads the value again when `SystemEvents.UserPreferenceChanged` occurs with the category `General`. |
 | `ThemeManager` | Puts the palette of the theme into the first merged dictionary of the application resources. It keeps each palette after the first load, so a change replaces one reference only. It sets the title bar of each window with `DwmSetWindowAttribute` (`DWMWA_USE_IMMERSIVE_DARK_MODE`). |
@@ -27,7 +27,7 @@ All open windows of the application change their colors immediately. You do not 
 - A style for a control that `Controls.xaml` styles must have `BasedOn="{StaticResource {x:Type ...}}"`, or its own template.
 - In code, use `SetResourceReference` with the palette key, not `FindResource`.
 
-`ThemeTests` makes sure of these rules. It also makes sure that text has a contrast of at least 4.5 to 1 in both palettes.
+`ThemeTests` makes sure of these rules. It also makes sure that text has a contrast of at least 4.5 to 1 in both palettes, also on an item under the mouse and on a selected item.
 
 ## 4. Screenshots
 

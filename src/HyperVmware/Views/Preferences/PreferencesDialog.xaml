@@ -39,7 +39,7 @@
         <ListBox DockPanel.Dock="Left" Width="150" Margin="0,0,12,0" BorderBrush="{DynamicResource BorderBrush}"
                  ItemsSource="{Binding Pages}" SelectedIndex="{Binding SelectedPage}">
             <ListBox.ItemContainerStyle>
-                <Style TargetType="ListBoxItem">
+                <Style TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
                     <Setter Property="Padding" Value="8,5" />
                 </Style>
             </ListBox.ItemContainerStyle>

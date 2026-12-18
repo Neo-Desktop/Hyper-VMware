@@ -3,6 +3,7 @@ using HyperVmware.Consoles;
 using HyperVmware.Library;
 using HyperVmware.Services;
 using HyperVmware.Services.Hosts;
+using HyperVmware.Startup;
 using HyperVmware.Themes;
 using HyperVmware.Usb;
 using HyperVmware.ViewModels;
@@ -16,10 +17,13 @@ namespace HyperVmware;
 /// <remarks>
 /// Command line options:
 /// <list type="bullet">
-/// <item><c>--demo</c>: use sample data. Hyper-V is not necessary.</item>
+/// <item><c>--demo</c>: use sample data. Hyper-V is not necessary. The application does not ask for administrator rights.</item>
+/// <item><c>--no-elevate</c>: do not ask for administrator rights. Without this option, the application starts itself again
+/// as administrator, because Hyper-V needs administrator rights (or the "Hyper-V Administrators" group).</item>
 /// <item><c>--host NAME</c>: add the host NAME to the library, if it is not there. The library also has the saved hosts.
 /// When the application already runs, a second start only shows the window of the running instance, and the option has no effect.</item>
 /// <item><c>--provision-sharing FILE</c>: internal. The elevated helper for shared folders. It runs without a window.</item>
+/// <item><c>--elevation-requested</c>: internal. It marks the process that the application started as administrator.</item>
 /// </list>
 /// </remarks>
 public partial class App : Application
@@ -39,8 +43,8 @@ public partial class App : Application
         _ => new DemoNetworkService();
 
     /// <summary>
-    /// Adds the handlers for unexpected errors, reads the preferences, makes the main window and the notification area icon, shows the window, connects to the saved
-    /// hosts and runs the automatic update check. Demo mode does not read or write the saved host list or the preferences,
+    /// Adds the handlers for unexpected errors, starts the application as administrator when necessary, reads the preferences, makes the main window and the
+    /// notification area icon, shows the window, connects to the saved hosts and runs the automatic update check. Demo mode does not read or write the saved host list or the preferences,
     /// and does not check for updates automatically.
     /// </summary>
     /// <param name="e">The startup data, with the command line arguments.</param>
@@ -49,9 +53,21 @@ public partial class App : Application
         InstallErrorHandlers();
         base.OnStartup(e);
 
-        if (ReadOption(e.Args, ShareProvisionRequest.CommandLineOption) is { } requestPath)
+        if (StartupOptions.ReadOption(e.Args, ShareProvisionRequest.CommandLineOption) is { } requestPath)
         {
             Shutdown(ShareProvisioner.RunFromFile(requestPath));
+            return;
+        }
+
+        var options = new StartupOptions(e.Args);
+        bool demo = options.Demo;
+        string? host = options.Host;
+
+        // Demo mode can run next to the real application. Otherwise a second start shows the window of the first instance.
+        // The application starts itself again as administrator, unless --no-elevate is given.
+        if (!demo && !StartSingleElevatedInstance(options))
+        {
+            Shutdown(0);
             return;
         }
 
@@ -59,16 +75,6 @@ public partial class App : Application
         _systemTheme = new WindowsSystemThemeSource();
         _theme = new ThemeManager(this);
         _theme.Follow(_systemTheme);
-
-        bool demo = e.Args.Any(a => a.Equals("--demo", StringComparison.OrdinalIgnoreCase));
-        string? host = ReadOption(e.Args, "--host");
-
-        // Demo mode can run next to the real application. Otherwise a second start shows the window of the first instance.
-        if (!demo && !ClaimSingleInstance())
-        {
-            Shutdown(0);
-            return;
-        }
 
         Func<HostConnection, IHyperVService> factory = demo
             ? c => new DemoHyperVService(c)
@@ -152,17 +158,5 @@ public partial class App : Application
         _agentListener = new GuestAgentListener(broker);
         _agentListener.Start();
         return _agentListener.Problem;
-    }
-
-    /// <summary>
-    /// Gets the value that follows an option on the command line.
-    /// </summary>
-    /// <param name="args">The command line arguments.</param>
-    /// <param name="name">The option name, for example "--host".</param>
-    /// <returns>The value, or null when the option is not there.</returns>
-    private static string? ReadOption(string[] args, string name)
-    {
-        int index = Array.FindIndex(args, a => a.Equals(name, StringComparison.OrdinalIgnoreCase));
-        return index >= 0 && index + 1 < args.Length ? args[index + 1] : null;
     }
 }

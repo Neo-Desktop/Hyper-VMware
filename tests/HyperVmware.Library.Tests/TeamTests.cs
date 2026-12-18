@@ -176,7 +176,8 @@ public sealed class TeamTests
                 calls.Add($"wait {delay.TotalSeconds}");
                 return Task.CompletedTask;
             },
-            new SynchronousProgress<TeamPowerProgress>(progress.Add));
+            new SynchronousProgress<TeamPowerProgress>(progress.Add),
+            cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal(new[] { "DC", "wait 3", "SQL", "wait 3", "App" }, calls);
         Assert.Equal(new[] { Dc, App }, result.Completed);

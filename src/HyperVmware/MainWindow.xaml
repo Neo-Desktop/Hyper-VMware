@@ -232,7 +232,7 @@
                           SelectionMode="Single" SizeChanged="OnVmListSizeChanged"
                           PreviewMouseLeftButtonDown="OnDragSourceMouseDown" PreviewMouseMove="OnDragSourceMouseMove">
                     <ListView.ItemContainerStyle>
-                        <Style TargetType="ListViewItem">
+                        <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
                             <Setter Property="Padding" Value="0,3" />
                             <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                             <Setter Property="ContextMenu" Value="{StaticResource VmContextMenu}" />

@@ -1,9 +1,9 @@
-using System.IO;
 using System.Net.Http;
 using System.Windows;
 using HyperVmware.Models;
 using HyperVmware.Preferences;
 using HyperVmware.Services.Updates;
+using HyperVmware.Startup;
 using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.Preferences;
 using HyperVmware.Views;
@@ -18,13 +18,11 @@ public partial class App
     /// <summary>One HTTP client for the life of the process, as .NET recommends.</summary>
     private static readonly HttpClient Http = new();
 
-    /// <summary>The name part of the named objects that find a running instance in the same Windows session.</summary>
+    /// <summary>The name part of the named event that finds a running instance in the same Windows session.</summary>
     private const string InstanceName = "HyperVmware-5A3C9E61";
 
     private TrayIcon? _tray;
-    private Mutex? _instanceMutex;
-    private EventWaitHandle? _showEvent;
-    private RegisteredWaitHandle? _showWait;
+    private SessionInstance? _instance;
 
     /// <summary>
     /// The preferences of the user. Before startup (and in the screenshot tool) the value keeps the defaults in memory.
@@ -74,76 +72,53 @@ public partial class App
     }
 
     /// <summary>
-    /// Makes sure that only one instance runs in the Windows session. A second instance tells the first instance to show
-    /// its window, because the first instance can be hidden in the notification area.
+    /// Makes sure that only one instance runs in the Windows session, and that it runs as administrator.
     /// </summary>
-    /// <returns>True when this is the only instance. False when another instance runs; then this instance must close.</returns>
+    /// <param name="options">The command line options.</param>
+    /// <returns>True when this process must continue. False when this process must close.</returns>
     /// <remarks>
-    /// When the named objects cannot be opened (for example, the other instance runs with other permissions),
-    /// the method returns true, so that the application can start.
+    /// The steps are:
+    /// <list type="number">
+    /// <item>When an instance runs, tell it to show its window, and close. The first instance can be hidden in the notification area.
+    /// This step comes first, so that a second start does not show the administrator prompt.</item>
+    /// <item>When this process is not elevated and <c>--no-elevate</c> is not given, start the application again as administrator, and close.
+    /// When the user does not agree to the administrator prompt, continue without administrator rights.</item>
+    /// <item>Claim the instance of the Windows session. When another instance started in the meantime, tell it to show its window, and close.</item>
+    /// </list>
     /// </remarks>
-    private bool ClaimSingleInstance()
+    private bool StartSingleElevatedInstance(StartupOptions options)
     {
-        try
+        if (SessionInstance.SignalExisting(InstanceName))
         {
-            _showEvent = new EventWaitHandle(false, EventResetMode.AutoReset, $@"Local\{InstanceName}-show");
-            _instanceMutex = new Mutex(initiallyOwned: true, $@"Local\{InstanceName}", out bool createdNew);
-            if (createdNew)
-            {
-                return true;
-            }
-
-            _showEvent.Set();
-            _instanceMutex.Dispose();
-            _instanceMutex = null;
             return false;
         }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or WaitHandleCannotBeOpenedException or IOException)
+
+        if (options.ShouldRequestElevation(ProcessElevation.IsElevated)
+            && ProcessElevation.RelaunchElevated(options.ElevatedArguments()) == ElevationResult.Started)
         {
-            return true;
+            return false;
         }
+
+        return SessionInstance.TryClaim(InstanceName, out _instance);
     }
 
     /// <summary>
-    /// Shows the main window when a second instance starts. See <see cref="ClaimSingleInstance"/>.
+    /// Shows the main window when a second instance starts. See <see cref="StartSingleElevatedInstance"/>.
     /// </summary>
     /// <param name="window">The main window.</param>
     private void ListenForSecondInstance(MainWindow window)
     {
-        if (_instanceMutex is null || _showEvent is null)
-        {
-            return;
-        }
-
-        _showWait = ThreadPool.RegisterWaitForSingleObject(
-            _showEvent,
-            (_, _) => Dispatcher.BeginInvoke(window.ShowFromBackground),
-            null,
-            Timeout.Infinite,
-            executeOnlyOnce: false);
+        _instance?.ListenForShow(() => Dispatcher.BeginInvoke(window.ShowFromBackground));
     }
 
     /// <summary>
-    /// Removes the notification area icon, so that no icon stays after the process ends, and frees the single instance objects.
+    /// Removes the notification area icon, so that no icon stays after the process ends, and closes the single instance event.
     /// </summary>
     private void StopBackgroundMode()
     {
         _tray?.Dispose();
         _tray = null;
-        _showWait?.Unregister(null);
-        _showEvent?.Dispose();
-        if (_instanceMutex is not null)
-        {
-            try
-            {
-                _instanceMutex.ReleaseMutex();
-            }
-            catch (ApplicationException)
-            {
-                // The mutex is not owned by this thread. Dispose frees it.
-            }
-
-            _instanceMutex.Dispose();
-        }
+        _instance?.Dispose();
+        _instance = null;
     }
 }

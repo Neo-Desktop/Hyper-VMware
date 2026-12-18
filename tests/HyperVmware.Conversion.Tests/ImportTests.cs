@@ -101,7 +101,7 @@ public sealed class ImportTests
         var provisioner = new RecordingProvisioner();
         var importer = new ForeignVmImporter(provisioner, host);
 
-        ForeignVm vm = await importer.LoadAsync(@"D:\src\app.vmx");
+        ForeignVm vm = await importer.LoadAsync(@"D:\src\app.vmx", cancellationToken: TestContext.Current.CancellationToken);
         ForeignImportPlan plan = ForeignImportPlan.Create(vm, new ForeignImportSettings
         {
             Name = "App",
@@ -110,7 +110,7 @@ public sealed class ImportTests
         });
 
         var reports = new List<ImportProgress>();
-        ForeignImportResult result = await importer.ImportAsync(plan, new SyncProgress<ImportProgress>(reports.Add));
+        ForeignImportResult result = await importer.ImportAsync(plan, new SyncProgress<ImportProgress>(reports.Add), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("vm-1", result.VmId);
         Assert.Equal("App", result.Name);
@@ -137,9 +137,9 @@ public sealed class ImportTests
         WriteVmx(host);
         var provisioner = new RecordingProvisioner { FailAt = "compute" };
         var importer = new ForeignVmImporter(provisioner, host);
-        ForeignImportPlan plan = ForeignImportPlan.Create(await importer.LoadAsync(@"D:\src\app.vmx"), new ForeignImportSettings { Name = "App", Location = @"D:\Hyper-V" });
+        ForeignImportPlan plan = ForeignImportPlan.Create(await importer.LoadAsync(@"D:\src\app.vmx", cancellationToken: TestContext.Current.CancellationToken), new ForeignImportSettings { Name = "App", Location = @"D:\Hyper-V" });
 
-        var error = await Assert.ThrowsAsync<ConversionException>(() => importer.ImportAsync(plan));
+        var error = await Assert.ThrowsAsync<ConversionException>(() => importer.ImportAsync(plan, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("Setting the memory and the processors failed", error.Message);
         Assert.Contains("delete-vm:vm-1", provisioner.Calls);
@@ -158,9 +158,9 @@ public sealed class ImportTests
         WriteVmx(host);
         host.WriteText(@"D:\Hyper-V\App\Virtual Hard Disks\App_1.vhdx", "keep");
         var importer = new ForeignVmImporter(new RecordingProvisioner(), host);
-        ForeignImportPlan plan = ForeignImportPlan.Create(await importer.LoadAsync(@"D:\src\app.vmx"), new ForeignImportSettings { Name = "App", Location = @"D:\Hyper-V" });
+        ForeignImportPlan plan = ForeignImportPlan.Create(await importer.LoadAsync(@"D:\src\app.vmx", cancellationToken: TestContext.Current.CancellationToken), new ForeignImportSettings { Name = "App", Location = @"D:\Hyper-V" });
 
-        var error = await Assert.ThrowsAsync<ConversionException>(() => importer.ImportAsync(plan));
+        var error = await Assert.ThrowsAsync<ConversionException>(() => importer.ImportAsync(plan, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Contains("already on the host", error.Message);
         Assert.Equal("keep", File.ReadAllText(host.ToLocal(@"D:\Hyper-V\App\Virtual Hard Disks\App_1.vhdx")));
@@ -176,10 +176,10 @@ public sealed class ImportTests
         using var host = new TestHost();
         OvfTests.WriteOva(host, @"D:\ova\app.ova", withManifest: true);
         var importer = new ForeignVmImporter(new RecordingProvisioner(), host);
-        ForeignImportPlan plan = ForeignImportPlan.Create(await importer.LoadAsync(@"D:\ova\app.ova"), new ForeignImportSettings { Name = "App", Location = @"D:\Hyper-V" });
+        ForeignImportPlan plan = ForeignImportPlan.Create(await importer.LoadAsync(@"D:\ova\app.ova", cancellationToken: TestContext.Current.CancellationToken), new ForeignImportSettings { Name = "App", Location = @"D:\Hyper-V" });
 
         var reports = new List<ImportProgress>();
-        await importer.ImportAsync(plan, new SyncProgress<ImportProgress>(reports.Add));
+        await importer.ImportAsync(plan, new SyncProgress<ImportProgress>(reports.Add), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Contains(reports, r => r.Step.Contains("manifest", StringComparison.Ordinal));
         using DiscUtils.Vhdx.Disk vhdx = host.OpenVhdx(@"D:\Hyper-V\App\Virtual Hard Disks\App.vhdx");
@@ -195,7 +195,7 @@ public sealed class ImportTests
         using var host = new TestHost();
         WriteVmx(host);
         var importer = new ForeignVmImporter(new RecordingProvisioner(), host);
-        ForeignImportPlan plan = ForeignImportPlan.Create(await importer.LoadAsync(@"D:\src\app.vmx"), new ForeignImportSettings { Name = "App", Location = @"D:\Hyper-V" });
+        ForeignImportPlan plan = ForeignImportPlan.Create(await importer.LoadAsync(@"D:\src\app.vmx", cancellationToken: TestContext.Current.CancellationToken), new ForeignImportSettings { Name = "App", Location = @"D:\Hyper-V" });
         using var cancellation = new CancellationTokenSource();
         cancellation.Cancel();
 
