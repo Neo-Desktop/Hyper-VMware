@@ -137,6 +137,9 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
+          # Only the files of this workflow. The callers also run all-tests.yml, which keeps other artifacts
+          # (for example the screenshots of build.yml) in the same run.
+          pattern: '{app-*,guest-additions-iso}'
           path: dist
           merge-multiple: true
       - name: Write checksums
