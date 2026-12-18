@@ -69,6 +69,12 @@ public static class Program
         vm.GoHomeCommand.Execute(null);
         Pump();
 
+        // The Home list shows small CPU and memory graphs for the running virtual machines.
+        foreach (VmItemViewModel running in vm.VirtualMachines.Where(v => v.IsRunning))
+        {
+            FillPerformance(running);
+        }
+
         vm.SelectedVm = vm.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu"));
         Pump();
         Render(window, Path.Combine(outDir, "home.png"));
