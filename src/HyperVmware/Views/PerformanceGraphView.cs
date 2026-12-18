@@ -59,6 +59,13 @@ public sealed class PerformanceGraphView : FrameworkElement
         typeof(PerformanceGraphView),
         new FrameworkPropertyMetadata(Brushes.Transparent, FrameworkPropertyMetadataOptions.AffectsRender, OnBrushChanged));
 
+    /// <summary>True to draw the background and the grid lines. A small graph in a list row looks better without them.</summary>
+    public static readonly DependencyProperty ShowGridProperty = DependencyProperty.Register(
+        nameof(ShowGrid),
+        typeof(bool),
+        typeof(PerformanceGraphView),
+        new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
+
     private Pen? _primaryPen;
     private Brush? _primaryFill;
     private Pen? _secondaryPen;
@@ -80,6 +87,13 @@ public sealed class PerformanceGraphView : FrameworkElement
     {
         get => (PerformanceGraph?)GetValue(GraphProperty);
         set => SetValue(GraphProperty, value);
+    }
+
+    /// <summary>True to draw the background and the grid lines.</summary>
+    public bool ShowGrid
+    {
+        get => (bool)GetValue(ShowGridProperty);
+        set => SetValue(ShowGridProperty, value);
     }
 
     /// <summary>The color of the first series.</summary>
@@ -129,13 +143,17 @@ public sealed class PerformanceGraphView : FrameworkElement
             return;
         }
 
+        bool grid = ShowGrid;
         var bounds = new Rect(0.5, 0.5, w - 1, h - 1);
-        drawingContext.DrawRectangle(Background, null, bounds);
-        _gridPen ??= FrozenPen(GridBrush, 1);
-        for (int i = 1; i < 4; i++)
+        if (grid)
         {
-            double y = Math.Round(h * i / 4) + 0.5;
-            drawingContext.DrawLine(_gridPen, new Point(1, y), new Point(w - 1, y));
+            drawingContext.DrawRectangle(Background, null, bounds);
+            _gridPen ??= FrozenPen(GridBrush, 1);
+            for (int i = 1; i < 4; i++)
+            {
+                double y = Math.Round(h * i / 4) + 0.5;
+                drawingContext.DrawLine(_gridPen, new Point(1, y), new Point(w - 1, y));
+            }
         }
 
         if (Graph is { } graph && graph.Maximum > 0)
@@ -150,8 +168,11 @@ public sealed class PerformanceGraphView : FrameworkElement
             }
         }
 
-        _borderPen ??= FrozenPen(BorderBrush, 1);
-        drawingContext.DrawRectangle(null, _borderPen, bounds);
+        if (grid)
+        {
+            _borderPen ??= FrozenPen(BorderBrush, 1);
+            drawingContext.DrawRectangle(null, _borderPen, bounds);
+        }
     }
 
     /// <summary>

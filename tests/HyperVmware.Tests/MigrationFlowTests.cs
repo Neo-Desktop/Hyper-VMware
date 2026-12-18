@@ -110,6 +110,36 @@ public sealed class MigrationFlowTests
     }
 
     /// <summary>
+    /// The Migrate dialog reads the live migration setting of the source host and the destination host, and offers to turn
+    /// it on where it is off. A move of the storage only does not need live migration, so the offer goes away.
+    /// </summary>
+    /// <returns>A task that completes when the test is done.</returns>
+    [Fact]
+    public async Task MigrateDialog_OffersToTurnOnLiveMigration()
+    {
+        var vm = new VmItemViewModel(new VirtualMachine { Id = VmId, Name = "Web01", State = VmState.Running });
+        var setup = new HostSetup { ["hv01"] = true, ["hv02"] = false };
+        var viewModel = new MigrateDialogViewModel(
+            new DemoVmMigrationService(new HostConnection("hv01"), TimeSpan.Zero), vm, "hv01", new[] { "hv02" }, liveMigrationSetup: setup);
+
+        await viewModel.RefreshLiveMigrationAsync();
+        Assert.Equal(new[] { "hv02" }, viewModel.LiveMigration!.OffHosts);
+
+        Assert.True(await viewModel.LiveMigration.TurnOnAsync());
+        Assert.False(viewModel.LiveMigration.HasProblem);
+
+        setup["hv02"] = false;
+        viewModel.ScopeStorage = true;
+        await viewModel.RefreshLiveMigrationAsync();
+        Assert.False(viewModel.LiveMigration.HasProblem);
+
+        var without = new MigrateDialogViewModel(
+            new DemoVmMigrationService(new HostConnection("hv01"), TimeSpan.Zero), vm, "hv01", new[] { "hv02" });
+        await without.RefreshLiveMigrationAsync();
+        Assert.Null(without.LiveMigration);
+    }
+
+    /// <summary>
     /// The compatibility check shows its result, and a change of the settings clears it.
     /// </summary>
     /// <returns>A task that completes when the test is done.</returns>
@@ -167,5 +197,29 @@ public sealed class MigrationFlowTests
         /// </summary>
         /// <param name="value">The progress value.</param>
         public void Report(VmTransferProgress value) => action(value);
+    }
+
+    /// <summary>
+    /// The live migration setting of each host, in memory. Turning it on always succeeds.
+    /// </summary>
+    private sealed class HostSetup : Dictionary<string, bool>, ILiveMigrationSetup
+    {
+        /// <summary>
+        /// Makes the setup. Host names ignore case.
+        /// </summary>
+        public HostSetup()
+            : base(StringComparer.OrdinalIgnoreCase)
+        {
+        }
+
+        /// <inheritdoc />
+        public Task<bool> IsEnabledAsync(string host, CancellationToken cancellationToken = default) => Task.FromResult(this[host]);
+
+        /// <inheritdoc />
+        public Task<bool> TurnOnAsync(string host)
+        {
+            this[host] = true;
+            return Task.FromResult(true);
+        }
     }
 }

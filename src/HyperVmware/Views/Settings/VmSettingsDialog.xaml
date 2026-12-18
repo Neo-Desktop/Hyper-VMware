@@ -20,49 +20,6 @@
             <ResourceDictionary.MergedDictionaries>
                 <views:SettingsPageTemplates />
             </ResourceDictionary.MergedDictionaries>
-
-            <!-- The columns of the device lists: icon, name and summary. Each list needs its own copy, so the view is not shared. -->
-            <GridView x:Key="DeviceColumns" x:Shared="False">
-                <GridViewColumn Header="Device" Width="145">
-                    <GridViewColumn.CellTemplate>
-                        <DataTemplate>
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="14" Width="18" Margin="0,0,6,0"
-                                           Foreground="{DynamicResource AccentBrush}" />
-                                <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" FontSize="11" Margin="4,0,0,0" Foreground="{DynamicResource ErrorBrush}"
-                                           Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" ToolTip="{Binding Error}" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </GridViewColumn.CellTemplate>
-                </GridViewColumn>
-                <GridViewColumn Header="Summary" Width="138">
-                    <GridViewColumn.CellTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding Summary}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Summary}" />
-                        </DataTemplate>
-                    </GridViewColumn.CellTemplate>
-                </GridViewColumn>
-            </GridView>
-
-            <!-- The device lists. -->
-            <Style x:Key="DeviceList" TargetType="ListView" BasedOn="{StaticResource {x:Type ListView}}">
-                <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-                <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
-                <Setter Property="ItemContainerStyle">
-                    <Setter.Value>
-                        <Style TargetType="ListViewItem">
-                            <Setter Property="Padding" Value="0,3" />
-                        </Style>
-                    </Setter.Value>
-                </Setter>
-            </Style>
-
-            <Style x:Key="DialogButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                <Setter Property="MinWidth" Value="84" />
-                <Setter Property="Padding" Value="10,3" />
-                <Setter Property="Margin" Value="8,0,0,0" />
-            </Style>
         </ResourceDictionary>
     </Window.Resources>
 

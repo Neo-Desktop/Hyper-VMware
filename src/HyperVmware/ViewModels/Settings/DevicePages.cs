@@ -20,6 +20,83 @@ public sealed record DeviceNode(StorageControllerSettings Controller, int Locati
 }
 
 /// <summary>
+/// A page with a media file path and a "Browse..." button. The settings dialog uses this interface to open the
+/// correct file dialog for the hard disk, DVD drive and floppy drive pages.
+/// </summary>
+public interface IMediaFilePage
+{
+    /// <summary>The filter text for the file dialog.</summary>
+    string BrowseFilter { get; }
+
+    /// <summary>True when the host is this computer and the page can change. Then the dialog can show a file dialog.</summary>
+    bool CanBrowse { get; }
+
+    /// <summary>True when the user selects a name for a new file. Then the dialog shows a save dialog, not an open dialog.</summary>
+    bool BrowsesForNewFile { get; }
+
+    /// <summary>The extension that the save dialog adds to a new file name, for example ".vhdx".</summary>
+    string DefaultExtension { get; }
+}
+
+/// <summary>
+/// The rules that the pages of a drive with an image file or no media share: the DVD drive (.iso) and the floppy drive (.vfd).
+/// </summary>
+public static class ImageMediaRules
+{
+    /// <summary>The summary text of an empty drive.</summary>
+    public const string EmptyText = "Empty";
+
+    /// <summary>
+    /// Gives the file name of a host path. The host is Windows, so the method accepts "\" and "/" as separators on all platforms.
+    /// </summary>
+    /// <param name="path">The path on the host.</param>
+    /// <returns>The file name, or an empty text.</returns>
+    public static string FileName(string path) => path.Length == 0 ? string.Empty : path[(path.LastIndexOfAny(new[] { '\\', '/' }) + 1)..];
+
+    /// <summary>
+    /// Gives the summary text of the drive, for example "Using file setup.iso" or "Empty".
+    /// </summary>
+    /// <param name="hasMedia">True when the drive uses a file.</param>
+    /// <param name="path">The path of the file on the host.</param>
+    /// <param name="createNew">True when the dialog makes a new file.</param>
+    /// <returns>The text.</returns>
+    public static string Summary(bool hasMedia, string path, bool createNew = false)
+    {
+        string name = FileName(path.Trim());
+        if (!hasMedia || name.Length == 0)
+        {
+            return EmptyText;
+        }
+
+        return createNew ? $"New file {name}" : $"Using file {name}";
+    }
+
+    /// <summary>
+    /// Checks the file of a drive that can be empty.
+    /// </summary>
+    /// <param name="hasMedia">True when the drive uses a file.</param>
+    /// <param name="path">The path of the file on the host.</param>
+    /// <param name="extension">The necessary extension, for example ".iso".</param>
+    /// <param name="fileKind">The name of the file type with its article, for example "an ISO image file".</param>
+    /// <returns>The error, or null when the values are correct.</returns>
+    public static string? Validate(bool hasMedia, string path, string extension, string fileKind)
+    {
+        if (!hasMedia)
+        {
+            return null;
+        }
+
+        string trimmed = path.Trim();
+        if (trimmed.Length == 0)
+        {
+            return $"Select {fileKind}, or select \"{EmptyText}\".";
+        }
+
+        return trimmed.EndsWith(extension, StringComparison.OrdinalIgnoreCase) ? null : $"The file must have the extension {extension}.";
+    }
+}
+
+/// <summary>
 /// The page of a SCSI controller.
 /// </summary>
 public sealed class ScsiControllerPageViewModel : DevicePageViewModel
@@ -71,7 +148,7 @@ public sealed class ScsiControllerPageViewModel : DevicePageViewModel
 /// <summary>
 /// The base class of the hard disk and DVD drive pages. It holds the location and the media file.
 /// </summary>
-public abstract class DrivePageViewModel : DevicePageViewModel
+public abstract class DrivePageViewModel : DevicePageViewModel, IMediaFilePage
 {
     private readonly Func<DrivePageViewModel, IReadOnlyList<DeviceNode>> _freeNodes;
     private DeviceNode _node;
@@ -124,13 +201,19 @@ public abstract class DrivePageViewModel : DevicePageViewModel
     }
 
     /// <summary>The file name of the media, or an empty text.</summary>
-    protected string MediaName => MediaPath.Length == 0 ? string.Empty : MediaPath[(MediaPath.LastIndexOfAny(new[] { '\\', '/' }) + 1)..];
+    protected string MediaName => ImageMediaRules.FileName(MediaPath);
 
-    /// <summary>True when the host is this computer. Then the dialog can show a file dialog.</summary>
+    /// <inheritdoc />
     public bool CanBrowse => Original.HostIsLocal && IsEditable;
 
-    /// <summary>The filter text for the file dialog.</summary>
+    /// <inheritdoc />
     public abstract string BrowseFilter { get; }
+
+    /// <inheritdoc />
+    public virtual bool BrowsesForNewFile => false;
+
+    /// <inheritdoc />
+    public virtual string DefaultExtension => string.Empty;
 
     /// <summary>The name of the drive type, for example "Hard Disk".</summary>
     protected abstract string KindName { get; }
@@ -215,6 +298,12 @@ public sealed class HardDiskPageViewModel : DrivePageViewModel
 
     /// <inheritdoc />
     public override string BrowseFilter => "Virtual hard disks (*.vhdx;*.vhd)|*.vhdx;*.vhd|All files (*.*)|*.*";
+
+    /// <inheritdoc />
+    public override bool BrowsesForNewFile => CreateNew;
+
+    /// <inheritdoc />
+    public override string DefaultExtension => ".vhdx";
 
     /// <inheritdoc />
     protected override bool LockedWhileRunning => !IsNew && Node.Controller.Kind == ControllerKind.Ide;
@@ -343,7 +432,7 @@ public sealed class DvdDrivePageViewModel : DrivePageViewModel
     public override string Glyph => "\uE958";
 
     /// <inheritdoc />
-    public override string Summary => HasMedia && MediaName.Length > 0 ? $"Using file {MediaName}" : "Empty";
+    public override string Summary => ImageMediaRules.Summary(HasMedia, MediaPath);
 
     /// <inheritdoc />
     public override string BrowseFilter => "Disc images (*.iso)|*.iso|All files (*.*)|*.*";
@@ -372,20 +461,113 @@ public sealed class DvdDrivePageViewModel : DrivePageViewModel
     protected override DriveSettings Build() => HasMedia ? base.Build() : base.Build() with { MediaPath = string.Empty };
 
     /// <inheritdoc />
+    protected override string? Validate() => ImageMediaRules.Validate(HasMedia, MediaPath, ".iso", "an ISO image file");
+}
+
+/// <summary>
+/// The page of the floppy drive of a generation 1 virtual machine. The drive can use a virtual floppy disk (.vfd file)
+/// or be empty. The page can also make a new blank floppy disk file. The media can change while the virtual machine runs.
+/// Hyper-V gives each generation 1 virtual machine one floppy drive, so the user cannot add or remove it.
+/// </summary>
+public sealed class FloppyDrivePageViewModel : SettingsPageViewModel, IMediaFilePage
+{
+    private readonly FloppyDriveSettings _drive;
+    private bool _hasMedia;
+    private string _mediaPath;
+    private bool _createNew;
+
+    /// <summary>
+    /// Makes the page.
+    /// </summary>
+    /// <param name="original">The settings that the service read.</param>
+    /// <param name="drive">The floppy drive.</param>
+    public FloppyDrivePageViewModel(VmHardwareSettings original, FloppyDriveSettings drive)
+        : base(original)
+    {
+        _drive = drive;
+        _hasMedia = drive.MediaPath.Length > 0;
+        _mediaPath = drive.MediaPath;
+    }
+
+    /// <summary>The device identifier: the WMI path of the drive.</summary>
+    public string Id => _drive.Id;
+
+    /// <inheritdoc />
+    public override string Title => "Floppy";
+
+    /// <inheritdoc />
+    public override string Glyph => "\uE74E";
+
+    /// <inheritdoc />
+    public override string Summary => ImageMediaRules.Summary(HasMedia, MediaPath, CreateNew);
+
+    /// <inheritdoc />
+    public override int SortRank => 35;
+
+    /// <inheritdoc />
+    public string BrowseFilter => "Virtual floppy disks (*.vfd)|*.vfd|All files (*.*)|*.*";
+
+    /// <inheritdoc />
+    public bool CanBrowse => Original.HostIsLocal;
+
+    /// <inheritdoc />
+    public bool BrowsesForNewFile => CreateNew;
+
+    /// <inheritdoc />
+    public string DefaultExtension => FloppyDriveSettings.Extension;
+
+    /// <summary>True when the drive uses a floppy disk file. False when the drive is empty.</summary>
+    public bool HasMedia
+    {
+        get => _hasMedia;
+        set
+        {
+            if (Edit(ref _hasMedia, value))
+            {
+                OnPropertyChanged(nameof(IsEmpty));
+            }
+        }
+    }
+
+    /// <summary>True when the drive is empty.</summary>
+    public bool IsEmpty
+    {
+        get => !HasMedia;
+        set => HasMedia = !value;
+    }
+
+    /// <summary>The path of the .vfd file on the host.</summary>
+    public string MediaPath
+    {
+        get => _mediaPath;
+        set => Edit(ref _mediaPath, value ?? string.Empty);
+    }
+
+    /// <summary>True to make a new blank 1.44 MB floppy disk file at <see cref="MediaPath"/>. The guest must format the disk.</summary>
+    public bool CreateNew
+    {
+        get => _createNew;
+        set => Edit(ref _createNew, value);
+    }
+
+    /// <inheritdoc />
+    public override void Contribute(VmSettingsBuilder builder) => builder.Floppy = HasMedia
+        ? _drive with { MediaPath = MediaPath.Trim(), CreateNew = CreateNew }
+        : _drive with { MediaPath = string.Empty, CreateNew = false };
+
+    /// <inheritdoc />
     protected override string? Validate()
     {
-        if (!HasMedia)
+        string? error = ImageMediaRules.Validate(HasMedia, MediaPath, FloppyDriveSettings.Extension, "a virtual floppy disk file");
+        if (error is not null || !HasMedia || !CreateNew)
         {
-            return null;
+            return error;
         }
 
-        string path = MediaPath.Trim();
-        if (path.Length == 0)
-        {
-            return "Select an ISO image file, or select \"Empty\".";
-        }
-
-        return path.EndsWith(".iso", StringComparison.OrdinalIgnoreCase) ? null : "The disc image must have the extension .iso.";
+        // Hyper-V does not overwrite a file. The file in the drive now exists, so a new file must have a different path.
+        return string.Equals(MediaPath.Trim(), _drive.MediaPath, StringComparison.OrdinalIgnoreCase)
+            ? "The drive uses this file now. Type a different path for the new floppy disk."
+            : null;
     }
 }
 

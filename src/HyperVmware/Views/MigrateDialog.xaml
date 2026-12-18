@@ -45,6 +45,18 @@
                 <CheckBox Content="_Keep the virtual hard disks in the old location" IsChecked="{Binding KeepSourceFiles}" Margin="0,8,0,0" />
             </StackPanel>
 
+            <!-- Live migration is off on a host: offer to turn it on in Hyper-V Settings. -->
+            <Border Background="{DynamicResource AccentLightBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" Padding="8,6" Margin="0,10,0,0"
+                    DataContext="{Binding LiveMigration}"
+                    Visibility="{Binding HasProblem, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                <DockPanel>
+                    <Button DockPanel.Dock="Right" Content="_Turn On Live Migration..." Padding="10,2" Margin="8,0,0,0" VerticalAlignment="Center"
+                            Command="{Binding TurnOnCommand}"
+                            ToolTip="Open Hyper-V Settings on the Live Migrations page of each host. Click OK there to save the change." />
+                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="{DynamicResource AccentDarkBrush}" VerticalAlignment="Center" />
+                </DockPanel>
+            </Border>
+
             <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" Margin="0,10,0,0"
                        Visibility="{Binding Problem, Converter={StaticResource NullToCollapsed}}" />
             <DockPanel Margin="0,12,0,0">

@@ -317,6 +317,26 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Opens the "Console Session Settings" dialog for the virtual machine of the tab or the selected virtual machine,
+    /// and keeps the settings that the user selects. An open console connects again with the new settings.
+    /// </summary>
+    /// <param name="sender">The menu item.</param>
+    /// <param name="e">Not used.</param>
+    private void OnConsoleSessionSettingsClick(object sender, RoutedEventArgs e)
+    {
+        if (SnapshotTarget() is not { } vm)
+        {
+            return;
+        }
+
+        var viewModel = new ConsoleSessionSettingsViewModel(vm.Name, _viewModel.LoadDisplaySettings(vm));
+        if (new ConsoleSessionSettingsDialog(viewModel) { Owner = this }.ShowDialog() == true)
+        {
+            _viewModel.SetSessionSettings(vm, viewModel.ToSettings());
+        }
+    }
+
+    /// <summary>
     /// Closes the application, also when the background mode is on.
     /// </summary>
     /// <param name="sender">The menu item.</param>

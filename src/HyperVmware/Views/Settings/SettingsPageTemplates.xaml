@@ -1,11 +1,12 @@
 <!--
-  The content of each page of the "Virtual Machine Settings" dialog. Each template is an implicit
-  DataTemplate for one page view model type. The dialog shows the template of the selected page.
+  The content of each page of the "Virtual Machine Settings" dialog and the "Hyper-V Settings" dialog. Each template is an
+  implicit DataTemplate for one page view model type. The dialog shows the template of the selected page.
 -->
 <ResourceDictionary x:Class="HyperVmware.Views.Settings.SettingsPageTemplates"
                     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:s="clr-namespace:HyperVmware.ViewModels.Settings"
+                    xmlns:h="clr-namespace:HyperVmware.ViewModels.HostSettings"
                     xmlns:conv="clr-namespace:HyperVmware.Converters">
 
     <conv:Log2Converter x:Key="Log2" />
@@ -58,6 +59,50 @@
         <Setter Property="MinWidth" Value="80" />
         <Setter Property="Margin" Value="6,3,0,3" />
         <Setter Property="Padding" Value="8,2" />
+    </Style>
+
+    <!-- The columns of the item lists of the settings dialogs: icon, name and summary. Each list needs its own copy, so the view is not shared. -->
+    <GridView x:Key="DeviceColumns" x:Shared="False">
+        <GridViewColumn Header="Device" Width="145">
+            <GridViewColumn.CellTemplate>
+                <DataTemplate>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="14" Width="18" Margin="0,0,6,0"
+                                   Foreground="{DynamicResource AccentBrush}" />
+                        <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" FontSize="11" Margin="4,0,0,0" Foreground="{DynamicResource ErrorBrush}"
+                                   Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" ToolTip="{Binding Error}" />
+                    </StackPanel>
+                </DataTemplate>
+            </GridViewColumn.CellTemplate>
+        </GridViewColumn>
+        <GridViewColumn Header="Summary" Width="138">
+            <GridViewColumn.CellTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding Summary}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Summary}" />
+                </DataTemplate>
+            </GridViewColumn.CellTemplate>
+        </GridViewColumn>
+    </GridView>
+
+    <!-- The item lists of the settings dialogs. -->
+    <Style x:Key="DeviceList" TargetType="ListView" BasedOn="{StaticResource {x:Type ListView}}">
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ItemContainerStyle">
+            <Setter.Value>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="Padding" Value="0,3" />
+                </Style>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- The OK, Cancel and Apply buttons of the settings dialogs. -->
+    <Style x:Key="DialogButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="MinWidth" Value="84" />
+        <Setter Property="Padding" Value="10,3" />
+        <Setter Property="Margin" Value="8,0,0,0" />
     </Style>
 
     <!-- Memory. -->
@@ -272,6 +317,26 @@
             </GroupBox>
             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource DeviceNodeTemplate}" />
         </StackPanel>
+    </DataTemplate>
+
+    <!-- Floppy drive (generation 1 only). -->
+    <DataTemplate DataType="{x:Type s:FloppyDrivePageViewModel}">
+        <GroupBox Header="Connection" Style="{StaticResource Group}">
+            <StackPanel>
+                <RadioButton Content="Empty (no media)" IsChecked="{Binding IsEmpty}" GroupName="{Binding Id}" />
+                <RadioButton Content="Use floppy image file:" IsChecked="{Binding HasMedia}" GroupName="{Binding Id}" />
+                <StackPanel Margin="20,2,0,0" IsEnabled="{Binding HasMedia}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}" Click="OnBrowseMediaClick" Tag="{Binding ElementName=FloppyBox}"
+                                IsEnabled="{Binding CanBrowse}" />
+                        <TextBox x:Name="FloppyBox" Text="{Binding MediaPath, UpdateSourceTrigger=PropertyChanged}" />
+                    </DockPanel>
+                    <CheckBox Content="Create a new blank floppy image (1.44 MB)" IsChecked="{Binding CreateNew}" Margin="0,6,0,0" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource Note}" Margin="20,2,0,0"
+                           Text="The path is on the Hyper-V host. You can change the media while the virtual machine runs. The guest must format a new floppy image." />
+            </StackPanel>
+        </GroupBox>
     </DataTemplate>
 
     <!-- Network adapter. -->
@@ -620,6 +685,113 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
+                </StackPanel>
+            </GroupBox>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- Hyper-V Settings: a default folder (Virtual Hard Disks and Virtual Machines). -->
+    <DataTemplate DataType="{x:Type h:HostFolderPageViewModel}">
+        <StackPanel>
+            <GroupBox Header="{Binding Title}" Style="{StaticResource Group}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding Note}" />
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}" Click="OnBrowseFolderClick" Tag="{Binding ElementName=HostFolderBox}"
+                                IsEnabled="{Binding CanBrowse}"
+                                ToolTip="Browse is available only for this computer. For a remote host, type the path on the host." />
+                        <TextBox x:Name="HostFolderBox" Text="{Binding Path, UpdateSourceTrigger=PropertyChanged}" />
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="If the folder is not on the host, it is made when you apply the change." />
+                </StackPanel>
+            </GroupBox>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- Hyper-V Settings: one on or off setting (NUMA Spanning and Enhanced Session Mode Policy). -->
+    <DataTemplate DataType="{x:Type h:HostTogglePageViewModel}">
+        <StackPanel>
+            <GroupBox Header="{Binding Title}" Style="{StaticResource Group}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding Note}" />
+                    <CheckBox Content="{Binding Label}" IsChecked="{Binding IsOn}" />
+                </StackPanel>
+            </GroupBox>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- Hyper-V Settings: Storage Migrations. -->
+    <DataTemplate DataType="{x:Type h:StorageMigrationsPageViewModel}">
+        <StackPanel>
+            <GroupBox Header="Storage migrations" Style="{StaticResource Group}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="Specify how many storage migrations can run at the same time. Other storage migrations wait in a queue." />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Simultaneous storage migrations:" Style="{StaticResource FieldLabel}" />
+                        <TextBox Width="60" Text="{Binding MaximumMigrations, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </StackPanel>
+            </GroupBox>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- Hyper-V Settings: Live Migrations, with the values of the Advanced Features page of Hyper-V Manager. -->
+    <DataTemplate DataType="{x:Type h:LiveMigrationsPageViewModel}">
+        <StackPanel>
+            <GroupBox Header="Live migrations" Style="{StaticResource Group}">
+                <StackPanel>
+                    <CheckBox Content="Enable incoming and outgoing live migrations" IsChecked="{Binding Enabled}" />
+                    <TextBlock Style="{StaticResource Note}" Text="A move of a virtual machine to a different host needs live migration on both hosts, also when the virtual machine is off." />
+                    <StackPanel Orientation="Horizontal" IsEnabled="{Binding Enabled}">
+                        <TextBlock Text="Simultaneous live migrations:" Style="{StaticResource FieldLabel}" />
+                        <TextBox Width="60" Text="{Binding MaximumMigrations, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                </StackPanel>
+            </GroupBox>
+
+            <GroupBox Header="Incoming live migrations" Style="{StaticResource Group}" IsEnabled="{Binding Enabled}">
+                <StackPanel>
+                    <RadioButton Content="Use any available network for live migration" IsChecked="{Binding UseAnyNetwork}" GroupName="LiveMigrationNetworks" />
+                    <RadioButton Content="Use these IP addresses for live migration:" IsChecked="{Binding UseSelectedNetworks}" GroupName="LiveMigrationNetworks" />
+                    <Grid Margin="20,4,0,0" IsEnabled="{Binding UseSelectedNetworks}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <ListBox Height="96" ItemsSource="{Binding Networks}" SelectedItem="{Binding SelectedNetwork}" BorderBrush="{DynamicResource BorderBrush}" />
+                        <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                            <Button Content="_Remove" Command="{Binding RemoveNetworkCommand}" MinWidth="80" Padding="8,2" Margin="0,0,0,4" />
+                            <Button Content="Move _Up" Command="{Binding MoveUpCommand}" MinWidth="80" Padding="8,2" Margin="0,0,0,4" />
+                            <Button Content="Move _Down" Command="{Binding MoveDownCommand}" MinWidth="80" Padding="8,2" />
+                        </StackPanel>
+                        <TextBox Grid.Row="1" Text="{Binding NewNetwork, UpdateSourceTrigger=PropertyChanged}" ToolTip="A subnet, for example 10.0.10.0/24, or one IP address." />
+                        <Button Grid.Row="1" Grid.Column="1" Content="_Add" Command="{Binding AddNetworkCommand}" MinWidth="80" Padding="8,2" Margin="6,3,0,3" />
+                        <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding NewNetworkError}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
+                                   Visibility="{Binding NewNetworkError, Converter={StaticResource NullToCollapsed}}" />
+                    </Grid>
+                    <TextBlock Style="{StaticResource Note}" Text="Hyper-V uses the networks in the order of the list. The first network has the highest priority." />
+                </StackPanel>
+            </GroupBox>
+
+            <GroupBox Header="Authentication protocol" Style="{StaticResource Group}" IsEnabled="{Binding Enabled}">
+                <StackPanel>
+                    <RadioButton Content="Use Credential Security Support Provider (CredSSP)" IsChecked="{Binding UseCredSsp}" GroupName="LiveMigrationAuthentication" />
+                    <TextBlock Style="{StaticResource Note}" Margin="20,0,0,6" Text="No more configuration is necessary, but you must start each move from a session on the source host." />
+                    <RadioButton Content="Use Kerberos" IsChecked="{Binding UseKerberos}" GroupName="LiveMigrationAuthentication" />
+                    <TextBlock Style="{StaticResource Note}" Margin="20,0,0,6" Text="You can start a move from a different computer, for example this one. Each host needs constrained delegation in Active Directory." />
+                </StackPanel>
+            </GroupBox>
+
+            <GroupBox Header="Performance options" Style="{StaticResource Group}" IsEnabled="{Binding Enabled}">
+                <StackPanel>
+                    <RadioButton Content="TCP/IP: copy the memory over a TCP/IP connection" IsChecked="{Binding UseTcpIp}" GroupName="LiveMigrationPerformance" />
+                    <RadioButton Content="Compression: compress the memory, then copy it over TCP/IP" IsChecked="{Binding UseCompression}" GroupName="LiveMigrationPerformance" />
+                    <RadioButton Content="SMB: copy the memory over SMB (SMB Direct and SMB Multichannel)" IsChecked="{Binding UseSmb}" GroupName="LiveMigrationPerformance" />
                 </StackPanel>
             </GroupBox>
         </StackPanel>

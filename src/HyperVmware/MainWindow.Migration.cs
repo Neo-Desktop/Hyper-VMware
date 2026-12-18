@@ -60,7 +60,8 @@ public partial class MainWindow
             vm,
             source.Connection.DisplayName,
             destinations,
-            preferredHost?.Connection.DisplayName);
+            preferredHost?.Connection.DisplayName,
+            new LiveMigrationSetup(this));
 
         string vmId = vm.Id;
         viewModel.Completed += async (_, _) =>
