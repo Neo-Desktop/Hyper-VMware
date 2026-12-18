@@ -108,6 +108,7 @@ The console bar has these controls:
 | Real size / Fit to window | Shows the display at its real size, or scales it to fit the tab. |
 | Full screen | Shows the console on the full screen. To go back, click the restore button on the bar at the top of the screen, or push Ctrl+Alt+Break. |
 | Reconnect | Connects the console again. This control shows only when the console is disconnected. |
+| State (right side) | Shows Connected, Connecting or Disconnected, with a colored dot. Hold the mouse on it to see the full status. |
 
 The console uses the same connection as the Hyper-V Virtual Machine Connection tool (VMConnect). If the Remote Desktop control is not on the computer (for example, on Server Core), the console shows a picture of the display each second. This picture is read-only. Demo mode also uses this picture console.
 

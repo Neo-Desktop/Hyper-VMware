@@ -8,6 +8,7 @@
         xmlns:models="clr-namespace:HyperVmware.Models"
         xmlns:perf="clr-namespace:HyperVmware.Performance"
         xmlns:services="clr-namespace:HyperVmware.Services"
+        xmlns:consoles="clr-namespace:HyperVmware.Consoles"
         Title="{Binding HostName, StringFormat={}{0} - Hyper-VMware}"
         Width="1280" Height="800" MinWidth="900" MinHeight="560"
         Background="{DynamicResource FrameBrush}"
@@ -291,33 +292,61 @@
             <!-- The live console. The tab shows it when the virtual machine runs, as VMware Workstation does. -->
             <DockPanel Visibility="{Binding IsConsoleVisible, Converter={StaticResource BoolToVisibility}}" Background="{DynamicResource ConsoleBrush}">
                 <Border DockPanel.Dock="Top" Background="{DynamicResource FrameBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="6,3">
+                    <!-- The right side comes first, so that the state always shows. The buttons show only their icons when the bar is narrow. -->
                     <DockPanel>
-                        <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Command="{Binding Console.ReconnectCommand}"
+                                Visibility="{Binding Console.IsDisconnected, Converter={StaticResource BoolToVisibility}}" ToolTip="Connect to the console again">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" FontSize="13" Margin="0,0,5,0" />
+                                <TextBlock Text="Reconnect" />
+                            </StackPanel>
+                        </Button>
+                        <!-- The short state. The tooltip has the full status, and messages show in boxes at the bottom right of the console. -->
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="12,0,6,0" Background="Transparent"
+                                    ToolTip="{Binding Console.StatusText}">
+                            <Ellipse Width="8" Height="8" Margin="0,0,6,0" VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="{DynamicResource SubtleTextBrush}" />
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Console.State}" Value="{x:Static consoles:ConsoleState.Connected}">
+                                                <Setter Property="Fill" Value="{DynamicResource SuccessBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Console.State}" Value="{x:Static consoles:ConsoleState.Connecting}">
+                                                <Setter Property="Fill" Value="{DynamicResource WarningBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="{Binding Console.StateText}" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" ClipToBounds="True">
                             <Button Style="{StaticResource ToolButton}" Command="{Binding ShowSummaryCommand}" ToolTip="Show the summary page">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" FontSize="13" Margin="0,0,5,0" />
-                                    <TextBlock Text="Summary" />
+                                    <TextBlock Text="Summary" Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource WidthAtLeast}, ConverterParameter=700}" />
                                 </StackPanel>
                             </Button>
                             <Rectangle Width="1" Margin="6,3" Fill="{DynamicResource BorderBrush}" />
                             <Button Style="{StaticResource ToolButton}" Command="{Binding Console.CtrlAltDelCommand}" ToolTip="Send Ctrl+Alt+Del to the guest">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE765;" FontSize="13" Margin="0,0,5,0" />
-                                    <TextBlock Text="Ctrl+Alt+Del" />
+                                    <TextBlock Text="Ctrl+Alt+Del" Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource WidthAtLeast}, ConverterParameter=700}" />
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource ToolButton}" Command="{x:Static local:MainWindow.TypeClipboardTextCommand}"
                                     ToolTip="Type the text of the clipboard in the guest, as keystrokes">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE77F;" FontSize="13" Margin="0,0,5,0" />
-                                    <TextBlock Text="Type clipboard" />
+                                    <TextBlock Text="Type clipboard" Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource WidthAtLeast}, ConverterParameter=1150}" />
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource ToolButton}" Command="{Binding Console.ToggleEnhancedSessionCommand}"
                                     ToolTip="Switch between a basic session and an enhanced session (shared clipboard, drives, printers, sound and any resolution)">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE7F8;" FontSize="13" Margin="0,0,5,0" />
-                                    <TextBlock>
+                                    <TextBlock Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource WidthAtLeast}, ConverterParameter=1150}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Text" Value="Basic session" />
@@ -334,7 +363,7 @@
                             <Button Style="{StaticResource ToolButton}" Command="{Binding Console.ToggleStretchCommand}" ToolTip="Fit the display to the window, or show it at its real size">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE9A6;" FontSize="13" Margin="0,0,5,0" />
-                                    <TextBlock>
+                                    <TextBlock Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource WidthAtLeast}, ConverterParameter=1150}">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Text" Value="Real size" />
@@ -351,14 +380,14 @@
                             <Button Style="{StaticResource ToolButton}" Command="{Binding Console.FullScreenCommand}" ToolTip="Full screen (Ctrl+Alt+Enter)">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE740;" FontSize="13" Margin="0,0,5,0" />
-                                    <TextBlock Text="Full screen" />
+                                    <TextBlock Text="Full screen" Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource WidthAtLeast}, ConverterParameter=1150}" />
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource ToolButton}" Command="{Binding Console.MultiMonitorCommand}"
                                     ToolTip="Full screen on the monitors of the display layout. The guest gets one monitor for each host monitor.">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" FontSize="13" Margin="0,0,5,0" />
-                                    <TextBlock Text="Multiple monitors" />
+                                    <TextBlock Text="Multiple monitors" Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource WidthAtLeast}, ConverterParameter=1150}" />
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource ToolButton}" Command="{Binding Console.CycleMonitorsCommand}"
@@ -378,22 +407,17 @@
                                     ToolTip="Unity: show the programs of the guest as windows on your desktop (Ctrl+Shift+U)">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE8A7;" FontSize="13" Margin="0,0,5,0" />
-                                    <TextBlock Text="Unity" />
+                                    <TextBlock Text="Unity" Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource WidthAtLeast}, ConverterParameter=700}" />
                                 </StackPanel>
                             </Button>
                         </StackPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Command="{Binding Console.ReconnectCommand}"
-                                Visibility="{Binding Console.IsDisconnected, Converter={StaticResource BoolToVisibility}}" ToolTip="Connect to the console again">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" FontSize="13" Margin="0,0,5,0" />
-                                <TextBlock Text="Reconnect" />
-                            </StackPanel>
-                        </Button>
-                        <TextBlock Text="{Binding Console.StatusText}" Foreground="{DynamicResource SubtleTextBrush}"
-                                   VerticalAlignment="Center" HorizontalAlignment="Right" Margin="12,0" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
                 </Border>
-                <views:ConsoleViewHost Console="{Binding Console}" />
+                <Grid>
+                    <views:ConsoleViewHost Console="{Binding Console}" />
+                    <!-- Messages of the console, at the bottom right, as the information boxes of VMware Workstation. -->
+                    <views:ConsoleNoticeArea Notices="{Binding Console.Notices}" />
+                </Grid>
             </DockPanel>
 
             <!-- Unity mode. The guest windows are on the host desktop, so the tab shows a page, as VMware Workstation does. -->
@@ -821,11 +845,11 @@
             </StatusBarItem>
             <Separator Visibility="{Binding Sharing.TransferText, Converter={StaticResource NullToCollapsed}}" />
             <StatusBarItem Visibility="{Binding Sharing.TransferText, Converter={StaticResource NullToCollapsed}}">
-                <TextBlock Text="{Binding Sharing.TransferText}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Sharing.TransferText}" TextTrimming="CharacterEllipsis" views:TrimmedTextToolTip.IsEnabled="True" />
             </StatusBarItem>
             <Separator Visibility="{Binding ActivityText, Converter={StaticResource NullToCollapsed}}" />
             <StatusBarItem Visibility="{Binding ActivityText, Converter={StaticResource NullToCollapsed}}">
-                <TextBlock Text="{Binding ActivityText}" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding ActivityText}" TextTrimming="CharacterEllipsis" views:TrimmedTextToolTip.IsEnabled="True" />
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
                 <TextBlock Text="{Binding SummaryText}" Foreground="{DynamicResource SubtleTextBrush}" />
@@ -970,7 +994,7 @@
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Style="{StaticResource Icon}" Text="{Binding TabGlyph}" FontSize="13" Margin="0,0,6,0" Foreground="{DynamicResource AccentBrush}" />
-                                        <TextBlock Text="{Binding Header}" VerticalAlignment="Center" MaxWidth="180" TextTrimming="CharacterEllipsis" />
+                                        <TextBlock Text="{Binding Header}" VerticalAlignment="Center" MaxWidth="180" TextTrimming="CharacterEllipsis" views:TrimmedTextToolTip.IsEnabled="True" />
                                         <Button Style="{StaticResource ToolButton}" Padding="3" Margin="6,0,0,0"
                                                 Visibility="{Binding IsClosable, Converter={StaticResource BoolToVisibility}}"
                                                 Command="{Binding DataContext.CloseTabCommand, RelativeSource={RelativeSource AncestorType=TabControl}}"

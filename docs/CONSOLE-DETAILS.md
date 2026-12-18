@@ -13,6 +13,14 @@ This page gives the design of the console features in [CONSOLE.md](CONSOLE.md).
 
 `VmConsoleBase` owns the session settings (`SessionSettings`, `UseSessionSettings`, `ToggleEnhancedSessionCommand`). A subclass that supports enhanced sessions overrides `SupportsEnhancedSession` and `OnSessionSettingsChanged`. The picture console (`ThumbnailVmConsole`) does not support them, so the command is disabled for it.
 
+## Status and message boxes
+
+The console bar shows `VmConsoleBase.StateText` (one word) with a colored dot, and `StatusText` in its tooltip. The right-side items come first in the `DockPanel`, so that the buttons and not the state get less space. `WidthToVisibilityConverter` hides the button labels below 1150 pixels (secondary buttons) and 700 pixels (Summary, Ctrl+Alt+Del, Unity). Other text that can be cut off uses `TrimmedTextToolTip`, which shows the full text in a tooltip only when the text is cut off.
+
+`ConsoleNoticeList` keeps the messages of a console: newest first, one box for each text, at most 3 boxes. Information boxes close after 8 seconds. A new `ErrorText` adds an error box when the console is disconnected and a warning box when it is connected. A new connection removes the error boxes. Type Clipboard Text and Send Key show their results in these boxes, not in a message box.
+
+`ConsoleNoticeArea` shows the boxes in a `Popup`, because the Remote Desktop control is a child window that covers all WPF content in its area. The popup shows only while the main window is active and not minimized, and it moves with the window. The colors come from the palette brushes, so the boxes follow the light and dark themes.
+
 ## Local resources
 
 `ConsoleResources` holds the resources of an enhanced session. Its defaults are the defaults of VMConnect: clipboard, printers and smart cards on; drives and microphone off; sound on this computer.

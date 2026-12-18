@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Input;
+using HyperVmware.Displays;
 using HyperVmware.Models;
 using HyperVmware.Services;
 using HyperVmware.ViewModels;
@@ -68,7 +69,8 @@ public partial class MainWindow
 
         if (!await input.SendKeyComboAsync(vm.Id, combo))
         {
-            ShowTypeClipboardMessage(
+            ShowKeyboardMessage(
+                vm,
                 $"Cannot send {combo.Name} to \"{vm.Name}\". The host did not accept the keys.",
                 MessageBoxImage.Error);
         }
@@ -104,7 +106,8 @@ public partial class MainWindow
         GuestKeyboardText text = GuestKeyboardText.Plan(ReadClipboardText());
         if (text.IsEmpty)
         {
-            ShowTypeClipboardMessage(
+            ShowKeyboardMessage(
+                vm,
                 text.SkippedCount == 0
                     ? "The clipboard has no text. Copy some text, then try again."
                     : "The clipboard text has no characters that the guest keyboard can type. The keyboard types only ASCII characters.",
@@ -118,13 +121,15 @@ public partial class MainWindow
         {
             if (!await input.TypeTextAsync(vm.Id, text))
             {
-                ShowTypeClipboardMessage(
+                ShowKeyboardMessage(
+                    vm,
                     $"Cannot type the text in \"{vm.Name}\". The host did not accept the keys. Make sure that the virtual machine runs, then try again.",
                     MessageBoxImage.Error);
             }
             else if (text.SkippedCount > 0)
             {
-                ShowTypeClipboardMessage(
+                ShowKeyboardMessage(
+                    vm,
                     $"{text.SkippedCount} characters were not typed. The guest keyboard types only ASCII characters.",
                     MessageBoxImage.Information);
             }
@@ -154,10 +159,20 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Shows a message about a keyboard command.
+    /// Shows a message about a keyboard command. When the virtual machine has a console, the message shows in a box
+    /// at the bottom right of the console, as in VMware Workstation, and does not stop the work. Otherwise a message box shows.
     /// </summary>
+    /// <param name="vm">The virtual machine of the command.</param>
     /// <param name="message">The message.</param>
-    /// <param name="image">The icon.</param>
-    private void ShowTypeClipboardMessage(string message, MessageBoxImage image) =>
+    /// <param name="image">The icon: Error for an error, all other values for information.</param>
+    private void ShowKeyboardMessage(VmItemViewModel vm, string message, MessageBoxImage image)
+    {
+        if (vm.Console is { } console)
+        {
+            console.ShowNotice(message, image == MessageBoxImage.Error ? NoticeSeverity.Error : NoticeSeverity.Info);
+            return;
+        }
+
         MessageBox.Show(this, message, "Hyper-VMware", MessageBoxButton.OK, image);
+    }
 }
