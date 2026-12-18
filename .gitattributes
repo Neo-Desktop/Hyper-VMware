@@ -8,3 +8,6 @@ guest-additions/**/*.py   text eol=lf
 guest-additions/**/*.service text eol=lf
 guest-additions/**/*.openrc text eol=lf
 guest-additions/**/*.vbs  text eol=crlf
+
+# Test disk images are binary files.
+*.vmdk binary

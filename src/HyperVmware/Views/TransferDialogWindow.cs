@@ -78,12 +78,21 @@ public abstract class TransferDialogWindow : Window
     /// </summary>
     /// <param name="title">The dialog title.</param>
     /// <returns>The file, or null when the user cancels.</returns>
-    protected string? BrowseConfigurationFile(string title)
+    protected string? BrowseConfigurationFile(string title) =>
+        BrowseFile(title, "Hyper-V configuration (*.vmcx;*.xml)|*.vmcx;*.xml|All files (*.*)|*.*");
+
+    /// <summary>
+    /// Shows the open file dialog.
+    /// </summary>
+    /// <param name="title">The dialog title.</param>
+    /// <param name="filter">The file type filter, for example "Text (*.txt)|*.txt".</param>
+    /// <returns>The file, or null when the user cancels.</returns>
+    protected string? BrowseFile(string title, string filter)
     {
         var dialog = new OpenFileDialog
         {
             Title = title,
-            Filter = "Hyper-V configuration (*.vmcx;*.xml)|*.vmcx;*.xml|All files (*.*)|*.*",
+            Filter = filter,
             CheckFileExists = true,
         };
 

@@ -198,6 +198,13 @@
                                 <TextBlock Text="Import a&#x0a;Virtual Machine" TextAlignment="Center" Margin="0,12,0,0" />
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource HomeTile}" Click="OnImportForeignClick"
+                                ToolTip="Import a VMware virtual machine (.vmx), an OVF package (.ovf, .ova) or a VMware disk (.vmdk)">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8B5;" FontSize="40" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" />
+                                <TextBlock Text="Import VMware&#x0a;or OVF" TextAlignment="Center" Margin="0,12,0,0" />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource HomeTile}" Click="OnConnectClick">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE703;" FontSize="40" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" />
@@ -617,6 +624,7 @@
                 <MenuItem Header="_Remove Server from Library..." Click="OnHostRemoveClick" />
                 <Separator />
                 <MenuItem Header="_Import Virtual Machine..." Click="OnImportClick" />
+                <MenuItem Header="Import V_Mware or OVF Virtual Machine..." Click="OnImportForeignClick" />
                 <MenuItem Header="_Export Virtual Machine..." Click="OnExportClick" />
                 <Separator />
                 <MenuItem Header="E_xit" Click="OnExitClick" />
