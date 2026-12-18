@@ -255,7 +255,7 @@ During a state change (for example "Starting" or "Saving"), the commands are not
 
 ### 4.23 See the live performance and the IP addresses
 
-When a virtual machine is powered on, its summary page shows CPU, memory, disk and network graphs for the last 2 minutes. The "Virtual Machine Details" list shows the IP addresses and the operating system that the guest reports. The guest must have the data exchange integration service. For the details, see [PERFORMANCE.md](PERFORMANCE.md).
+When a virtual machine is powered on, its summary page shows CPU, memory, disk and network graphs for the last 2 minutes. The Home list also shows small CPU and memory graphs for each powered-on virtual machine. The "Virtual Machine Details" list shows the IP addresses and the operating system that the guest reports. The guest must have the data exchange integration service. For the details, see [PERFORMANCE.md](PERFORMANCE.md).
 
 ### 4.24 Save a picture of the guest screen
 

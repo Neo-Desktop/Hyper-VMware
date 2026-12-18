@@ -193,6 +193,27 @@
                             <GridViewColumn Header="CPUs" Width="50" DisplayMemberBinding="{Binding ProcessorText}" />
                             <GridViewColumn Header="Memory" Width="105" DisplayMemberBinding="{Binding MemoryText}" />
                             <GridViewColumn Header="Uptime" Width="85" DisplayMemberBinding="{Binding UptimeText}" />
+                            <!-- Live CPU and memory of a running virtual machine: a small graph of the last 2 minutes and the newest value. -->
+                            <GridViewColumn Header="CPU usage" Width="105">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}">
+                                            <views:PerformanceGraphView Graph="{Binding Performance.Cpu}" ShowGrid="False" Width="52" Height="16" />
+                                            <TextBlock Text="{Binding Performance.Cpu.PrimaryText}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn Header="Memory usage" Width="115">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}">
+                                            <views:PerformanceGraphView Graph="{Binding Performance.Memory}" ShowGrid="False" Width="52" Height="16" />
+                                            <TextBlock Text="{Binding Performance.Memory.PrimaryText}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
                             <GridViewColumn Header="Tags" Width="130" DisplayMemberBinding="{Binding TagsText}" />
                         </GridView>
                     </ListView.View>
