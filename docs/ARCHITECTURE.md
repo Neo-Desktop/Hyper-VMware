@@ -63,12 +63,13 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `src/HyperVmware/Preferences` | Preferences logic without WPF: `AppPreferences`, `PreferencesStore`, `Hotkeys`, `TrayPolicy` and `VmStateWatcher`. |
 | `src/HyperVmware/Services/Updates` | The update check without WPF: `AppVersion`, `ReleaseInfo`, `GitHubReleaseClient`, `UpdatePlanner`, `UpdateService`, `BuildInfo` and `ProjectLinks`. |
 | `src/HyperVmware/ViewModels/Preferences`, `src/HyperVmware/Views/Preferences` | The preferences dialog, the Software Updates dialog, the About box and the Keyboard Shortcuts dialog. `Views/TrayIcon.cs` is the notification area icon. |
-| `tests/HyperVmware.Preferences.Tests` | Unit tests for `Preferences` and `Services/Updates`. They run on Linux and Windows. |
+| `src/HyperVmware/Startup` | The start of the process: `StartupOptions` (the command line, without WPF), `ProcessElevation` (the start as administrator) and `SessionInstance` (one instance in each Windows session). |
+| `tests/HyperVmware.Preferences.Tests` | Unit tests for `Preferences`, `Services/Updates` and `Startup/StartupOptions`. They run on Linux and Windows. |
 | `tools/Screenshot` | A tool that renders the main window in demo mode to PNG files. Run it on Windows: `dotnet run --project tools/Screenshot -- <folder>`. |
 
 ## 3. Data flow
 
-1. `App` reads the command line. It makes a service factory: `DemoHyperVService` with `--demo`, otherwise `WmiHyperVService`.
+1. `App` reads the command line with `StartupOptions`. When an instance runs, `SessionInstance` tells it to show its window, and the new process closes. When the process is not elevated and `--no-elevate` and `--demo` are not given, `ProcessElevation` starts the application again as administrator, and the first process closes. Then `App` makes a service factory: `DemoHyperVService` with `--demo`, otherwise `WmiHyperVService`.
 2. `App` makes `MainViewModel` and `MainWindow`, then calls `MainViewModel.LoadHostsAsync`.
 3. `LoadHostsAsync` reads the saved host list, makes one `HostViewModel` for each host, and connects all of them at the same time.
 4. A `DispatcherTimer` calls `MainViewModel.RefreshAsync` each 5 seconds. It refreshes all hosts at the same time.
