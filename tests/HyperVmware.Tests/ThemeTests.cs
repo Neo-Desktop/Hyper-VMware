@@ -72,6 +72,11 @@ public sealed class ThemeTests
             ("AccentDarkBrush", "FrameBrush"),
             ("SelectionTextBrush", "SelectionBrush"),
             ("ErrorBrush", "ErrorBackBrush"),
+            ("TextBrush", "WarningBackBrush"),
+            ("TextBrush", "ItemHoverBrush"),
+            ("TextBrush", "ItemSelectedBrush"),
+            ("TextBrush", "ItemSelectedInactiveBrush"),
+            ("SubtleTextBrush", "ItemSelectedBrush"),
         };
 
         var failures = pairs
@@ -80,6 +85,65 @@ public sealed class ThemeTests
             .Select(p => $"{p.Text} on {p.Back}: {p.Ratio:F2}")
             .ToList();
         Assert.True(failures.Count == 0, $"{theme} palette has low contrast: " + string.Join(", ", failures));
+    }
+
+    /// <summary>
+    /// The system colors of the dark palette have enough contrast: the standard templates of tree items, data grid cells,
+    /// menus and tool tips put the system text color on the system background color.
+    /// </summary>
+    [Fact]
+    public void DarkSystemColorsHaveEnoughContrast()
+    {
+        Dictionary<string, string> colors = SystemColors(AppTheme.Dark);
+        var pairs = new (string Text, string Back)[]
+        {
+            ("WindowTextBrushKey", "WindowBrushKey"),
+            ("ControlTextBrushKey", "ControlBrushKey"),
+            ("HighlightTextBrushKey", "HighlightBrushKey"),
+            ("InactiveSelectionHighlightTextBrushKey", "InactiveSelectionHighlightBrushKey"),
+            ("MenuTextBrushKey", "MenuBrushKey"),
+            ("InfoTextBrushKey", "InfoBrushKey"),
+        };
+
+        var failures = pairs
+            .Select(p => (p.Text, p.Back, Ratio: Contrast(colors[p.Text], colors[p.Back])))
+            .Where(p => p.Ratio < 4.5)
+            .Select(p => $"{p.Text} on {p.Back}: {p.Ratio:F2}")
+            .ToList();
+        Assert.True(failures.Count == 0, "Dark system colors have low contrast: " + string.Join(", ", failures));
+    }
+
+    /// <summary>
+    /// The item styles of lists, drop-down lists and data grids set their backgrounds from the item palette keys,
+    /// so that no standard template paints a light background under light text.
+    /// </summary>
+    /// <param name="type">The item type.</param>
+    [Theory]
+    [InlineData("ListBoxItem")]
+    [InlineData("ListViewItem")]
+    [InlineData("ComboBoxItem")]
+    [InlineData("DataGridRow")]
+    [InlineData("DataGridCell")]
+    public void ItemStylesUseTheItemPalette(string type)
+    {
+        XElement root = XDocument.Load(SourceTree.AppFile("Themes/Controls.xaml")).Root!;
+        XElement style = root.Elements(Presentation + "Style")
+            .Single(s => s.Attribute(Xaml + "Key") is null && TypeName(s.Attribute("TargetType")!.Value) == type);
+
+        // Follow BasedOn to the base style, because the triggers can be there.
+        var chain = new List<XElement> { style };
+        while (chain[^1].Attribute("BasedOn")?.Value is { } basedOn && basedOn.StartsWith("{StaticResource ", StringComparison.Ordinal))
+        {
+            string key = basedOn[16..^1].Trim();
+            chain.Add(root.Elements(Presentation + "Style").Single(s => s.Attribute(Xaml + "Key")?.Value == key));
+        }
+
+        var backgrounds = chain.SelectMany(s => s.Descendants(Presentation + "Setter"))
+            .Where(s => s.Attribute("Property")?.Value == "Background")
+            .Select(s => s.Attribute("Value")?.Value ?? string.Empty)
+            .ToList();
+        Assert.NotEmpty(backgrounds);
+        Assert.All(backgrounds, b => Assert.True(b == "Transparent" || b.StartsWith("{DynamicResource Item", StringComparison.Ordinal), $"{type} sets the background {b}."));
     }
 
     /// <summary>
@@ -149,6 +213,18 @@ public sealed class ThemeTests
             .Select(e => (Key: e.Attribute(Xaml + "Key")!.Value, Color: e.Attribute("Color")!.Value))
             .Where(e => !e.Key.StartsWith('{'))
             .ToDictionary(e => e.Key, e => e.Color);
+
+    /// <summary>
+    /// Reads the Windows system colors that a palette file sets.
+    /// </summary>
+    /// <param name="theme">The theme of the palette.</param>
+    /// <returns>The colors by the name of the SystemColors key, for example "HighlightBrushKey".</returns>
+    private static Dictionary<string, string> SystemColors(AppTheme theme) =>
+        XDocument.Load(SourceTree.AppFile($"Themes/Colors.{theme}.xaml")).Root!
+            .Elements(Presentation + "SolidColorBrush")
+            .Select(e => (Key: e.Attribute(Xaml + "Key")!.Value, Color: e.Attribute("Color")!.Value))
+            .Where(e => e.Key.StartsWith("{x:Static SystemColors.", StringComparison.Ordinal))
+            .ToDictionary(e => e.Key["{x:Static SystemColors.".Length..^1], e => e.Color);
 
     /// <summary>
     /// Finds whether a style sets the Template property.
