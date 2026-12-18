@@ -52,6 +52,9 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `tests/HyperVmware.Display.Tests` | Unit tests for `src/HyperVmware/Displays`. They run on Linux and Windows. |
 | `docs` | Documentation. |
 | `tests/HyperVmware.Hosts.Tests` | Unit tests for the multi-host parts that do not need WPF. They run on Windows and Linux. |
+| `src/HyperVmware/Performance` | Platform-neutral performance logic: value history, graphs, scales, text formats and guest address list. See [PERFORMANCE.md](PERFORMANCE.md). |
+| `src/HyperVmware/Services/Performance` | `IVmPerformanceService`, `WmiVmPerformanceService` and `DemoVmPerformanceService`. |
+| `tests/HyperVmware.Performance.Tests` | Unit tests for `src/HyperVmware/Performance` and the demo performance service. They run on Linux and Windows. |
 | `bench/HyperVmware.Benchmarks` | Synthetic benchmarks. Not in the solution. |
 | `tools/Screenshot` | A tool that renders the main window in demo mode to PNG files. Run it on Windows: `dotnet run --project tools/Screenshot -- <folder>`. |
 
@@ -184,6 +187,7 @@ The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions C
 | `library-tests.yml` | Pull requests that change `src/HyperVmware/Library` or its tests, and each push to main | Runs the library unit tests on Linux. |
 | `hosts-tests.yml` | Pull requests that change the multi-host logic (`HostConnection`, `Services/Hosts`, `CollectionMerger`) or its tests, and each push to main | Runs the multi-host unit tests on Linux. |
 | `usb.yml` | Pull requests that change `src/HyperVmware.Usb` or its tests, and each push to main | Runs the USB unit tests on Linux. |
+| `performance-tests.yml` | Pull requests that change the performance logic (`Performance`, `Services/Performance`, `Models`) or its tests, and each push to main | Runs the performance unit tests on Linux. |
 | `all-tests.yml` | Called by `nightly.yml` and `release.yml` | Calls all the test workflows above, `hosts-tests.yml` included. |
 | `package.yml` | Called by `nightly.yml` and `release.yml`, pull requests that change the packaging, or by hand | Builds the application zip files and the Guest Additions ISO, and publishes them as a release. |
 | `nightly.yml` | Each day at 06:00 UTC when `main` has new commits, or by hand | Replaces the prerelease `nightly`. |
@@ -263,3 +267,11 @@ For the user procedures, the saved data and the benchmark results, see [REMOTE-H
 - `WmiVmPowerService` calls `Msvm_ComputerSystem.RequestStateChange` (2 = running, 3 = off, 6 = saved, 11 = reset). For a shut down of the guest, it calls `Msvm_ShutdownComponent.InitiateShutdown`.
 - `DemoVmPowerService` sets the new state in `DemoHyperVService`, so that demo mode shows the change at the next refresh.
 - `MainWindow.PowerCommand` is one routed command. Its parameter is the `VmPowerAction`. The toolbar, the VM > Power menu and the power link use it.
+
+## 18. Live performance and screen capture
+
+- `VmItemViewModel.Performance` (`VmPerformance`) has the CPU, memory, disk and network graphs and the guest data (IP addresses, guest operating system). It is cleared when the virtual machine stops.
+- `MainWindow.Performance.cs` reads one sample each 2 seconds for the running virtual machine of the open tab, through `App.GetPerformanceService`. Each host connection keeps one service.
+- `MainWindow.CaptureScreenCommand` reads the guest screen at its display resolution and writes a PNG file with `ScreenshotStore.WritePng`.
+
+For the procedures, the WMI sources and the measurements, see [PERFORMANCE.md](PERFORMANCE.md).
