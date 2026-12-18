@@ -6,7 +6,10 @@ using System.Windows.Threading;
 using HyperVmware;
 using HyperVmware.Library;
 using HyperVmware.Services;
+using HyperVmware.Services.Migration;
 using HyperVmware.ViewModels;
+using HyperVmware.ViewModels.Library;
+using HyperVmware.Views;
 
 namespace Screenshot;
 
@@ -74,8 +77,38 @@ public static class Program
         vm.Library.SearchText = "tag:windows -is:off";
         Pump();
         Render(window, Path.Combine(outDir, "library-search.png"));
+        vm.Library.SearchText = string.Empty;
+
+        // The Migrate dialog for a running virtual machine, with a second host connected.
+        VmItemViewModel ubuntu = vm.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu"));
+        var migrate = new MigrateDialogViewModel(
+            new DemoVmMigrationService(local.Connection, TimeSpan.Zero), ubuntu, local.Connection.DisplayName, new[] { "hv-lab-02" });
+        RenderDialog(new MigrateDialog(migrate), Path.Combine(outDir, "migrate.png"));
+
+        // The Team Settings dialog of the "Lab" team of the demo library.
+        string lab = local.Library.Library.FindFolderByPath("Lab")!;
+        var team = new TeamSettingsViewModel(
+            "Lab", local.Library.Library.GetGroupMembers(lab, local.VirtualMachines), local.Library.Library.GetTeam(lab));
+        RenderDialog(new TeamSettingsDialog(team), Path.Combine(outDir, "team-settings.png"));
 
         window.Close();
+    }
+
+    /// <summary>
+    /// Shows a dialog without a modal loop and out of view, renders it to a PNG file, then closes it.
+    /// </summary>
+    /// <param name="dialog">The dialog.</param>
+    /// <param name="path">The PNG file.</param>
+    private static void RenderDialog(Window dialog, string path)
+    {
+        dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+        dialog.Left = -20000;
+        dialog.Top = -20000;
+        dialog.ShowActivated = false;
+        dialog.Show();
+        Pump();
+        Render(dialog, path);
+        dialog.Close();
     }
 
     /// <summary>

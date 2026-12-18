@@ -1,11 +1,12 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using HyperVmware.Library;
+using HyperVmware.Models;
 
 namespace LibraryBenchmark;
 
 /// <summary>
-/// Measures the library layout, the search and the collection sync with a large synthetic host.
+/// Measures the library layout, the search, the collection sync and the team operations with a large synthetic host.
 /// </summary>
 public static class Program
 {
@@ -59,6 +60,17 @@ public static class Program
             CollectionSync.Apply(target, reversed);
             CollectionSync.Apply(target, vms);
         });
+
+        // A team on the top folder with the most members, with half of its members in the start order.
+        string teamFolder = folders.Where(f => library.FindFolder(f)!.ParentId is null)
+            .OrderByDescending(f => library.GetGroupMembers(f, vms).Count).First();
+        IReadOnlyList<Vm> members = library.GetGroupMembers(teamFolder, vms);
+        library.SetTeam(teamFolder, new LibraryTeam { StartOrder = members.Where((_, i) => i % 2 == 0).Reverse().Select(m => m.Id).ToList() });
+        Measure($"team members ({members.Count} of {vmCount})", () => library.GetGroupMembers(teamFolder, vms));
+        Measure("tag members (tag:prod)", () => library.GetTagMembers("prod", vms));
+        Measure($"team power plan ({members.Count} members)", () =>
+            TeamPower.Plan(members, m => m.StateKind == LibraryStateKind.On ? VmState.Running : VmState.Off, VmPowerAction.PowerOn, TimeSpan.FromSeconds(10)));
+        Measure("find folder by path", () => library.FindFolderByPath("Folder 0 / Folder 499"));
     }
 
     /// <summary>

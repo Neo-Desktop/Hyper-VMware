@@ -253,6 +253,23 @@ Power Off and Reset do not shut down the guest operating system. Unsaved data in
 
 During a state change (for example "Starting" or "Saving"), the commands are not available. The list refreshes after each command.
 
+### 4.23 Move a virtual machine to a different host or folder
+
+1. Connect to the source host and to the destination host.
+2. Select the virtual machine, then click VM > Manage > Migrate. You can also drag the virtual machine to the node of a different host in the library.
+3. Select the migration type: change the host and the storage, change the host only, or change the storage only.
+4. Select the destination host and type the destination folder. Click Check Compatibility to do a check first.
+5. Click Migrate.
+
+A running virtual machine moves while it runs (live migration). The library of the new host gets its tags and its folder. For the host requirements and the troubleshooting, see [MIGRATION.md](MIGRATION.md).
+
+### 4.24 Power on or power off a group of virtual machines (teams)
+
+- To power on or power off all the virtual machines of a folder, a host or a tag, right-click the node in the library and point to Power.
+- To make a team, right-click a folder, then click Team Settings. A team starts its members in a start order, with a delay between two starts. It stops them in the opposite order.
+
+For the procedures and the rules, see [TEAMS.md](TEAMS.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |

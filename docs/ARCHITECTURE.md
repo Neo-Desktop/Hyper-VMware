@@ -252,7 +252,7 @@ Rules:
 - When a read fails, the host keeps its virtual machines and its tabs, and goes to the Error state. When the retry wait is complete, the next refresh connects again.
 - `MainViewModel.ConnectAsync` adds a new host only when the connection is good. For a host that is in the list, it connects again with the new credentials. If that fails, the host keeps its old connection.
 - Each `VmItemViewModel` has a `Host`. A tab, a console and a dialog use the host of their virtual machine. For a command on a virtual machine, use `MainViewModel.ConnectionFor(vm)`, not `Connection`.
-- Folders and tags belong to one host. A virtual machine or a folder cannot move to the library of a different host.
+- Folders and tags belong to one host. A folder cannot move to the library of a different host. A virtual machine that is dropped on a different host opens the Migrate dialog (section 18). After the move, `VmLibrary.TransferEntry` gives its tags and folder path to the library of the new host.
 
 For the user procedures, the saved data and the benchmark results, see [REMOTE-HOSTS.md](REMOTE-HOSTS.md).
 
@@ -263,3 +263,14 @@ For the user procedures, the saved data and the benchmark results, see [REMOTE-H
 - `WmiVmPowerService` calls `Msvm_ComputerSystem.RequestStateChange` (2 = running, 3 = off, 6 = saved, 11 = reset). For a shut down of the guest, it calls `Msvm_ShutdownComponent.InitiateShutdown`.
 - `DemoVmPowerService` sets the new state in `DemoHyperVService`, so that demo mode shows the change at the next refresh.
 - `MainWindow.PowerCommand` is one routed command. Its parameter is the `VmPowerAction`. The toolbar, the VM > Power menu and the power link use it.
+
+## 18. Migration and teams
+
+- `VmMigrationRules` (in `Models/VmMigration.cs`) has the pure rules: the `VmMigrationMode` for each `VmState`, the checks of `VmMigrationOptions` and the new disk paths. `HostPaths` (in `Services/HostPaths.cs`) has the Windows path rules for paths on a host. `tests/HyperVmware.Migration.Tests` tests them on Linux and Windows.
+- `IVmMigrationService` (in `Services/Migration`) has `CheckAsync` and `MigrateAsync`. `VmMigrationServiceBase` extends `HostOperationServiceBase`: it checks the settings and sends the first and last progress values.
+- `WmiVmMigrationService` calls `Msvm_VirtualSystemMigrationService.MigrateVirtualSystemToHost` and `CheckVirtualSystemIsMigratableToHost`. `MigrationType` is the `VmMigrationScope` value (32768 = host, 32769 = storage, 32771 = host and storage). For a move of the storage, it changes the data roots of `Msvm_VirtualSystemSettingData` and the `HostResource` of each `Msvm_StorageAllocationSettingData`.
+- `DemoVmMigrationService` shows sample progress and calls `DemoHyperVService.Relocate`, so that demo mode shows the virtual machine on the new host.
+- `MigrateDialogViewModel` extends `OperationDialogViewModelBase`, as the Export, Import and Clone dialogs do.
+- Teams and group power use `LibraryTeam`, `VmLibrary.GetGroupMembers` and `TeamPower` in `src/HyperVmware/Library`. `TeamPower.RunAsync` calls `IVmPowerService` for each member. See [TEAMS.md](TEAMS.md#4-design).
+
+For the procedures, see [MIGRATION.md](MIGRATION.md) and [TEAMS.md](TEAMS.md).

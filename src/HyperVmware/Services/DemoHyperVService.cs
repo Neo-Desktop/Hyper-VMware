@@ -18,6 +18,9 @@ public sealed class DemoHyperVService : IHyperVService
     /// <summary>The power states that the demo power service set, by GUID. They replace the sample states.</summary>
     private static readonly Dictionary<string, VmState> States = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The virtual machines that the demo migration service moved, by GUID, with the key of their new host.</summary>
+    private static readonly Dictionary<string, (string HostKey, VirtualMachine Machine)> Relocated = new(StringComparer.OrdinalIgnoreCase);
+
     private static readonly DateTime Started = DateTime.UtcNow;
     private readonly HostConnection _connection;
 
@@ -68,6 +71,44 @@ public sealed class DemoHyperVService : IHyperVService
     }
 
     /// <summary>
+    /// Moves a sample virtual machine to a different demo host, so that the next read of each host shows the move.
+    /// </summary>
+    /// <param name="machine">The virtual machine, as the old host gave it.</param>
+    /// <param name="destinationHost">The name of the new host.</param>
+    public static void Relocate(VirtualMachine machine, string destinationHost)
+    {
+        lock (Relocated)
+        {
+            Relocated[machine.Id] = (HostConnection.KeyOf(destinationHost), machine);
+        }
+    }
+
+    /// <summary>
+    /// Applies the moves that <see cref="Relocate"/> made: removes the virtual machines that moved away from this host,
+    /// and adds the virtual machines that moved to this host.
+    /// </summary>
+    /// <param name="machines">The sample virtual machines of this host.</param>
+    /// <returns>The virtual machines that are on this host now, sorted by name.</returns>
+    private IReadOnlyList<VirtualMachine> WithRelocations(IReadOnlyList<VirtualMachine> machines)
+    {
+        lock (Relocated)
+        {
+            if (Relocated.Count == 0)
+            {
+                return machines;
+            }
+
+            string key = _connection.Key;
+            var ids = new HashSet<string>(machines.Select(m => m.Id), StringComparer.OrdinalIgnoreCase);
+            return machines
+                .Where(m => !Relocated.TryGetValue(m.Id, out var moved) || moved.HostKey == key)
+                .Concat(Relocated.Values.Where(r => r.HostKey == key && !ids.Contains(r.Machine.Id)).Select(r => r.Machine))
+                .OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+        }
+    }
+
+    /// <summary>
     /// Applies the power states that <see cref="SetState"/> set. A virtual machine that is not running has no uptime.
     /// </summary>
     /// <param name="machines">The sample virtual machines.</param>
@@ -114,7 +155,7 @@ public sealed class DemoHyperVService : IHyperVService
         TimeSpan elapsed = DateTime.UtcNow - Started;
         if (!_connection.IsLocal)
         {
-            return Task.FromResult(WithStates(RemoteSamples(HostDisplayName, elapsed)));
+            return Task.FromResult(WithStates(WithRelocations(RemoteSamples(HostDisplayName, elapsed))));
         }
 
         IReadOnlyList<VirtualMachine> list = new[]
@@ -136,7 +177,7 @@ public sealed class DemoHyperVService : IHyperVService
             }
         }
 
-        return Task.FromResult(WithStates(list));
+        return Task.FromResult(WithStates(WithRelocations(list)));
     }
 
     /// <summary>
