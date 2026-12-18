@@ -15,6 +15,9 @@ public sealed class DemoHyperVService : IHyperVService
     /// <summary>The virtual machines that the New Virtual Machine wizard made in demo mode, by GUID.</summary>
     private static readonly Dictionary<string, VirtualMachine> Added = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The power states that the demo power service set, by GUID. They replace the sample states.</summary>
+    private static readonly Dictionary<string, VmState> States = new(StringComparer.OrdinalIgnoreCase);
+
     private static readonly DateTime Started = DateTime.UtcNow;
     private readonly HostConnection _connection;
 
@@ -51,6 +54,41 @@ public sealed class DemoHyperVService : IHyperVService
         }
     }
 
+    /// <summary>
+    /// Sets the power state of a sample virtual machine, so that the next read gives the new state.
+    /// </summary>
+    /// <param name="id">The GUID.</param>
+    /// <param name="state">The new power state.</param>
+    public static void SetState(string id, VmState state)
+    {
+        lock (States)
+        {
+            States[id] = state;
+        }
+    }
+
+    /// <summary>
+    /// Applies the power states that <see cref="SetState"/> set. A virtual machine that is not running has no uptime.
+    /// </summary>
+    /// <param name="machines">The sample virtual machines.</param>
+    /// <returns>The virtual machines with their current power states.</returns>
+    private static IReadOnlyList<VirtualMachine> WithStates(IReadOnlyList<VirtualMachine> machines)
+    {
+        lock (States)
+        {
+            if (States.Count == 0)
+            {
+                return machines;
+            }
+
+            return machines
+                .Select(m => States.TryGetValue(m.Id, out VmState state) && state != m.State
+                    ? m with { State = state, Uptime = TimeSpan.Zero }
+                    : m)
+                .ToList();
+        }
+    }
+
     /// <inheritdoc />
     public string HostDisplayName => _connection.IsLocal ? "demo-host" : _connection.DisplayName;
 
@@ -76,7 +114,7 @@ public sealed class DemoHyperVService : IHyperVService
         TimeSpan elapsed = DateTime.UtcNow - Started;
         if (!_connection.IsLocal)
         {
-            return Task.FromResult(RemoteSamples(HostDisplayName, elapsed));
+            return Task.FromResult(WithStates(RemoteSamples(HostDisplayName, elapsed)));
         }
 
         IReadOnlyList<VirtualMachine> list = new[]
@@ -98,7 +136,7 @@ public sealed class DemoHyperVService : IHyperVService
             }
         }
 
-        return Task.FromResult(list);
+        return Task.FromResult(WithStates(list));
     }
 
     /// <summary>

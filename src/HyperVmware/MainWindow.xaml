@@ -5,6 +5,7 @@
         xmlns:lib="clr-namespace:HyperVmware.ViewModels.Library"
         xmlns:views="clr-namespace:HyperVmware.Views"
         xmlns:local="clr-namespace:HyperVmware"
+        xmlns:models="clr-namespace:HyperVmware.Models"
         Title="{Binding HostName, StringFormat={}{0} - Hyper-VMware}"
         Width="1280" Height="800" MinWidth="900" MinHeight="560"
         Background="{StaticResource FrameBrush}"
@@ -16,6 +17,7 @@
         <CommandBinding Command="{x:Static local:MainWindow.TakeSnapshotCommand}" Executed="OnTakeSnapshotExecuted" CanExecute="OnSnapshotCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.RevertSnapshotCommand}" Executed="OnRevertSnapshotExecuted" CanExecute="OnSnapshotCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.SnapshotManagerCommand}" Executed="OnSnapshotManagerExecuted" CanExecute="OnSnapshotCommandCanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.PowerCommand}" Executed="OnPowerCommandExecuted" CanExecute="OnPowerCommandCanExecute" />
         <CommandBinding Command="New" Executed="OnNewVmExecuted" />
     </Window.CommandBindings>
 
@@ -293,7 +295,7 @@
 
                     <!-- Left column: actions, devices, description. -->
                     <StackPanel Grid.Row="1" Grid.Column="0">
-                        <Button Style="{StaticResource LinkButton}" IsEnabled="False" ToolTip="Power control comes in a later version">
+                        <Button Style="{StaticResource LinkButton}" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{Binding PowerAction}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="{Binding PowerActionGlyph}" Margin="0,0,8,0">
                                     <TextBlock.Style>
@@ -526,7 +528,14 @@
                 </MenuItem>
                 <MenuItem Header="Edit _Tags..." Command="{Binding Library.EditTagsCommand}" CommandParameter="{Binding SelectedVm}" />
                 <Separator />
-                <MenuItem Header="_Power" IsEnabled="False" />
+                <MenuItem Header="_Power">
+                    <MenuItem Header="Power _On" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.PowerOn}" />
+                    <MenuItem Header="_Shut Down Guest" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.ShutDown}" />
+                    <MenuItem Header="S_uspend" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Suspend}" />
+                    <Separator />
+                    <MenuItem Header="Power O_ff" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.PowerOff}" />
+                    <MenuItem Header="_Reset" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Reset}" />
+                </MenuItem>
                 <MenuItem Header="_Snapshot">
                     <MenuItem Header="_Take Snapshot..." Command="{x:Static local:MainWindow.TakeSnapshotCommand}" />
                     <MenuItem Header="_Revert to Snapshot" Command="{x:Static local:MainWindow.RevertSnapshotCommand}" />
@@ -551,16 +560,16 @@
         <!-- Toolbar. -->
         <Border DockPanel.Dock="Top" Background="{StaticResource FrameBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="6,2,6,4">
             <StackPanel Orientation="Horizontal">
-                <Button Style="{StaticResource ToolButton}" IsEnabled="False" ToolTip="Power on (not available yet)">
+                <Button Style="{StaticResource ToolButton}" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.PowerOn}" ToolTip="Power on or resume this virtual machine">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" Foreground="#3C8D2F" />
                 </Button>
-                <Button Style="{StaticResource ToolButton}" IsEnabled="False" ToolTip="Suspend (not available yet)">
+                <Button Style="{StaticResource ToolButton}" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Suspend}" ToolTip="Suspend this virtual machine">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE769;" Foreground="#E09A00" />
                 </Button>
-                <Button Style="{StaticResource ToolButton}" IsEnabled="False" ToolTip="Power off (not available yet)">
+                <Button Style="{StaticResource ToolButton}" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.PowerOff}" ToolTip="Power off this virtual machine">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE71A;" Foreground="#C21D00" />
                 </Button>
-                <Button Style="{StaticResource ToolButton}" IsEnabled="False" ToolTip="Restart (not available yet)">
+                <Button Style="{StaticResource ToolButton}" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Reset}" ToolTip="Reset this virtual machine">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE777;" />
                 </Button>
                 <Rectangle Width="1" Margin="6,4" Fill="{StaticResource BorderBrush}" />

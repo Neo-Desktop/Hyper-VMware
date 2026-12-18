@@ -76,7 +76,7 @@ The first link on the tab shows the power action for the current state:
 | Suspended (saved) or paused | Resume this virtual machine |
 | Powered off | Power on this virtual machine |
 
-The link is not available in this version.
+Click the link to do the action. See section 4.22.
 
 ### 4.3 See the screenshot of a suspended virtual machine
 
@@ -237,6 +237,22 @@ For the procedures and the limits, see [SNAPSHOTS.md](SNAPSHOTS.md).
 
 A linked clone is fast and small, but it needs the source and its snapshot. A full clone is a complete copy. For the procedure, the rules for linked clones and the limits, see [CLONE.md](CLONE.md).
 
+### 4.22 Power on, suspend or power off a virtual machine
+
+Use the toolbar, the VM > Power menu or the power link on the virtual machine tab. The command applies to the virtual machine of the open tab. On the Home tab, it applies to the selected virtual machine.
+
+| Command | Toolbar | Function | Available when the virtual machine is |
+|---|---|---|---|
+| Power On | Green play button | Starts the virtual machine. From the suspended or paused state, it resumes the virtual machine. | Powered off, suspended or paused |
+| Shut Down Guest | - | Asks the guest operating system to shut down. The guest must have the shutdown integration service. | Powered on |
+| Suspend | Orange pause button | Saves the state of the virtual machine to disk and stops it (Hyper-V: Save). | Powered on or paused |
+| Power Off | Red stop button | Stops the virtual machine immediately (Hyper-V: Turn Off). | Powered on or paused |
+| Reset | Restart button | Restarts the virtual machine immediately (Hyper-V: Reset). | Powered on |
+
+Power Off and Reset do not shut down the guest operating system. Unsaved data in the guest is lost. The application asks you to confirm these commands.
+
+During a state change (for example "Starting" or "Saving"), the commands are not available. The list refreshes after each command.
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |
@@ -245,9 +261,9 @@ A linked clone is fast and small, but it needs the source and its snapshot. A fu
 | "Access to Hyper-V on ... is denied." | Your account does not have Hyper-V permissions. | Start the application as administrator, or add your account to the "Hyper-V Administrators" group. Then sign out and sign in again. |
 | "... The next try is in ..." | A host that was connected is not available now. | The application tries again automatically. The wait doubles after each failure, to a maximum of 5 minutes. Push F5 to try immediately. |
 | "Cannot connect to Hyper-V on ..." | The network, the firewall or the credentials are not correct. | Make sure that the host is on. Make sure that the firewall lets WMI (DCOM) through. Make sure that the user name and password are correct. |
+| "The guest operating system does not answer shut down requests." | The shutdown integration service is off, or the guest does not have it. | Turn on the service in VM > Settings > Integration Services, or use Power Off. |
 
 ## 6. Limits of this version
 
-- Power control (power on, suspend, power off, restart) is not available.
 - Import with copy does not copy a virtual machine that has snapshots. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 - The guest operating system name is not shown.
