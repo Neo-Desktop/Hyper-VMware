@@ -1,5 +1,6 @@
 using HyperVmware.Consoles;
 using HyperVmware.Displays;
+using HyperVmware.Models;
 using HyperVmware.Models.Settings;
 using HyperVmware.Services.Settings;
 using HyperVmware.ViewModels;
@@ -51,6 +52,45 @@ public sealed class ConsoleFeatureTests
         await service.ApplyAsync(stored, RemovableDevices.WithDvdMedia(stored, dvd.Id, string.Empty));
         stored = await service.GetSettingsAsync(TestData.Gen2Running.Id);
         Assert.Equal(string.Empty, stored.Drives.Single(d => d.Id == dvd.Id).MediaPath);
+    }
+
+    /// <summary>
+    /// The floppy entry inserts, creates and ejects a virtual floppy disk while the virtual machine runs.
+    /// Only the floppy drive changes.
+    /// </summary>
+    /// <returns>A task that completes when the test is done.</returns>
+    [Fact]
+    public async Task FloppyInsertCreateAndEject()
+    {
+        DemoVmSettingsService service = TestData.Service();
+        VmHardwareSettings original = await service.GetSettingsAsync(TestData.Gen1Off.Id) with { State = VmState.Running };
+        Assert.Equal("Floppy: Empty", RemovableDevices.FloppyText(original.Floppy!));
+
+        VmHardwareSettings created = RemovableDevices.WithFloppyMedia(original, @" D:\Floppy\new.vfd ", createNew: true);
+        VmSettingsChangePlan plan = VmSettingsChangePlan.Create(original, created);
+        Assert.True(plan.ChangedFloppy!.Value.New.CreateNew);
+        Assert.Equal(@"D:\Floppy\new.vfd", plan.ChangedFloppy.Value.New.MediaPath);
+        Assert.Empty(plan.ChangedDrives);
+
+        await service.ApplyAsync(original, created);
+        VmHardwareSettings stored = await service.GetSettingsAsync(TestData.Gen1Off.Id);
+        Assert.Equal("Floppy: new.vfd", RemovableDevices.FloppyText(stored.Floppy!));
+        Assert.False(stored.Floppy!.CreateNew);
+
+        VmHardwareSettings ejected = RemovableDevices.WithFloppyMedia(stored, string.Empty, createNew: true);
+        Assert.False(ejected.Floppy!.CreateNew);
+        await service.ApplyAsync(stored, ejected);
+        Assert.Equal(string.Empty, (await service.GetSettingsAsync(TestData.Gen1Off.Id)).Floppy!.MediaPath);
+    }
+
+    /// <summary>
+    /// A generation 2 virtual machine has no floppy drive, so the floppy change is refused.
+    /// </summary>
+    [Fact]
+    public void FloppyNeedsGeneration1()
+    {
+        VmHardwareSettings gen2 = TestData.Settings(TestData.Gen2Off);
+        Assert.Throws<ArgumentException>(() => RemovableDevices.WithFloppyMedia(gen2, @"D:\a.vfd"));
     }
 
     /// <summary>

@@ -10,7 +10,7 @@ using Microsoft.Win32;
 namespace HyperVmware;
 
 /// <summary>
-/// The part of <see cref="MainWindow"/> that gives the VM > Removable Devices menu: insert or eject a disc image,
+/// The part of <see cref="MainWindow"/> that gives the VM > Removable Devices menu: insert or eject a disc image or a floppy disk,
 /// connect or disconnect a network adapter, and open the USB devices window. This is the Media menu of
 /// Virtual Machine Connection and the Removable Devices menu of VMware Workstation.
 /// </summary>
@@ -18,6 +18,13 @@ public partial class MainWindow
 {
     /// <summary>The menu header of the Removable Devices menu while it reads the settings.</summary>
     private const string RemovableLoadingText = "Reading the devices...";
+
+    /// <summary>The file dialog values for an ISO file.</summary>
+    private static readonly MediaFileKind IsoFile = new("Insert Disc Image", "the ISO file", "Disc images (*.iso)|*.iso|All files (*.*)|*.*", ".iso");
+
+    /// <summary>The file dialog values for a virtual floppy disk.</summary>
+    private static readonly MediaFileKind FloppyFile = new(
+        "Insert Floppy Image", "the virtual floppy disk (.vfd) file", "Virtual floppy disks (*.vfd)|*.vfd|All files (*.*)|*.*", FloppyDriveSettings.Extension);
 
     /// <summary>
     /// Fills the Removable Devices menu with the DVD drives and the network adapters of the virtual machine.
@@ -57,6 +64,11 @@ public partial class MainWindow
         foreach (DriveSettings drive in RemovableDevices.DvdDrives(settings))
         {
             menu.Items.Add(DvdMenu(target, settings, drive));
+        }
+
+        if (settings.Floppy is { } floppy)
+        {
+            menu.Items.Add(FloppyMenu(target, settings, floppy));
         }
 
         if (menu.Items.Count > 0 && settings.NetworkAdapters.Count > 0)
@@ -101,7 +113,7 @@ public partial class MainWindow
         var insert = new MenuItem { Header = "_Insert Disc Image..." };
         insert.Click += async (_, _) =>
         {
-            if (AskIsoPath(settings.HostIsLocal, drive.MediaPath) is { } path)
+            if (AskMediaPath(IsoFile, settings.HostIsLocal, drive.MediaPath, newFile: false) is { } path)
             {
                 await ApplyRemovableAsync(target, settings, RemovableDevices.WithDvdMedia(settings, drive.Id, path));
             }
@@ -112,6 +124,44 @@ public partial class MainWindow
             await ApplyRemovableAsync(target, settings, RemovableDevices.WithDvdMedia(settings, drive.Id, string.Empty));
 
         menu.Items.Add(insert);
+        menu.Items.Add(eject);
+        return menu;
+    }
+
+    /// <summary>
+    /// Makes the submenu of the floppy drive: Insert Floppy Image, Create Blank Floppy Image and Eject.
+    /// </summary>
+    /// <param name="target">The virtual machine and its settings service.</param>
+    /// <param name="settings">The current settings.</param>
+    /// <param name="drive">The floppy drive.</param>
+    /// <returns>The submenu.</returns>
+    private MenuItem FloppyMenu(RemovableTargetInfo target, VmHardwareSettings settings, FloppyDriveSettings drive)
+    {
+        var menu = new MenuItem { Header = RemovableDevices.FloppyText(drive) };
+        var insert = new MenuItem { Header = "_Insert Floppy Image..." };
+        insert.Click += async (_, _) =>
+        {
+            if (AskMediaPath(FloppyFile, settings.HostIsLocal, drive.MediaPath, newFile: false) is { } path)
+            {
+                await ApplyRemovableAsync(target, settings, RemovableDevices.WithFloppyMedia(settings, path));
+            }
+        };
+
+        var create = new MenuItem { Header = "_Create Blank Floppy Image..." };
+        create.Click += async (_, _) =>
+        {
+            if (AskMediaPath(FloppyFile with { Title = "Create Blank Floppy Image" }, settings.HostIsLocal, string.Empty, newFile: true) is { } path)
+            {
+                await ApplyRemovableAsync(target, settings, RemovableDevices.WithFloppyMedia(settings, path, createNew: true));
+            }
+        };
+
+        var eject = new MenuItem { Header = "_Eject", IsEnabled = drive.MediaPath.Length > 0 };
+        eject.Click += async (_, _) =>
+            await ApplyRemovableAsync(target, settings, RemovableDevices.WithFloppyMedia(settings, string.Empty));
+
+        menu.Items.Add(insert);
+        menu.Items.Add(create);
         menu.Items.Add(eject);
         return menu;
     }
@@ -151,27 +201,28 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Asks for the path of an ISO file. For this computer, the Windows file dialog opens. For a remote host,
-    /// the user types the path on the host, because the file dialog shows only the files of this computer.
+    /// Asks for the path of a media file (ISO or floppy disk). For this computer, the Windows file dialog opens.
+    /// For a remote host, the user types the path on the host, because the file dialog shows only the files of this computer.
     /// </summary>
+    /// <param name="kind">The title, the file type and the dialog filter.</param>
     /// <param name="hostIsLocal">True when the host is this computer.</param>
     /// <param name="current">The current path, or empty.</param>
+    /// <param name="newFile">True to select a name for a new file. Then the save dialog opens.</param>
     /// <returns>The path, or null when the user cancels.</returns>
-    private string? AskIsoPath(bool hostIsLocal, string current)
+    private string? AskMediaPath(MediaFileKind kind, bool hostIsLocal, string current, bool newFile)
     {
         if (!hostIsLocal)
         {
-            var prompt = new TextPromptDialog("Insert Disc Image", "Type the path of the ISO file on the host:", current) { Owner = this };
+            var prompt = new TextPromptDialog(kind.Title, $"Type the path of {kind.FileText} on the host:", current) { Owner = this };
             return prompt.ShowDialog() == true && !string.IsNullOrWhiteSpace(prompt.Text) ? prompt.Text.Trim() : null;
         }
 
-        var dialog = new OpenFileDialog
-        {
-            Title = "Insert Disc Image",
-            Filter = "Disc images (*.iso)|*.iso|All files (*.*)|*.*",
-            CheckFileExists = true,
-            FileName = current,
-        };
+        FileDialog dialog = newFile
+            ? new SaveFileDialog { DefaultExt = kind.Extension, OverwritePrompt = false }
+            : new OpenFileDialog { CheckFileExists = true };
+        dialog.Title = kind.Title;
+        dialog.Filter = kind.Filter;
+        dialog.FileName = current;
         return dialog.ShowDialog(this) == true ? dialog.FileName : null;
     }
 
@@ -212,4 +263,13 @@ public partial class MainWindow
     /// <param name="Vm">The virtual machine.</param>
     /// <param name="Service">The settings service.</param>
     private sealed record RemovableTargetInfo(VmItemViewModel Vm, IVmSettingsService Service);
+
+    /// <summary>
+    /// The values that the file dialog or the path prompt needs for one type of media file.
+    /// </summary>
+    /// <param name="Title">The dialog title.</param>
+    /// <param name="FileText">The name of the file type in the prompt, for example "the ISO file".</param>
+    /// <param name="Filter">The file dialog filter.</param>
+    /// <param name="Extension">The extension that the save dialog adds, for example ".vfd".</param>
+    private sealed record MediaFileKind(string Title, string FileText, string Filter, string Extension);
 }

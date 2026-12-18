@@ -115,7 +115,7 @@ The console bar also has these controls. For the details, see [Unity mode and mu
 
 Multiple monitors and Unity mode use an enhanced session. The guest must support enhanced sessions. Unity mode also needs the script `windows\enable-unity.ps1` of the Guest Additions in the guest.
 
-The VM menu also has Enhanced Session, Console Session Settings (resolution and local resources such as drives, printers, sound and smart cards), Send Key (for example Ctrl+Alt+F1), Type Clipboard Text and Removable Devices (insert or eject a disc image, connect or disconnect a network adapter). For the procedures, see [CONSOLE.md](CONSOLE.md).
+The VM menu also has Enhanced Session, Console Session Settings (resolution and local resources such as drives, printers, sound and smart cards), Send Key (for example Ctrl+Alt+F1), Type Clipboard Text and Removable Devices (insert or eject a disc image or a floppy disk, connect or disconnect a network adapter). For the procedures, see [CONSOLE.md](CONSOLE.md).
 
 ### 4.5 Connect to a console from another computer
 

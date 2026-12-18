@@ -204,23 +204,6 @@ public static class Program
     }
 
     /// <summary>
-    /// Shows a dialog without a modal loop and out of view, renders it to a PNG file, then closes it.
-    /// </summary>
-    /// <param name="dialog">The dialog.</param>
-    /// <param name="path">The PNG file.</param>
-    private static void RenderDialog(Window dialog, string path)
-    {
-        dialog.WindowStartupLocation = WindowStartupLocation.Manual;
-        dialog.Left = -20000;
-        dialog.Top = -20000;
-        dialog.ShowActivated = false;
-        dialog.Show();
-        Pump();
-        Render(dialog, path);
-        dialog.Close();
-    }
-
-    /// <summary>
     /// Renders the Hyper-V Replica dialogs with the demo replication data: the Replication dialog of the sample primary
     /// virtual machine, the Enable Replication settings of a virtual machine without replication, and the Replica Server
     /// Settings of this computer.
@@ -266,7 +249,7 @@ public static class Program
     }
 
     /// <summary>
-    /// Shows a dialog off screen, loads its data, renders it to a PNG file and closes it.
+    /// Shows a dialog without a modal loop and out of view, renders it to a PNG file, then closes it.
     /// </summary>
     /// <param name="dialog">The dialog.</param>
     /// <param name="load">Loads the data of the dialog.</param>
@@ -281,6 +264,23 @@ public static class Program
         dialog.Show();
         Pump();
         Wait(load());
+        Pump();
+        Render(dialog, path);
+        dialog.Close();
+    }
+
+    /// <summary>
+    /// Shows a dialog without a modal loop and out of view, renders it to a PNG file, then closes it.
+    /// </summary>
+    /// <param name="dialog">The dialog.</param>
+    /// <param name="path">The PNG file.</param>
+    private static void RenderDialog(Window dialog, string path)
+    {
+        dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+        dialog.Left = -20000;
+        dialog.Top = -20000;
+        dialog.ShowActivated = false;
+        dialog.Show();
         Pump();
         Render(dialog, path);
         dialog.Close();

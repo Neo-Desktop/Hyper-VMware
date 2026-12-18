@@ -51,7 +51,7 @@ public static class ImageMediaRules
     /// </summary>
     /// <param name="path">The path on the host.</param>
     /// <returns>The file name, or an empty text.</returns>
-    public static string FileName(string path) => path.Length == 0 ? string.Empty : path[(path.LastIndexOfAny(new[] { '\\', '/' }) + 1)..];
+    public static string FileName(string path) => Services.HostPaths.FileName(path);
 
     /// <summary>
     /// Gives the summary text of the drive, for example "Using file setup.iso" or "Empty".

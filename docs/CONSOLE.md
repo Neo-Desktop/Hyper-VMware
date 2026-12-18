@@ -50,14 +50,17 @@ Click VM > Send Key, then click the combination. Use this for key combinations t
 - Print Screen and Alt+Print Screen
 - Windows Logo Key
 
-## Insert a disc image or connect a network adapter
+## Insert a disc image or a floppy disk, or connect a network adapter
 
-Click VM > Removable Devices. The menu shows the DVD drives and the network adapters of the virtual machine, with the current disc image or switch.
+Click VM > Removable Devices. The menu shows the DVD drives, the floppy drive (generation 1 only) and the network adapters of the virtual machine, with the current disc image, floppy disk or switch.
 
 | Item | Command | Function |
 |---|---|---|
 | CD/DVD | Insert Disc Image | Puts an ISO file in the drive. For a remote host, type the path of the file on the host. |
 | CD/DVD | Eject | Removes the disc image. |
+| Floppy | Insert Floppy Image | Puts a virtual floppy disk (.vfd file) in the drive. |
+| Floppy | Create Blank Floppy Image | Makes a new blank 1.44 MB .vfd file on the host and puts it in the drive. Format the disk in the guest. The path must be a new file. |
+| Floppy | Eject | Removes the floppy disk. |
 | Network adapter | Connect to (switch) | Connects the adapter to the switch. |
 | Network adapter | Disconnect | Disconnects the adapter from all switches. |
 | USB Devices | - | Opens the USB devices window. See [USB-PASSTHROUGH.md](USB-PASSTHROUGH.md). |
