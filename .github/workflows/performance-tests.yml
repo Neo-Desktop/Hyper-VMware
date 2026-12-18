@@ -15,6 +15,7 @@ on:
       - src/HyperVmware/ViewModels/ObservableObject.cs
       - src/HyperVmware/Services/ServiceGuard.cs
       - src/HyperVmware/Services/IHyperVService.cs
+      - src/HyperVmware/Services/HyperVServiceException.cs
       - src/HyperVmware/Models/**
       - tests/HyperVmware.Performance.Tests/**
       - .github/workflows/performance-tests.yml
