@@ -24,6 +24,13 @@ When the application starts, it connects to all the hosts in the library at the 
 |---|---|
 | `--demo` | Shows sample virtual machines. The application does not connect to Hyper-V. |
 | `--host NAME` | Adds the host NAME to the library, if it is not there, and connects to it. |
+| `--no-elevate` | Runs the application with your usual rights. Without this option, the application asks for administrator rights at startup. |
+
+The application asks for administrator rights at each start, because Hyper-V needs them. If you do not agree to the Windows prompt, the application starts without administrator rights. Then only members of the "Hyper-V Administrators" group can manage virtual machines on this computer. With `--demo`, the application does not ask for administrator rights.
+
+When the application already runs, a new start shows the window of the running application and does not show the prompt.
+
+Windows does not let you drag files from File Explorer to an application that runs as administrator. To drag files to a virtual machine, start the application with `--no-elevate`, as a member of the "Hyper-V Administrators" group.
 
 With `dotnet run`, put `--` before the options. Example: `dotnet run --project src/HyperVmware -- --demo`.
 

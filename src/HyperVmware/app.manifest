@@ -4,7 +4,11 @@
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">
-        <!-- Hyper-V WMI needs the user to be an administrator or a member of "Hyper-V Administrators". -->
+        <!--
+          Hyper-V WMI needs the user to be an administrator or a member of "Hyper-V Administrators".
+          The level stays asInvoker, so that the no-elevate command line option can work. Without that option, the application
+          starts itself again as administrator at startup (see Startup/ProcessElevation.cs).
+        -->
         <requestedExecutionLevel level="asInvoker" uiAccess="false" />
       </requestedPrivileges>
     </security>
