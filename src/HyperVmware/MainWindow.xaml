@@ -79,9 +79,9 @@
             <MenuItem Header="Edit _Tags..." Click="OnEditTagsClick" />
             <MenuItem Header="Re_name..." Command="{x:Static local:MainWindow.RenameVmCommand}" InputGestureText="F2" />
             <Separator />
-            <MenuItem Header="M_igrate..." Click="OnMigrateClick" />
             <MenuItem Header="M_anage">
                 <MenuItem Header="_Clone..." Click="OnCloneClick" />
+                <MenuItem Header="M_igrate..." Click="OnMigrateClick" />
                 <MenuItem Header="_Delete from Disk..." Command="{x:Static local:MainWindow.DeleteVmCommand}" InputGestureText="Del" />
             </MenuItem>
             <MenuItem Header="_Remote Console Access..." Click="OnRemoteAccessClick" />

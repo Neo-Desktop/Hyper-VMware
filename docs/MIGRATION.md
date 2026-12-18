@@ -30,7 +30,7 @@ When the storage moves, the configuration, the snapshots and the smart paging fi
 ### 3.1 Migrate a virtual machine
 
 1. Connect to the source host and to the destination host (File > Connect to Server). Both hosts must be connected.
-2. Select the virtual machine. Click VM > Manage > Migrate. You can also right-click the virtual machine and click Migrate.
+2. Select the virtual machine. Click VM > Manage > Migrate. You can also right-click the virtual machine and click Manage > Migrate.
 3. Select the migration type.
 4. Select the destination host, and type the destination folder. The folder is a path on the host that gets the files, for example `D:\Hyper-V\Web01`.
 5. Optional: Click Check Compatibility. The source host does a check of the move and does not change anything. The dialog shows the problems, for example a processor that is not compatible.

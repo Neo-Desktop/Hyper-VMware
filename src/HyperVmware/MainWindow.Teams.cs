@@ -106,7 +106,7 @@ public partial class MainWindow
                 return;
             }
 
-            var running = plan.Where(s => s.Run).Select(s => s.Member.Id).Where(_powerBusy.Add).ToList();
+            var running = plan.Where(s => s.Run).Select(s => s.Member.Id).Where(_vmBusy.Add).ToList();
             var service = App.GetPowerService(host.Connection);
             var progress = new Progress<TeamPowerProgress>(p =>
                 _viewModel.ActivityText = p.Text.Length == 0 ? null : $"{group.Name}: {p.Text}");
@@ -140,7 +140,7 @@ public partial class MainWindow
             {
                 foreach (string id in running)
                 {
-                    _powerBusy.Remove(id);
+                    _vmBusy.Remove(id);
                 }
             }
         }
