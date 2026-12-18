@@ -253,6 +253,14 @@ Power Off and Reset do not shut down the guest operating system. Unsaved data in
 
 During a state change (for example "Starting" or "Saving"), the commands are not available. The list refreshes after each command.
 
+### 4.23 See the live performance and the IP addresses
+
+When a virtual machine is powered on, its summary page shows CPU, memory, disk and network graphs for the last 2 minutes. The "Virtual Machine Details" list shows the IP addresses and the operating system that the guest reports. The guest must have the data exchange integration service. For the details, see [PERFORMANCE.md](PERFORMANCE.md).
+
+### 4.24 Save a picture of the guest screen
+
+Click VM > Capture Screen, or the camera button on the console bar. Then type a file name and click Save. The application writes a PNG file at the display resolution of the guest. For the details, see [PERFORMANCE.md](PERFORMANCE.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |
@@ -266,4 +274,3 @@ During a state change (for example "Starting" or "Saving"), the commands are not
 ## 6. Limits of this version
 
 - Import with copy does not copy a virtual machine that has snapshots. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
-- The guest operating system name is not shown.

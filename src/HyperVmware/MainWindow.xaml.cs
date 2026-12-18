@@ -35,6 +35,7 @@ public partial class MainWindow : Window
 
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
         Closing += (_, _) => viewModel.Shutdown();
+        StartPerformanceSampling();
 
         // Ctrl+D opens the settings, as in VMware Workstation.
         InputBindings.Add(new KeyBinding(new RelayCommand(_ => OpenVmSettings()), Key.D, ModifierKeys.Control));
