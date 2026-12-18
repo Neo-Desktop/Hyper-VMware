@@ -41,7 +41,7 @@ public partial class MainWindow
     /// <param name="e">The command data.</param>
     private void OnTypeClipboardTextCanExecute(object sender, CanExecuteRoutedEventArgs e)
     {
-        e.CanExecute = CanTypeInGuest();
+        e.CanExecute = CanTypeInGuest(e.OriginalSource);
     }
 
     /// <summary>
@@ -51,7 +51,7 @@ public partial class MainWindow
     /// <param name="e">The command data. The parameter is the key combination.</param>
     private void OnSendKeyCanExecute(object sender, CanExecuteRoutedEventArgs e)
     {
-        e.CanExecute = e.Parameter is GuestKeyCombo && CanTypeInGuest();
+        e.CanExecute = e.Parameter is GuestKeyCombo && CanTypeInGuest(e.OriginalSource);
     }
 
     /// <summary>
@@ -61,7 +61,7 @@ public partial class MainWindow
     /// <param name="e">The command data. The parameter is the key combination.</param>
     private async void OnSendKeyExecuted(object sender, ExecutedRoutedEventArgs e)
     {
-        if (e.Parameter is not GuestKeyCombo combo || SnapshotTarget() is not { Host.Input: { } input } vm)
+        if (e.Parameter is not GuestKeyCombo combo || TargetVm(e.OriginalSource) is not { Host.Input: { } input } vm)
         {
             return;
         }
@@ -78,13 +78,14 @@ public partial class MainWindow
     /// Gives true when the keyboard commands can type in the target virtual machine: it runs, it is not shielded,
     /// its host has an input service, and no clipboard text is being typed.
     /// </summary>
+    /// <param name="source">The source element of the command.</param>
     /// <returns>True when the keyboard commands can run.</returns>
-    private bool CanTypeInGuest()
+    private bool CanTypeInGuest(object? source)
     {
         // WPF asks during InitializeComponent, before the constructor sets the view model.
         return _viewModel is not null
             && !_typingClipboard
-            && SnapshotTarget() is { IsShielded: false, State: VmState.Running, Host.Input: not null };
+            && TargetVm(source) is { IsShielded: false, State: VmState.Running, Host.Input: not null };
     }
 
     /// <summary>
@@ -95,7 +96,7 @@ public partial class MainWindow
     /// <param name="e">Not used.</param>
     private async void OnTypeClipboardTextExecuted(object sender, ExecutedRoutedEventArgs e)
     {
-        if (SnapshotTarget() is not { Host.Input: { } input } vm)
+        if (TargetVm(e.OriginalSource) is not { Host.Input: { } input } vm)
         {
             return;
         }

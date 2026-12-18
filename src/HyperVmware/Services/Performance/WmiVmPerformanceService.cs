@@ -101,6 +101,90 @@ public sealed class WmiVmPerformanceService : VmPerformanceServiceBase
             return sample;
         }, cancellationToken);
 
+    /// <inheritdoc />
+    /// <remarks>One GetSummaryInformation call gives the values of all the virtual machines, so the cost does not grow with the list.</remarks>
+    protected override Task<IReadOnlyDictionary<string, VmPerformanceSample>> GetOverviewSamplesCoreAsync(string[] vmIds, CancellationToken cancellationToken) =>
+        Task.Run<IReadOnlyDictionary<string, VmPerformanceSample>>(() =>
+        {
+            ManagementScope scope = Scope();
+            FillSettingsPaths(scope, vmIds);
+            string[] paths = vmIds
+                .Select(id => _settingsPaths.TryGetValue(id, out string? path) ? path : null)
+                .OfType<string>()
+                .ToArray();
+            var result = new Dictionary<string, VmPerformanceSample>(StringComparer.Ordinal);
+            if (paths.Length == 0)
+            {
+                return result;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            ManagementObject service = ManagementService(scope);
+            using ManagementBaseObject input = service.GetMethodParameters("GetSummaryInformation");
+            input["SettingData"] = paths;
+            input["RequestedInformation"] = new[] { InfoProcessorLoad, InfoMemoryUsage };
+            using ManagementBaseObject output = service.InvokeMethod("GetSummaryInformation", input, null);
+            if (Convert.ToUInt32(output["ReturnValue"]) != 0 || output["SummaryInformation"] is not ManagementBaseObject[] items)
+            {
+                // The settings can change, for example after an import. Read the paths again next time.
+                _settingsPaths.Clear();
+                return result;
+            }
+
+            foreach (ManagementBaseObject info in items)
+            {
+                if (info["Name"] is string id && Guid.TryParse(id, out Guid guid))
+                {
+                    result[guid.ToString().ToUpperInvariant()] = new VmPerformanceSample
+                    {
+                        CpuPercent = info["ProcessorLoad"] is { } load ? Convert.ToDouble(load) : null,
+                        MemoryAssignedMB = info["MemoryUsage"] is { } memory ? Convert.ToDouble(memory) : null,
+                    };
+                }
+            }
+
+            return result;
+        }, cancellationToken);
+
+    /// <summary>
+    /// Reads the realized settings paths of the virtual machines that are not in the cache, with one query for all of them.
+    /// </summary>
+    /// <param name="scope">The virtualization scope.</param>
+    /// <param name="vmIds">The virtual machine GUIDs, in upper case.</param>
+    private void FillSettingsPaths(ManagementScope scope, string[] vmIds)
+    {
+        if (vmIds.All(_settingsPaths.ContainsKey))
+        {
+            return;
+        }
+
+        using ManagementObjectCollection items = WmiSession.Query(scope,
+            "SELECT * FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemType = 'Microsoft:Hyper-V:System:Realized'");
+        foreach (ManagementObject item in items)
+        {
+            using (item)
+            {
+                if (item["VirtualSystemIdentifier"] is string id && Guid.TryParse(id, out Guid guid))
+                {
+                    _settingsPaths[guid.ToString().ToUpperInvariant()] = item.Path.Path;
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gets the management service of the host one time and keeps it.
+    /// </summary>
+    /// <param name="scope">The virtualization scope.</param>
+    /// <returns>The management service.</returns>
+    private ManagementObject ManagementService(ManagementScope scope)
+    {
+        lock (_lock)
+        {
+            return _managementService ??= WmiHost.GetManagementService(scope);
+        }
+    }
+
     /// <summary>
     /// Reads the processor load, the memory and the guest operating system with GetSummaryInformation.
     /// </summary>
@@ -116,11 +200,7 @@ public sealed class WmiVmPerformanceService : VmPerformanceServiceBase
             return new VmPerformanceSample();
         }
 
-        ManagementObject service;
-        lock (_lock)
-        {
-            service = _managementService ??= WmiHost.GetManagementService(scope);
-        }
+        ManagementObject service = ManagementService(scope);
 
         uint[] requested = includeGuestData
             ? [InfoProcessorLoad, InfoMemoryUsage, InfoMemoryAvailable, InfoGuestOperatingSystem]

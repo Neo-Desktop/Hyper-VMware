@@ -116,6 +116,45 @@ public class VmPerformanceTests
     }
 
     /// <summary>
+    /// Makes sure that an overview sample changes only the CPU and memory graphs.
+    /// </summary>
+    [Fact]
+    public void OverviewSampleChangesOnlyCpuAndMemory()
+    {
+        var performance = new VmPerformance();
+        performance.AddOverview(new VmPerformanceSample { CpuPercent = 30, MemoryAssignedMB = 1024, DiskReadBytesPerSecond = 500 });
+
+        Assert.True(performance.HasSamples);
+        Assert.Equal(30, performance.Cpu.Primary.Latest);
+        Assert.Equal(1024, performance.Memory.Primary.Latest);
+        Assert.Equal(0, performance.Disk.Primary.Count);
+        Assert.Equal(0, performance.Network.Primary.Count);
+    }
+
+    /// <summary>
+    /// Makes sure that the demo overview gives one sample for each GUID, keyed in upper case, with only CPU and memory.
+    /// </summary>
+    [Fact]
+    public async Task DemoOverviewGivesEachMachine()
+    {
+        var time = new DateTime(2026, 12, 18, 12, 0, 0, DateTimeKind.Utc);
+        var service = new DemoVmPerformanceService(() => time);
+        string other = "1A2B3C4D-0000-4000-8000-000000000001";
+
+        IReadOnlyDictionary<string, VmPerformanceSample> samples =
+            await service.GetOverviewSamplesAsync([VmId.ToLowerInvariant(), other, VmId]);
+
+        Assert.Equal(2, samples.Count);
+        VmPerformanceSample sample = samples[VmId];
+        Assert.Equal(DemoVmPerformanceService.Sample(VmId, time, false).CpuPercent, sample.CpuPercent);
+        Assert.NotNull(sample.MemoryAssignedMB);
+        Assert.Null(sample.DiskReadBytesPerSecond);
+        Assert.Null(sample.GuestAddresses);
+        Assert.Empty(await service.GetOverviewSamplesAsync([]));
+        await Assert.ThrowsAsync<HyperVServiceException>(() => service.GetOverviewSamplesAsync(["bad"]));
+    }
+
+    /// <summary>
     /// Makes sure that the service base refuses an identifier that is not a GUID.
     /// </summary>
     [Fact]

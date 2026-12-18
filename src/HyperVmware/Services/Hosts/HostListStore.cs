@@ -65,23 +65,17 @@ public sealed class HostListStore
     }
 
     /// <summary>
-    /// Writes the host list. The method writes a temporary file and then replaces the old file,
+    /// Writes the host list. <see cref="AtomicFile"/> writes a temporary file and then replaces the old file,
     /// so that a failure does not damage the old list.
     /// </summary>
     /// <param name="hosts">The hosts to keep.</param>
     /// <returns>True when the write is done. False when the disk refused it.</returns>
     public bool Save(IEnumerable<SavedHost> hosts)
     {
-        string temp = _path + ".tmp";
         try
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-            using (FileStream stream = File.Create(temp))
-            {
-                JsonSerializer.Serialize(stream, Clean(hosts), JsonOptions);
-            }
-
-            File.Move(temp, _path, overwrite: true);
+            List<SavedHost> clean = Clean(hosts);
+            AtomicFile.Write(_path, stream => JsonSerializer.Serialize(stream, clean, JsonOptions));
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

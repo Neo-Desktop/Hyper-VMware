@@ -9,6 +9,9 @@ public static class HostPath
     /// <summary>The characters that a Windows file or folder name must not contain.</summary>
     private static readonly char[] InvalidNameChars = { '\\', '/', ':', '*', '?', '"', '<', '>', '|' };
 
+    /// <summary>The path separators. The host uses "\", but paths from other systems can have "/".</summary>
+    private static readonly char[] Separators = { '\\', '/' };
+
     /// <summary>
     /// Joins path parts with "\".
     /// </summary>
@@ -24,6 +27,41 @@ public static class HostPath
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Gives the folder part of a host path, for example "D:\VMs" for "D:\VMs\a.vmx".
+    /// </summary>
+    /// <param name="path">The path. "/" is also a separator.</param>
+    /// <returns>The folder, without a trailing separator. The same path when it has no separator.</returns>
+    public static string GetFolder(string path)
+    {
+        string trimmed = path.TrimEnd('\\', '/');
+        int slash = trimmed.LastIndexOfAny(Separators);
+        return slash > 0 ? trimmed[..slash] : trimmed;
+    }
+
+    /// <summary>
+    /// Gives the file name part of a host path, for example "a.vmx" for "D:\VMs\a.vmx".
+    /// </summary>
+    /// <param name="path">The path. "/" is also a separator.</param>
+    /// <returns>The file name.</returns>
+    public static string GetFileName(string path)
+    {
+        string trimmed = path.TrimEnd('\\', '/');
+        return trimmed[(trimmed.LastIndexOfAny(Separators) + 1)..];
+    }
+
+    /// <summary>
+    /// Gives the file name part of a host path without its extension, for example "a" for "D:\VMs\a.vmx".
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <returns>The file name without the extension.</returns>
+    public static string GetFileNameWithoutExtension(string path)
+    {
+        string name = GetFileName(path);
+        int dot = name.LastIndexOf('.');
+        return dot > 0 ? name[..dot] : name;
     }
 
     /// <summary>

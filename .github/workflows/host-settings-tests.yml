@@ -1,0 +1,40 @@
+name: host-settings-tests
+
+# The unit tests cover the host settings of Hyper-V: the rules, the service base with the demo service,
+# the Hyper-V Settings dialog view model and the live migration offer of the Migrate dialog.
+# A pull request runs them only when that logic or the tests change. A push to main always runs them.
+on:
+  # all-tests.yml calls this workflow for nightly builds and releases.
+  workflow_call:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - src/HyperVmware/Models/HostSettings.cs
+      - src/HyperVmware/Models/VmTransferOptions.cs
+      - src/HyperVmware/Services/HostPaths.cs
+      - src/HyperVmware/Services/HostConnection.cs
+      - src/HyperVmware/Services/HostOperationServiceBase.cs
+      - src/HyperVmware/Services/HyperVServiceException.cs
+      - src/HyperVmware/Services/HostSettings/**
+      - src/HyperVmware/ViewModels/ObservableObject.cs
+      - src/HyperVmware/ViewModels/ILiveMigrationSetup.cs
+      - src/HyperVmware/ViewModels/LiveMigrationStatus.cs
+      - src/HyperVmware/ViewModels/Settings/SettingsPageBase.cs
+      - src/HyperVmware/ViewModels/Settings/SettingsDialogViewModelBase.cs
+      - src/HyperVmware/ViewModels/Settings/DelegateCommand.cs
+      - src/HyperVmware/ViewModels/HostSettings/**
+      - tests/HyperVmware.HostSettings.Tests/**
+      - .github/workflows/host-settings-tests.yml
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      # An xunit v3 test project is an executable. "dotnet run" works with each SDK.
+      - name: Test
+        run: dotnet run --project tests/HyperVmware.HostSettings.Tests/HyperVmware.HostSettings.Tests.csproj -c Release

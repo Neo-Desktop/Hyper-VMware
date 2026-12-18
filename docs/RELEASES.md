@@ -20,6 +20,8 @@ Each zip file contains `HyperVmware.exe`. This file is self-contained: the .NET 
 
 To verify a file in PowerShell, type `Get-FileHash <file>` and compare the value with `SHA256SUMS.txt`.
 
+The application can look for a newer release or nightly build (Help > Check for Updates). It reads the tag, the title, the publication time and the zip file names of the releases. Keep the tag forms `vX.Y.Z` and `nightly`, the title `Nightly build (nightly.YYYYMMDD)` and the file names in the table above, so that the check continues to work. See [PREFERENCES.md](PREFERENCES.md#4-updates-page).
+
 ## 2. Nightly builds
 
 The workflow `nightly.yml` runs each day at 06:00 UTC. It does these steps:
@@ -62,7 +64,7 @@ To build the files of a tag again, go to Actions > release > Run workflow and se
 |---|---|
 | `nightly.yml` | Starts a nightly build each day, or by hand. |
 | `release.yml` | Starts a release for each version tag, or by hand. |
-| `all-tests.yml` | Calls `build.yml`, `test.yml`, `usb.yml`, `library-tests.yml` and `guest-additions.yml`. |
+| `all-tests.yml` | Calls `build.yml`, `test.yml`, `usb.yml`, `library-tests.yml`, `hosts-tests.yml`, `guest-additions.yml` and `preferences-tests.yml`. |
 | `package.yml` | Builds the application for each architecture and the Guest Additions ISO. When the caller gives a tag, it publishes the files. |
 
 `package.yml` also runs for a pull request that changes the packaging, and by hand. It then keeps the files as workflow artifacts and does not publish a release.

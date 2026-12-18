@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The conversion library. It reads VMware virtual machines (.vmx), VMware disks (.vmdk) and OVF packages (.ovf, .ova),
+    converts the disks to VHDX and maps the hardware to a Hyper-V plan. It has no Windows dependencies,
+    so that the tests run on Linux.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>HyperVmware.Conversion</RootNamespace>
+    <AssemblyName>HyperVmware.Conversion</AssemblyName>
+    <Product>Hyper-VMware</Product>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Read: all VMDK types (sparse, flat, split, stream-optimized, snapshot chains). Write: dynamic VHDX. -->
+    <PackageReference Include="LTRData.DiscUtils.Vmdk" Version="1.0.93" />
+    <PackageReference Include="LTRData.DiscUtils.Vhdx" Version="1.0.93" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HyperVmware.EasyInstall\HyperVmware.EasyInstall.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HyperVmware.Conversion.Tests" />
+    <InternalsVisibleTo Include="HyperVmware.Benchmarks" />
+  </ItemGroup>
+
+</Project>

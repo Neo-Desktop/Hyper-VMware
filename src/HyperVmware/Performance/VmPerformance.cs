@@ -104,6 +104,19 @@ public sealed class VmPerformance : ObservableObject
     }
 
     /// <summary>
+    /// Adds an overview sample, which has only the processor load and the memory, to the CPU and memory graphs.
+    /// The disk and network graphs do not change, so that they do not get false zero values.
+    /// The Home tab uses this method for the running virtual machines in its list.
+    /// </summary>
+    /// <param name="sample">The sample.</param>
+    public void AddOverview(VmPerformanceSample sample)
+    {
+        Cpu.Add(sample.CpuPercent ?? 0);
+        Memory.Add(sample.MemoryAssignedMB ?? 0);
+        HasSamples = true;
+    }
+
+    /// <summary>
     /// Removes all samples and the guest data, for example when the virtual machine stops.
     /// </summary>
     public void Clear()

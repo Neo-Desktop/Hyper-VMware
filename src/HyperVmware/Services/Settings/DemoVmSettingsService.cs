@@ -163,6 +163,15 @@ public sealed class DemoVmSettingsService : IVmSettingsService
                 Resources = g.Resources ?? (Gpus.FirstOrDefault(h => h.Path == g.GpuPath) ?? Gpus[0]).Defaults,
             }).ToList(),
             AssignedDevices = edited.AssignedDevices.Select(d => d with { Id = Fix(d.Id) }).ToList(),
+
+            // The host makes the new .vfd file, then keeps only the path.
+            Floppy = edited.Floppy is { } floppy
+                ? floppy with
+                {
+                    MediaId = floppy.MediaPath.Length == 0 ? null : floppy.MediaId ?? $"demo:{Interlocked.Increment(ref _nextId)}",
+                    CreateNew = false,
+                }
+                : null,
         };
     }
 
@@ -238,6 +247,7 @@ public sealed class DemoVmSettingsService : IVmSettingsService
                     MacAddress = "00155D010A" + (vm.Name.Length % 256).ToString("X2"),
                 },
             },
+            Floppy = gen2 ? null : new FloppyDriveSettings(Id("fdd0"), null, string.Empty),
             ComPorts = new[]
             {
                 new ComPortSettings(Id("com1"), 1, string.Empty),

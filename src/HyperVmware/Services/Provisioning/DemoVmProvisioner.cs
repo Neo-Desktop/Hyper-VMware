@@ -57,7 +57,7 @@ public sealed class DemoVmProvisioner : VmProvisionerBase
     protected override Task AttachStorageAsync(string vmId, NewVmPlan plan, string? answerIsoPath, CancellationToken cancellationToken) => Step(cancellationToken);
 
     /// <inheritdoc />
-    protected override Task ConnectNetworkAsync(string vmId, string switchName, CancellationToken cancellationToken) => Step(cancellationToken);
+    protected override Task ConnectNetworkAsync(string vmId, PlannedNetworkAdapter adapter, CancellationToken cancellationToken) => Step(cancellationToken);
 
     /// <inheritdoc />
     /// <remarks>Demo mode adds the virtual machine to the demo list at this step.</remarks>

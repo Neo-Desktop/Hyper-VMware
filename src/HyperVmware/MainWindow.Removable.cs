@@ -36,7 +36,7 @@ public partial class MainWindow
         menu.Items.Add(new MenuItem { Header = RemovableLoadingText, IsEnabled = false });
         AddUsbItem(menu);
 
-        if (RemovableTarget() is not { } target)
+        if (RemovableTarget(menu) is not { } target)
         {
             menu.Items.RemoveAt(0);
             return;
@@ -199,9 +199,10 @@ public partial class MainWindow
     /// <summary>
     /// Gives the virtual machine of the menu and the settings service of its host.
     /// </summary>
+    /// <param name="menu">The Removable Devices menu.</param>
     /// <returns>The target, or null when no virtual machine is selected or its host has no settings support.</returns>
-    private RemovableTargetInfo? RemovableTarget()
-        => SnapshotTarget() is { } vm && VmSettingsServiceFactory.Create(vm.Host?.Service ?? _viewModel.Service) is { } service
+    private RemovableTargetInfo? RemovableTarget(MenuItem menu)
+        => TargetVm(menu) is { } vm && VmSettingsServiceFactory.Create(vm.Host?.Service ?? _viewModel.Service) is { } service
             ? new RemovableTargetInfo(vm, service)
             : null;
 

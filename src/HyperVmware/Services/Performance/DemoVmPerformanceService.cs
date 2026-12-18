@@ -67,6 +67,23 @@ public sealed class DemoVmPerformanceService : VmPerformanceServiceBase
     protected override Task<VmPerformanceSample> GetSampleCoreAsync(string vmId, string vmName, bool includeGuestData, CancellationToken cancellationToken)
         => Task.FromResult(Sample(vmId, _clock(), includeGuestData));
 
+    /// <inheritdoc />
+    protected override Task<IReadOnlyDictionary<string, VmPerformanceSample>> GetOverviewSamplesCoreAsync(string[] vmIds, CancellationToken cancellationToken)
+    {
+        DateTime now = _clock();
+        IReadOnlyDictionary<string, VmPerformanceSample> result = vmIds.ToDictionary(
+            id => id,
+            id => Sample(id, now, includeGuestData: false) with
+            {
+                DiskReadBytesPerSecond = null,
+                DiskWriteBytesPerSecond = null,
+                NetworkReceivedBytesPerSecond = null,
+                NetworkSentBytesPerSecond = null,
+            },
+            StringComparer.Ordinal);
+        return Task.FromResult(result);
+    }
+
     /// <summary>
     /// Gives a noise value that is the same for the same seed and second.
     /// </summary>
