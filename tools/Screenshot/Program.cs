@@ -5,10 +5,25 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using HyperVmware;
 using HyperVmware.Library;
+using HyperVmware.Models;
+using HyperVmware.Models.Settings;
+using HyperVmware.Performance;
 using HyperVmware.Services;
+using HyperVmware.Services.Disks;
+using HyperVmware.Services.Migration;
+using HyperVmware.Services.Performance;
 using HyperVmware.Services.Provisioning;
+using HyperVmware.Services.Settings;
+using HyperVmware.Services.Updates;
 using HyperVmware.ViewModels;
+using HyperVmware.ViewModels.Disks;
+using HyperVmware.ViewModels.Library;
+using HyperVmware.ViewModels.Preferences;
+using HyperVmware.ViewModels.Settings;
 using HyperVmware.Views;
+using HyperVmware.Views.Disks;
+using HyperVmware.Views.Preferences;
+using HyperVmware.Views.Settings;
 
 namespace Screenshot;
 
@@ -59,7 +74,9 @@ public static class Program
         Render(window, Path.Combine(outDir, "home.png"));
 
         vm.OpenVmCommand.Execute(vm.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu")));
-        vm.OpenVmCommand.Execute(vm.VirtualMachines.First(v => v.Name.StartsWith("Domain")));
+        VmItemViewModel domainController = vm.VirtualMachines.First(v => v.Name.StartsWith("Domain"));
+        vm.OpenVmCommand.Execute(domainController);
+        FillPerformance(domainController);
         Pump();
         Render(window, Path.Combine(outDir, "vm-tab.png"));
 
@@ -76,23 +93,140 @@ public static class Program
         vm.Library.SearchText = "tag:windows -is:off";
         Pump();
         Render(window, Path.Combine(outDir, "library-search.png"));
+        vm.Library.SearchText = string.Empty;
+
+        // Edit > Preferences, one file for each page, and the About box.
+        string[] pageFiles = { "preferences-workspace.png", "preferences-hotkeys.png", "preferences-updates.png" };
+        for (int page = 0; page < pageFiles.Length; page++)
+        {
+            RenderDialog(window, new PreferencesDialog(new PreferencesViewModel(App.Preferences, page)), Path.Combine(outDir, pageFiles[page]));
+        }
+
+        var build = BuildInfo.ForCurrentProcess(AppVersion.FromAssembly(typeof(App).Assembly));
+        RenderDialog(window, new AboutDialog(build, new ShellLauncher()), Path.Combine(outDir, "about.png"));
+
+        // The Migrate dialog for a running virtual machine, with a second host connected.
+        VmItemViewModel ubuntu = vm.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu"));
+        var migrate = new MigrateDialogViewModel(
+            new DemoVmMigrationService(local.Connection, TimeSpan.Zero), ubuntu, local.Connection.DisplayName, new[] { "hv-lab-02" });
+        RenderDialog(new MigrateDialog(migrate), Path.Combine(outDir, "migrate.png"));
+
+        // The Team Settings dialog of the "Lab" team of the demo library.
+        string lab = local.Library.Library.FindFolderByPath("Lab")!;
+        var team = new TeamSettingsViewModel(
+            "Lab", local.Library.Library.GetGroupMembers(lab, local.VirtualMachines), local.Library.Library.GetTeam(lab));
+        RenderDialog(new TeamSettingsDialog(team), Path.Combine(outDir, "team-settings.png"));
+
+        // The Virtual Disk Utilities dialog for a virtual machine that is off.
+        VmItemViewModel off = local.VirtualMachines.First(v => v.State == VmState.Off);
+        var disks = new DiskUtilitiesViewModel(
+            new DemoVirtualDiskService(TimeSpan.Zero), VmSettingsServiceFactory.Create(local.Service)!, off.Id, off.Name, off.State);
+        var dialog = new DiskUtilitiesDialog(disks)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = -20000,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+        };
+        dialog.Show();
+        Pump();
+        Wait(disks.LoadAsync());
+        Pump();
+        Render(dialog, Path.Combine(outDir, "disk-utilities.png"));
+        dialog.Close();
 
         // The Import VMware or OVF dialog with the demo source.
         var import = new ForeignImportDialogViewModel(new DemoForeignVmImporter(TimeSpan.Zero)) { SourcePath = @"D:\VMware\Web Server 2022\Web Server 2022.vmx" };
         Wait(import.ReadAsync());
-        var dialog = new ForeignImportDialog(import)
+        var importDialog = new ForeignImportDialog(import)
         {
             WindowStartupLocation = WindowStartupLocation.Manual,
             Left = -20000,
             Top = -20000,
             ShowActivated = false,
         };
+        importDialog.Show();
+        Pump();
+        Render(importDialog, Path.Combine(outDir, "import-vmware.png"));
+        importDialog.Close();
+
+        RenderPassthroughSettings(outDir);
+        window.Close();
+    }
+
+    /// <summary>
+    /// Shows a dialog without a modal loop and out of view, renders it to a PNG file, then closes it.
+    /// </summary>
+    /// <param name="dialog">The dialog.</param>
+    /// <param name="path">The PNG file.</param>
+    private static void RenderDialog(Window dialog, string path)
+    {
+        dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+        dialog.Left = -20000;
+        dialog.Top = -20000;
+        dialog.ShowActivated = false;
         dialog.Show();
         Pump();
-        Render(dialog, Path.Combine(outDir, "import-vmware.png"));
+        Render(dialog, path);
         dialog.Close();
+    }
 
-        window.Close();
+    /// <summary>
+    /// Opens the settings dialog of a demo virtual machine that is off, adds a GPU partition and a PCI device,
+    /// and writes a PNG file for each page.
+    /// </summary>
+    /// <param name="outDir">The output folder.</param>
+    private static void RenderPassthroughSettings(string outDir)
+    {
+        var source = new DemoHyperVService();
+        Task<IReadOnlyList<VirtualMachine>> list = source.GetVirtualMachinesAsync();
+        Wait(list);
+        VirtualMachine off = list.Result.First(v => v.State == VmState.Off && v.Generation == 2);
+
+        var model = new VmSettingsDialogViewModel(new DemoVmSettingsService(source.GetVirtualMachinesAsync), off.Id, off.Name);
+        var dialog = new VmSettingsDialog(model)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = -20000,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+        };
+        dialog.Show();
+
+        // The dialog loads the settings when it shows.
+        for (int i = 0; i < 100 && model.Editor is null; i++)
+        {
+            Pump();
+        }
+
+        VmSettingsEditor editor = model.Editor ?? throw new InvalidOperationException("The demo settings did not load.");
+        var gpu = (GpuPartitionPageViewModel)editor.Add(AddableDevice.GpuPartition);
+        gpu.GpuPath = gpu.GpuChoices[^1].Value;
+        gpu.CustomResources = true;
+        gpu.UseGpuDefaults();
+        Pump();
+        Render(dialog, Path.Combine(outDir, "settings-gpu-partition.png"));
+
+        editor.Add(AddableDevice.PciDevice);
+        Pump();
+        Render(dialog, Path.Combine(outDir, "settings-pci-device.png"));
+        dialog.Close();
+    }
+
+    /// <summary>
+    /// Fills the performance graphs of a virtual machine with two minutes of demo samples, so that the summary page shows full graphs.
+    /// The window timer adds one sample each 2 seconds, which is too slow for the screenshot tool.
+    /// </summary>
+    /// <param name="machine">The virtual machine.</param>
+    private static void FillPerformance(VmItemViewModel machine)
+    {
+        DateTime now = DateTime.UtcNow;
+        for (int i = VmPerformance.Capacity - 1; i >= 0; i--)
+        {
+            machine.Performance.Add(DemoVmPerformanceService.Sample(machine.Id, now.AddSeconds(-2 * i), includeGuestData: i == 0));
+        }
     }
 
     /// <summary>
@@ -122,6 +256,25 @@ public static class Program
             Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => frame.Continue = false);
             Dispatcher.PushFrame(frame);
         }
+    }
+
+    /// <summary>
+    /// Shows a dialog outside the screen, renders it to a PNG file and closes it.
+    /// </summary>
+    /// <param name="owner">The main window.</param>
+    /// <param name="dialog">The dialog.</param>
+    /// <param name="path">The PNG file path.</param>
+    private static void RenderDialog(Window owner, Window dialog, string path)
+    {
+        dialog.Owner = owner;
+        dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+        dialog.Left = -20000;
+        dialog.Top = -20000;
+        dialog.ShowActivated = false;
+        dialog.Show();
+        Pump();
+        Render(dialog, path);
+        dialog.Close();
     }
 
     /// <summary>

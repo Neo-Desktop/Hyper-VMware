@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Unit tests for the library logic (folders, tags and search). The project compiles the source files of
+    Unit tests for the library logic (folders, tags, search and teams). The project compiles the source files of
     src/HyperVmware/Library directly, so the tests run on Linux and Windows without WPF.
   -->
   <PropertyGroup>
@@ -15,6 +15,10 @@
 
   <ItemGroup>
     <Compile Include="..\..\src\HyperVmware\Library\*.cs" Link="Linked\Library\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\HyperVmware\Services\AtomicFile.cs" Link="Linked\Services\AtomicFile.cs" />
+    <!-- The team power rules use the power states and operations of the models. -->
+    <Compile Include="..\..\src\HyperVmware\Models\VmState.cs" Link="Linked\Models\VmState.cs" />
+    <Compile Include="..\..\src\HyperVmware\Models\VmPowerAction.cs" Link="Linked\Models\VmPowerAction.cs" />
   </ItemGroup>
 
   <ItemGroup>

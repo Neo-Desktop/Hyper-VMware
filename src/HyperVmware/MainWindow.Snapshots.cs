@@ -34,17 +34,17 @@ public partial class MainWindow
     private void OnSnapshotCommandCanExecute(object sender, CanExecuteRoutedEventArgs e)
     {
         // WPF asks during InitializeComponent, before the constructor sets the view model.
-        e.CanExecute = _viewModel is not null && _viewModel.Connection is not null && SnapshotTarget() is not null;
+        e.CanExecute = _viewModel is not null && _viewModel.Connection is not null && TargetVm(e.OriginalSource) is not null;
     }
 
     /// <summary>
     /// Opens the Snapshot Manager of the virtual machine. After it closes, the virtual machine list refreshes.
     /// </summary>
     /// <param name="sender">The window.</param>
-    /// <param name="e">Not used.</param>
+    /// <param name="e">The command data.</param>
     private void OnSnapshotManagerExecuted(object sender, ExecutedRoutedEventArgs e)
     {
-        if (CreateSnapshotManager() is not { } manager)
+        if (CreateSnapshotManager(e.OriginalSource) is not { } manager)
         {
             return;
         }
@@ -57,10 +57,10 @@ public partial class MainWindow
     /// Takes a snapshot without the Snapshot Manager window.
     /// </summary>
     /// <param name="sender">The window.</param>
-    /// <param name="e">Not used.</param>
+    /// <param name="e">The command data.</param>
     private async void OnTakeSnapshotExecuted(object sender, ExecutedRoutedEventArgs e)
     {
-        if (CreateSnapshotManager() is { } manager)
+        if (CreateSnapshotManager(e.OriginalSource) is { } manager)
         {
             await RunSnapshotCommandAsync(manager, manager.TakeAsync);
         }
@@ -70,10 +70,10 @@ public partial class MainWindow
     /// Goes back to the current snapshot without the Snapshot Manager window.
     /// </summary>
     /// <param name="sender">The window.</param>
-    /// <param name="e">Not used.</param>
+    /// <param name="e">The command data.</param>
     private async void OnRevertSnapshotExecuted(object sender, ExecutedRoutedEventArgs e)
     {
-        if (CreateSnapshotManager() is not { } manager)
+        if (CreateSnapshotManager(e.OriginalSource) is not { } manager)
         {
             return;
         }
@@ -112,12 +112,13 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Makes a snapshot manager view model for the virtual machine of the open tab, or for the selected virtual machine.
+    /// Makes a snapshot manager view model for the virtual machine of the command (see <see cref="TargetVm"/>).
     /// </summary>
+    /// <param name="source">The source element of the command.</param>
     /// <returns>The view model, or null when there is no connection or no virtual machine.</returns>
-    private SnapshotManagerViewModel? CreateSnapshotManager()
+    private SnapshotManagerViewModel? CreateSnapshotManager(object? source)
     {
-        if (SnapshotTarget() is not { } vm || _viewModel.ConnectionFor(vm) is not { } connection)
+        if (TargetVm(source) is not { } vm || _viewModel.ConnectionFor(vm) is not { } connection)
         {
             return null;
         }
@@ -126,10 +127,4 @@ public partial class MainWindow
         manager.Changed += async (_, _) => await _viewModel.RefreshAsync();
         return manager;
     }
-
-    /// <summary>
-    /// Gets the virtual machine for a snapshot command: the one of the open tab, or else the selected one.
-    /// </summary>
-    /// <returns>The virtual machine, or null.</returns>
-    private VmItemViewModel? SnapshotTarget() => _viewModel.SelectedTab as VmItemViewModel ?? _viewModel.SelectedVm;
 }

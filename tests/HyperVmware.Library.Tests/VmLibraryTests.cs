@@ -186,6 +186,29 @@ public sealed class VmLibraryTests
     }
 
     /// <summary>
+    /// ForgetVm removes the folder and the tags of a deleted virtual machine and raises Changed one time.
+    /// </summary>
+    [Fact]
+    public void ForgetVm_RemovesFolderAndTags()
+    {
+        var library = new VmLibrary();
+        LibraryFolder folder = library.CreateFolder("Lab", null);
+        library.MoveVm("vm", folder.Id);
+        library.SetTags("vm", new[] { "web" });
+        int changes = 0;
+        library.Changed += (_, _) => changes++;
+
+        Assert.True(library.ForgetVm("VM"));
+        Assert.Null(library.GetFolderId("vm"));
+        Assert.Empty(library.GetTags("vm"));
+        Assert.Equal(1, changes);
+
+        Assert.False(library.ForgetVm("vm"));
+        Assert.Equal(1, changes);
+        Assert.NotNull(library.FindFolder(folder.Id));
+    }
+
+    /// <summary>
     /// The JSON store writes a file and reads it back. A bad file gives null.
     /// </summary>
     [Fact]

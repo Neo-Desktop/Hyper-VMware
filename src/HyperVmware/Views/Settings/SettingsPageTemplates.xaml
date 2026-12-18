@@ -360,6 +360,88 @@
         </GroupBox>
     </DataTemplate>
 
+    <!-- The note and the MMIO values that the GPU partition and PCI device pages share. -->
+    <DataTemplate x:Key="PassthroughRequirementsTemplate">
+        <GroupBox Header="Requirements" Style="{StaticResource Group}">
+            <StackPanel>
+                <TextBlock Style="{StaticResource Note}" Text="{x:Static s:PassthroughDevicePageViewModel.RequirementsNote}" />
+                <TextBlock Style="{StaticResource Note}" Text="{Binding MmioText, StringFormat=Memory-mapped I/O space now: {0}}" />
+            </StackPanel>
+        </GroupBox>
+    </DataTemplate>
+
+    <!-- GPU partition (GPU-P). -->
+    <DataTemplate DataType="{x:Type s:GpuPartitionPageViewModel}">
+        <StackPanel IsEnabled="{Binding IsEditable}">
+            <GroupBox Header="GPU" Style="{StaticResource Group}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="A GPU partition gives this virtual machine a part of a host GPU. Install the GPU driver in the guest operating system." />
+                    <ComboBox ItemsSource="{Binding GpuChoices}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding GpuPath}" />
+                    <TextBlock Style="{StaticResource Note}" Foreground="{StaticResource ErrorBrush}" Text="This host has no GPU that Hyper-V can partition."
+                               Visibility="{Binding NoHostGpu, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </GroupBox>
+
+            <GroupBox Header="Partition resources" Style="{StaticResource Group}">
+                <StackPanel>
+                    <CheckBox Content="Set the partition resources" IsChecked="{Binding CustomResources}" />
+                    <TextBlock Style="{StaticResource Note}" Text="Clear this option to use the values of the host GPU. The values use the units of the GPU driver." />
+                    <StackPanel IsEnabled="{Binding CustomResources}" Margin="20,4,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="80" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Resource" Style="{StaticResource FieldLabel}" FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="1" Text="Minimum" Style="{StaticResource FieldLabel}" FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="2" Text="Optimal" Style="{StaticResource FieldLabel}" FontWeight="SemiBold" />
+                            <TextBlock Grid.Column="3" Text="Maximum" Style="{StaticResource FieldLabel}" FontWeight="SemiBold" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding Resources}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="80" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource FieldLabel}" />
+                                        <TextBox Grid.Column="1" Margin="0,3,6,3" Text="{Binding Minimum, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox Grid.Column="2" Margin="0,3,6,3" Text="{Binding Optimal, UpdateSourceTrigger=PropertyChanged}" />
+                                        <TextBox Grid.Column="3" Margin="0,3,0,3" Text="{Binding Maximum, UpdateSourceTrigger=PropertyChanged}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="Use GPU defaults" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="8,2" Command="{Binding UseDefaultsCommand}" />
+                    </StackPanel>
+                </StackPanel>
+            </GroupBox>
+
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PassthroughRequirementsTemplate}" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- PCI device (Discrete Device Assignment). -->
+    <DataTemplate DataType="{x:Type s:PciDevicePageViewModel}">
+        <StackPanel>
+            <GroupBox Header="PCI Express device" Style="{StaticResource Group}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="Discrete Device Assignment gives this virtual machine all of a host PCI Express device, for example a GPU or an NVMe disk. The host cannot use the device while it is assigned." />
+                    <ComboBox ItemsSource="{Binding DeviceChoices}" DisplayMemberPath="DisplayName" SelectedItem="{Binding SelectedDevice}" IsEnabled="{Binding CanChooseDevice}" />
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding SelectedDevice.InstancePath}" FontFamily="Consolas" />
+                    <TextBlock Style="{StaticResource Note}" Text="The list shows only the devices that are dismounted from the host. To dismount a device, disable it and run Dismount-VMHostAssignableDevice -LocationPath on the host. To use a different device, remove this device and add a new one." />
+                </StackPanel>
+            </GroupBox>
+
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PassthroughRequirementsTemplate}" />
+        </StackPanel>
+    </DataTemplate>
+
     <!-- General. -->
     <DataTemplate DataType="{x:Type s:GeneralPageViewModel}">
         <StackPanel>

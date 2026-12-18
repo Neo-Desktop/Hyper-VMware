@@ -19,7 +19,15 @@ jobs:
     uses: ./.github/workflows/library-tests.yml
   hosts:
     uses: ./.github/workflows/hosts-tests.yml
+  migration:
+    uses: ./.github/workflows/migration-tests.yml
   guest-additions:
     uses: ./.github/workflows/guest-additions.yml
   conversion:
     uses: ./.github/workflows/conversion.yml
+  preferences:
+    uses: ./.github/workflows/preferences-tests.yml
+  manage:
+    uses: ./.github/workflows/manage-tests.yml
+  performance:
+    uses: ./.github/workflows/performance-tests.yml

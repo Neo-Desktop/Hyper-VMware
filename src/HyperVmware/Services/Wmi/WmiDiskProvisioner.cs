@@ -86,7 +86,7 @@ public abstract class WmiDiskProvisioner
     /// <param name="format">The disk format, or 0 to let Hyper-V use the extension.</param>
     /// <param name="parentPath">The parent of a differencing disk, or null.</param>
     /// <returns>The settings as CIM-XML text.</returns>
-    protected static string DiskSettings(WmiHostSession session, string path, ushort type, ushort format, string? parentPath)
+    internal static string DiskSettings(WmiHostSession session, string path, ushort type, ushort format, string? parentPath)
     {
         using var diskClass = new ManagementClass(session.Scope, new ManagementPath("Msvm_VirtualHardDiskSettingData"), null);
         using ManagementObject settings = diskClass.CreateInstance();

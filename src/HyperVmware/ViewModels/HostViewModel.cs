@@ -132,6 +132,9 @@ public sealed class HostViewModel : ObservableObject
     /// <summary>The library of the host: folders, tags and search. The host node of the library tree is <see cref="LibraryViewModel.HostNode"/>.</summary>
     public LibraryViewModel Library { get; }
 
+    /// <summary>The input service of the host. It also reads the display size of a guest. Null when the host is not connected.</summary>
+    public IVmInputService? Input => _input;
+
     /// <summary>The VNC servers of the host. Null when the host is not connected.</summary>
     public VncManager? Vnc => _vnc;
 

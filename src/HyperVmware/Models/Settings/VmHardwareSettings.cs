@@ -67,6 +67,21 @@ public sealed record VmHardwareSettings
 
     /// <summary>The serial (COM) ports.</summary>
     public IReadOnlyList<ComPortSettings> ComPorts { get; init; } = Array.Empty<ComPortSettings>();
+
+    /// <summary>The memory-mapped I/O settings. GPU partitions and assigned devices need more MMIO space. See PassthroughSettings.cs.</summary>
+    public MmioSettings Mmio { get; init; } = MmioSettings.Default;
+
+    /// <summary>The GPU partition adapters (GPU-P).</summary>
+    public IReadOnlyList<GpuPartitionSettings> GpuPartitions { get; init; } = Array.Empty<GpuPartitionSettings>();
+
+    /// <summary>The host PCI Express devices that are assigned to the virtual machine (Discrete Device Assignment).</summary>
+    public IReadOnlyList<AssignedDeviceSettings> AssignedDevices { get; init; } = Array.Empty<AssignedDeviceSettings>();
+
+    /// <summary>The GPUs of the host that Hyper-V can partition. Empty when the host has none or does not support GPU-P.</summary>
+    public IReadOnlyList<HostGpu> AvailableGpus { get; init; } = Array.Empty<HostGpu>();
+
+    /// <summary>The PCI Express devices that are dismounted from the host, so that they can be assigned. Empty when there are none.</summary>
+    public IReadOnlyList<HostPciDevice> AvailablePciDevices { get; init; } = Array.Empty<HostPciDevice>();
 }
 
 /// <summary>

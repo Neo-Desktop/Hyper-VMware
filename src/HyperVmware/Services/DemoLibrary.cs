@@ -1,3 +1,4 @@
+using HyperVmware.Library;
 using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.Library;
 
@@ -10,7 +11,8 @@ public static class DemoLibrary
 {
     /// <summary>
     /// Makes the sample folders "Infrastructure", "Lab" and "Lab / Legacy", moves the sample virtual machines
-    /// into them and gives them tags. The method does nothing when the library has folders already.
+    /// into them and gives them tags. "Lab" is a team with a start delay of 5 seconds.
+    /// The method does nothing when the library has folders already.
     /// </summary>
     /// <param name="library">The library view model, after the connection to the demo host.</param>
     /// <param name="vms">The sample virtual machines.</param>
@@ -24,6 +26,7 @@ public static class DemoLibrary
         string infrastructure = library.Library.CreateFolder("Infrastructure", null).Id;
         string lab = library.Library.CreateFolder("Lab", null).Id;
         string legacy = library.Library.CreateFolder("Legacy", lab).Id;
+        library.Library.SetTeam(lab, new LibraryTeam { StartDelaySeconds = 5 });
 
         var plan = new (string NameStart, string FolderId, string[] Tags)[]
         {

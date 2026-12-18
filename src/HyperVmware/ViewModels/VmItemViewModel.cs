@@ -2,6 +2,7 @@ using System.Windows.Media;
 using HyperVmware.Consoles;
 using HyperVmware.Library;
 using HyperVmware.Models;
+using HyperVmware.Performance;
 
 namespace HyperVmware.ViewModels;
 
@@ -31,7 +32,14 @@ public sealed class VmItemViewModel : ObservableObject, ILibrarySearchable
         Host = host;
         ShowSummaryCommand = new RelayCommand(_ => ShowSummary = true);
         ShowConsoleCommand = new RelayCommand(_ => ShowSummary = false, _ => _console is not null);
+        Performance.SetMemoryScale(model.MemoryMB);
     }
+
+    /// <summary>
+    /// The live performance graphs and the guest data (IP addresses and operating system) for the summary page.
+    /// The data is cleared when the virtual machine is not running.
+    /// </summary>
+    public VmPerformance Performance { get; } = new();
 
     /// <summary>
     /// The live console. It exists only while the virtual machine runs and its tab is open. Null in other cases.
@@ -322,6 +330,11 @@ public sealed class VmItemViewModel : ObservableObject, ILibrarySearchable
         }
 
         _model = model;
+        Performance.SetMemoryScale(model.MemoryMB);
+        if (model.State != VmState.Running)
+        {
+            Performance.Clear();
+        }
 
         // An empty name tells WPF that all properties changed.
         OnPropertyChanged(string.Empty);

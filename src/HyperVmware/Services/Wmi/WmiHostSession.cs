@@ -193,6 +193,23 @@ public sealed class WmiHostSession
     }
 
     /// <summary>
+    /// Gives true when a file is on the host. A network path (\\server\share) is always false,
+    /// because WMI cannot see it. Hyper-V gives an error later when the file is there.
+    /// </summary>
+    /// <param name="path">The full file path on the host.</param>
+    /// <returns>True when the file is there.</returns>
+    public bool HostFileExists(string path)
+    {
+        foreach (ManagementObject item in Query(CimScope, $"SELECT Name FROM CIM_DataFile WHERE Name = {WmiText.Quote(path)}"))
+        {
+            item.Dispose();
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Gives the full paths of the files in one folder on the host, for example the .vmcx files in "Virtual Machines".
     /// </summary>
     /// <param name="folder">The full folder path on the host. It must start with a drive letter.</param>
@@ -224,16 +241,37 @@ public sealed class WmiHostSession
     {
         foreach (string path in paths)
         {
-            TryCleanup(() =>
+            TryCleanup(() => DeleteHostFile(path));
+        }
+    }
+
+    /// <summary>
+    /// Deletes one file on the host. A file that is not there is not an error.
+    /// For this computer and for a network path the method deletes the file directly. For a remote host it uses CIM_DataFile.Delete.
+    /// </summary>
+    /// <param name="path">The full path of the file on the host.</param>
+    /// <exception cref="IOException">The file is there and cannot be deleted.</exception>
+    /// <exception cref="UnauthorizedAccessException">Access to the file is denied.</exception>
+    /// <exception cref="ManagementException">The WMI call failed.</exception>
+    public void DeleteHostFile(string path)
+    {
+        if (_connection.IsLocal || path.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            File.Delete(path);
+            return;
+        }
+
+        foreach (ManagementObject file in Query(CimScope, $"SELECT * FROM CIM_DataFile WHERE Name = {WmiText.Quote(path)}"))
+        {
+            using (file)
+            using (ManagementBaseObject result = file.InvokeMethod("Delete", null, null))
             {
-                foreach (ManagementObject file in Query(CimScope, $"SELECT * FROM CIM_DataFile WHERE Name = {WmiText.Quote(path)}"))
+                uint code = Convert.ToUInt32(result["ReturnValue"]);
+                if (code != 0)
                 {
-                    using (file)
-                    {
-                        file.InvokeMethod("Delete", null);
-                    }
+                    throw new IOException($"The host cannot delete {path} (CIM_DataFile error {code}).");
                 }
-            });
+            }
         }
     }
 
