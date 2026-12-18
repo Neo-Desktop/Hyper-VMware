@@ -39,13 +39,14 @@ public partial class App : Application
         _ => new DemoNetworkService();
 
     /// <summary>
-    /// Reads the preferences, makes the main window and the notification area icon, shows the window, connects to the saved
+    /// Adds the handlers for unexpected errors, reads the preferences, makes the main window and the notification area icon, shows the window, connects to the saved
     /// hosts and runs the automatic update check. Demo mode does not read or write the saved host list or the preferences,
     /// and does not check for updates automatically.
     /// </summary>
     /// <param name="e">The startup data, with the command line arguments.</param>
     protected override async void OnStartup(StartupEventArgs e)
     {
+        InstallErrorHandlers();
         base.OnStartup(e);
 
         if (ReadOption(e.Args, ShareProvisionRequest.CommandLineOption) is { } requestPath)

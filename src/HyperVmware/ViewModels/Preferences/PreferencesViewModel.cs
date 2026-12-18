@@ -28,6 +28,7 @@ public sealed class PreferencesViewModel : ObservableObject
     private HotkeyModifiers _hotkeyModifiers;
     private bool _checkForUpdates;
     private UpdateChannel _channel;
+    private bool _writeErrorLog;
 
     /// <summary>
     /// Makes the dialog data from the current preferences.
@@ -46,6 +47,7 @@ public sealed class PreferencesViewModel : ObservableObject
         _hotkeyModifiers = current.HotkeyModifiers;
         _checkForUpdates = current.CheckForUpdates;
         _channel = controller.Channel;
+        _writeErrorLog = controller.WritesErrorLog;
         Updates = new UpdateCheckViewModel(controller, () => _channel);
     }
 
@@ -119,6 +121,16 @@ public sealed class PreferencesViewModel : ObservableObject
         set => SetProperty(ref _notifyStateChanges, value);
     }
 
+    /// <summary>True to write unexpected errors, with their stack traces, to the error log.</summary>
+    public bool WriteErrorLog
+    {
+        get => _writeErrorLog;
+        set => SetProperty(ref _writeErrorLog, value);
+    }
+
+    /// <summary>The folder of the error log, for the hint under the check box.</summary>
+    public string ErrorLogFolder => Services.ErrorLog.DefaultFolder;
+
     /// <summary>The hotkey combinations that the user can select.</summary>
     public IReadOnlyList<Choice<HotkeyModifiers>> HotkeyChoices { get; } =
         Hotkeys.Presets.Select(p => new Choice<HotkeyModifiers>(p, Hotkeys.ToText(p))).ToArray();
@@ -173,6 +185,9 @@ public sealed class PreferencesViewModel : ObservableObject
 
         // Keep "no channel" (follow the running build) when the user did not change the channel.
         UpdateChannel? channel = current.UpdateChannel is null && _channel == _controller.Channel ? null : _channel;
+
+        // Keep "no value" (follow the running build) when the user did not change the error log setting.
+        bool? writeErrorLog = current.WriteErrorLog is null && WriteErrorLog == _controller.WritesErrorLog ? null : WriteErrorLog;
         AppPreferences edited = current with
         {
             DefaultVmFolder = DefaultVmFolder,
@@ -182,6 +197,7 @@ public sealed class PreferencesViewModel : ObservableObject
             HotkeyModifiers = HotkeyModifiers,
             CheckForUpdates = CheckForUpdates,
             UpdateChannel = channel,
+            WriteErrorLog = writeErrorLog,
         };
         return edited.Normalize();
     }

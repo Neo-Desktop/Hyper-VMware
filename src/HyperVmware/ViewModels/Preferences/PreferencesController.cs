@@ -47,6 +47,9 @@ public sealed class PreferencesController
     /// <summary>The update channel to use now.</summary>
     public UpdateChannel Channel => Current.EffectiveChannel(Updates?.Current.IsNightly ?? false);
 
+    /// <summary>True when the application writes unexpected errors to the error log now.</summary>
+    public bool WritesErrorLog => Current.EffectiveWriteErrorLog(Services.ErrorLog.IsDebugBuild);
+
     /// <summary>
     /// Replaces the preferences, saves them and raises <see cref="Changed"/>. Equal preferences change nothing.
     /// </summary>

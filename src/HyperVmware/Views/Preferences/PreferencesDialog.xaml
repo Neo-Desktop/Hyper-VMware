@@ -72,6 +72,11 @@
                         <CheckBox Content="Show a _notification when a virtual machine changes its power state"
                                   IsChecked="{Binding NotifyStateChanges}" />
                         <TextBlock Style="{StaticResource Hint}" Text="Notifications show only while the window is hidden." />
+
+                        <TextBlock Text="Troubleshooting" Style="{StaticResource SectionHeader}" />
+                        <CheckBox Content="Write unexpected _errors to a log file" IsChecked="{Binding WriteErrorLog}" />
+                        <TextBlock Style="{StaticResource Hint}"
+                                   Text="{Binding ErrorLogFolder, StringFormat='The log has the stack trace of each error. The files are in {0}. Debug builds write the log by default.'}" />
                     </StackPanel>
 
                     <!-- Hotkeys. -->
