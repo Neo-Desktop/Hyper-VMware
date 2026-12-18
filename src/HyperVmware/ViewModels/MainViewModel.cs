@@ -29,6 +29,7 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
     private HostViewModel? _selectedHost;
     private string _statusText = "Not connected.";
     private string? _errorText;
+    private string? _activityText;
     private bool _isRefreshing;
     private bool _isLibraryVisible = true;
 
@@ -175,6 +176,16 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
 
     /// <summary>The shared folders, drag and drop and file copy commands. The application sets it at startup.</summary>
     public SharingViewModel? Sharing { get; set; }
+
+    /// <summary>
+    /// The text of a background operation for the status bar, for example the progress of a team power operation.
+    /// Null when no such operation runs.
+    /// </summary>
+    public string? ActivityText
+    {
+        get => _activityText;
+        set => SetProperty(ref _activityText, value);
+    }
 
     /// <summary>Occurs when the user drops files on a live console. The target of the request is the virtual machine.</summary>
     public event EventHandler<FileDropRequest>? ConsoleFilesDropped;

@@ -12,6 +12,7 @@
     <AssemblyName>HyperVmware</AssemblyName>
     <RootNamespace>HyperVmware</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\HyperVmware.ico</ApplicationIcon>
     <Product>Hyper-VMware</Product>
   </PropertyGroup>
 
@@ -19,6 +20,12 @@
     <!-- Keep WPF types the default. Windows Forms types are used with full names. -->
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The icon of the windows, the About box and the notification area. -->
+    <Resource Include="Assets\HyperVmware.ico" />
+    <Resource Include="Assets\HyperVmware.png" />
   </ItemGroup>
 
   <ItemGroup>
@@ -32,6 +39,7 @@
     <ProjectReference Include="..\HyperVmware.GuestAdditions\HyperVmware.GuestAdditions.csproj" />
     <ProjectReference Include="..\HyperVmware.Sharing\HyperVmware.Sharing.csproj" />
     <ProjectReference Include="..\HyperVmware.EasyInstall\HyperVmware.EasyInstall.csproj" />
+    <ProjectReference Include="..\HyperVmware.Conversion\HyperVmware.Conversion.csproj" />
   </ItemGroup>
 
 </Project>

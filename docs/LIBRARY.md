@@ -2,7 +2,7 @@
 
 This document is written in ASD-STE100 Simplified Technical English.
 
-The library pane is at the left side of the main window. It shows the host, the folders, the virtual machines and the tags in a tree. Hyper-V does not have folders or tags. The application keeps them on this computer.
+The library pane is at the left side of the main window. It shows the host, the folders, the virtual machines and the tags in a tree. Hyper-V does not have folders or tags. The application keeps them on this computer. A folder can also be a team, which powers on and powers off its virtual machines together. See [TEAMS.md](TEAMS.md).
 
 ## 1. Procedures
 

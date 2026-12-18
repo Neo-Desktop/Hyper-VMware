@@ -21,6 +21,7 @@
     <Compile Include="$(AppSource)ViewModels\ObservableObject.cs" LinkBase="App\ViewModels" />
     <Compile Include="$(AppSource)Services\ServiceGuard.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Services\IHyperVService.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\HyperVServiceException.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Models\VirtualMachine.cs" LinkBase="App\Models" />
     <Compile Include="$(AppSource)Models\VmState.cs" LinkBase="App\Models" />
     <Compile Include="$(AppSource)Models\VmThumbnail.cs" LinkBase="App\Models" />

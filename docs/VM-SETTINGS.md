@@ -13,7 +13,7 @@ The "Virtual Machine Settings" dialog shows and changes the hardware and the opt
 
 | Part | Function |
 |---|---|
-| Hardware tab | Shows the devices: memory, processors, hard disks, CD/DVD drives, network adapters, SCSI controllers, serial ports, GPU partitions and PCI devices. |
+| Hardware tab | Shows the devices: memory, processors, hard disks, CD/DVD drives, the floppy drive (generation 1), network adapters, SCSI controllers, serial ports, GPU partitions and PCI devices. |
 | Options tab | Shows the options: general, start/stop, snapshots, integration services, firmware and access control. |
 | Add... | Adds a hard disk (new or existing file), a CD/DVD drive, a network adapter, a SCSI controller, a GPU partition (GPU-P) or a PCI device (Discrete Device Assignment). |
 | Remove | Removes the selected device. |
@@ -30,6 +30,7 @@ The "Virtual Machine Settings" dialog shows and changes the hardware and the opt
 | Processors | Number of processors (up to 64 for generation 1, 240 for generation 2), hardware threads per core, reserve, limit, relative weight, nested virtualization, processor compatibility and host resource protection. | Reserve, limit and weight. |
 | Hard Disk | File path (VHDX or VHD), new disk size and type (dynamic or fixed), expansion to a larger size, and device node for a new disk. | File and expansion for a SCSI disk. |
 | CD/DVD | Empty, or an ISO file. Device node for a new drive. | The ISO file. |
+| Floppy | Generation 1 only. Empty, or a virtual floppy disk (.vfd file). "Create a new blank floppy image" makes a new 1.44 MB file. | Yes. |
 | Network Adapter | Name, virtual switch, VLAN identifier, minimum and maximum bandwidth, dynamic or static MAC address, MAC address spoofing, DHCP guard, router advertisement guard, NIC teaming, VMQ, SR-IOV and port mirroring. | All values except the MAC address. |
 | SCSI Controller | No values. You can add up to 4 controllers. You can remove a controller that has no drives. | No. |
 | Serial Port | Named pipe path, for example `\\.\pipe\com1`. | Yes. |
@@ -55,7 +56,19 @@ When all the locations of the SCSI controllers are used, the dialog adds a new S
 
 You cannot make a disk smaller in this dialog.
 
-### 3.3 Add a GPU partition or a PCI device
+### 3.3 Use a floppy disk
+
+Each generation 1 virtual machine has one floppy drive. You cannot add or remove it. Generation 2 virtual machines have no floppy drive.
+
+1. Select Floppy.
+2. Click "Use floppy image file".
+3. Type the path of the .vfd file on the host, or click Browse.
+4. To make a new disk, select "Create a new blank floppy image". The path must be a new file.
+5. Click OK or Apply.
+
+To eject the disk, click "Empty (no media)". You can do these steps while the virtual machine runs. A new disk has no file system: format it in the guest. To start the guest from the floppy disk, move Floppy to the top of the boot order on the Firmware page.
+
+### 3.4 Add a GPU partition or a PCI device
 
 1. Shut down the virtual machine.
 2. Click Add... > GPU Partition (GPU-P), or Add... > PCI Device (Discrete Device Assignment).
@@ -90,11 +103,11 @@ The dialog also sets the stop action, the cache types and the memory-mapped I/O 
 | "The TPM and shielding need a key protector ..." | Hyper-V cannot turn on the TPM or shielding without a key protector. | On the Access Control page, click Add Key Protector. Then try again. For other messages, see [VM-ENCRYPTION.md](VM-ENCRYPTION.md#6-troubleshooting). |
 | "The virtual switch ... does not exist." | The switch was removed after the dialog opened. | Click Cancel and open the dialog again. |
 | "Assign the PCI device ... failed" | The device is not dismounted from the host, or a different virtual machine uses it. | See [GPU-AND-PCI-PASSTHROUGH.md](GPU-AND-PCI-PASSTHROUGH.md#5-troubleshooting). |
-| "... the file was not found" | The VHDX, VHD or ISO path is not correct on the host. | Make sure that the path is a path on the Hyper-V host, not on your computer. |
+| "... the file was not found" | The VHDX, VHD, ISO or VFD path is not correct on the host. | Make sure that the path is a path on the Hyper-V host, not on your computer. |
 
 ## 7. Limits
 
 - The Browse buttons work only when the host is this computer. For a remote host, type the path.
-- The dialog does not show floppy drives, Fibre Channel adapters, GPU partitions or pass-through physical disks.
+- The dialog does not show Fibre Channel adapters, GPU partitions or pass-through physical disks.
 - You cannot move a drive that exists to a different controller.
 - In demo mode (`--demo`), the changes stay in memory while the application runs. The Home list does not show them.

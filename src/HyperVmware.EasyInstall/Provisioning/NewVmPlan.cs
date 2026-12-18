@@ -29,8 +29,21 @@ public sealed record NewVmPlan
     /// <summary>The maximum size of the new dynamically expanding VHDX disk in gigabytes.</summary>
     public int DiskGB { get; init; } = 32;
 
-    /// <summary>The virtual switch for the network adapter. Null for no network adapter.</summary>
+    /// <summary>The virtual switch for the network adapter. Null for no network adapter. <see cref="NetworkAdapters"/> replaces it when it has items.</summary>
     public string? SwitchName { get; init; }
+
+    /// <summary>
+    /// The network adapters, in order. Empty to use <see cref="SwitchName"/> for one adapter.
+    /// The import of a VMware or OVF virtual machine uses this list to keep all its adapters.
+    /// </summary>
+    public IReadOnlyList<PlannedNetworkAdapter> NetworkAdapters { get; init; } = Array.Empty<PlannedNetworkAdapter>();
+
+    /// <summary>
+    /// Virtual hard disks that are already on the host, in boot order. The first disk is the boot disk.
+    /// Empty to make one new disk of <see cref="DiskGB"/>. The import of a VMware or OVF virtual machine uses this list
+    /// for the converted disks.
+    /// </summary>
+    public IReadOnlyList<string> ExistingDisks { get; init; } = Array.Empty<string>();
 
     /// <summary>The installer disc image on the host. Null to install the operating system later.</summary>
     public string? InstallerIsoPath { get; init; }
@@ -58,6 +71,18 @@ public sealed record NewVmPlan
 
     /// <summary>The size of the virtual hard disk in bytes.</summary>
     public long DiskBytes => DiskGB * 1024L * 1024L * 1024L;
+
+    /// <summary>True when the provisioner makes a new disk. False when the plan has <see cref="ExistingDisks"/>.</summary>
+    public bool CreatesDisk => ExistingDisks.Count == 0;
+
+    /// <summary>The disks to attach, in boot order: the new disk, or the existing disks.</summary>
+    public IReadOnlyList<string> DiskPaths => CreatesDisk ? new[] { DiskPath } : ExistingDisks;
+
+    /// <summary>The network adapters to add: <see cref="NetworkAdapters"/>, or one adapter for <see cref="SwitchName"/>.</summary>
+    public IReadOnlyList<PlannedNetworkAdapter> EffectiveNetworkAdapters =>
+        NetworkAdapters.Count > 0 ? NetworkAdapters
+        : SwitchName is { } name ? new[] { new PlannedNetworkAdapter(name) }
+        : Array.Empty<PlannedNetworkAdapter>();
 
     /// <summary>
     /// Finds the errors in the plan.
@@ -91,9 +116,24 @@ public sealed record NewVmPlan
             errors.Add("The number of processors must be from 1 to 240.");
         }
 
-        if (DiskGB is < 1 or > 65536)
+        if (CreatesDisk && DiskGB is < 1 or > 65536)
         {
             errors.Add("The disk size must be from 1 GB to 65536 GB.");
+        }
+
+        if (ExistingDisks.Any(d => !HostPath.IsFullPath(d)))
+        {
+            errors.Add("Each virtual hard disk must have a full path on the host.");
+        }
+
+        if (NetworkAdapters.Count > PlannedNetworkAdapter.MaxCount)
+        {
+            errors.Add($"A virtual machine can have at most {PlannedNetworkAdapter.MaxCount} network adapters.");
+        }
+
+        if (NetworkAdapters.Any(a => a.StaticMacAddress is { } mac && !PlannedNetworkAdapter.IsValidMac(mac)))
+        {
+            errors.Add("A static MAC address must have 12 hexadecimal digits and must not be a multicast address.");
         }
 
         if (InstallerIsoPath is { } iso && !HostPath.IsFullPath(iso))

@@ -34,7 +34,12 @@ public sealed class CloneWizardViewModel : WizardViewModelBase
         new WizardPage("Name of the New Virtual Machine", "What name do you want to use for this virtual machine?"),
     };
 
-    private static string _lastParentFolder = @"C:\Hyper-V\Virtual Machines";
+    private const string BuiltInParentFolder = @"C:\Hyper-V\Virtual Machines";
+
+    /// <summary>The parent folder of the last clone in this session, or null before the first clone.</summary>
+    private static string? _lastParentFolder;
+
+    private readonly string _defaultParentFolder;
 
     private readonly IVmCloneService _service;
     private readonly VmItemViewModel _vm;
@@ -50,12 +55,18 @@ public sealed class CloneWizardViewModel : WizardViewModelBase
     /// </summary>
     /// <param name="service">The clone service of the connected host.</param>
     /// <param name="vm">The source virtual machine.</param>
-    public CloneWizardViewModel(IVmCloneService service, VmItemViewModel vm)
+    /// <param name="preferredParentFolder">
+    /// The default folder for virtual machines from Edit > Preferences, or null. The parent folder of the last clone in this
+    /// session comes first, then this folder, then <c>C:\Hyper-V\Virtual Machines</c>.
+    /// </param>
+    public CloneWizardViewModel(IVmCloneService service, VmItemViewModel vm, string? preferredParentFolder = null)
     {
         _service = service;
         _vm = vm;
         _name = $"Clone of {vm.Name}";
-        _location = Path.Combine(_lastParentFolder, _name);
+        _defaultParentFolder = _lastParentFolder
+            ?? (string.IsNullOrWhiteSpace(preferredParentFolder) ? BuiltInParentFolder : preferredParentFolder.Trim());
+        _location = Path.Combine(_defaultParentFolder, _name);
     }
 
     /// <inheritdoc />
@@ -171,7 +182,7 @@ public sealed class CloneWizardViewModel : WizardViewModelBase
     {
         get
         {
-            string parent = Path.GetDirectoryName(VmCloneServiceBase.TrimSeparators(Location)) is { Length: > 0 } p ? p : _lastParentFolder;
+            string parent = Path.GetDirectoryName(VmCloneServiceBase.TrimSeparators(Location)) is { Length: > 0 } p ? p : _defaultParentFolder;
             return Path.Combine(parent, Name.Trim());
         }
     }

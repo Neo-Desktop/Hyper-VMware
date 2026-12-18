@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using HyperVmware.Services;
 
 namespace HyperVmware.Library;
 
@@ -90,11 +91,7 @@ public sealed class JsonLibraryStore : ILibraryStore
     {
         try
         {
-            string path = PathFor(host);
-            Directory.CreateDirectory(_root);
-            string temp = path + ".tmp";
-            File.WriteAllText(temp, Serialize(data));
-            File.Move(temp, path, overwrite: true);
+            AtomicFile.WriteAllText(PathFor(host), Serialize(data));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

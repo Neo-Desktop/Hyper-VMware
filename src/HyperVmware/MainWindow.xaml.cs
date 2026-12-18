@@ -34,27 +34,28 @@ public partial class MainWindow : Window
         viewModel.Library.Dialogs = new WindowLibraryDialogs(this);
 
         viewModel.PropertyChanged += OnViewModelPropertyChanged;
-        Closing += (_, _) => viewModel.Shutdown();
+        Closing += OnWindowClosing;
         StartPerformanceSampling();
 
         // Ctrl+D opens the settings, as in VMware Workstation.
         InputBindings.Add(new KeyBinding(new RelayCommand(_ => OpenVmSettings()), Key.D, ModifierKeys.Control));
+        InitializePreferences();
     }
 
     /// <summary>
-    /// Opens the "Virtual Machine Settings" dialog for the selected virtual machine.
+    /// Opens the "Virtual Machine Settings" dialog for the virtual machine of the menu item (see <see cref="TargetVm"/>).
     /// </summary>
     /// <param name="sender">The menu item.</param>
     /// <param name="e">Not used.</param>
-    private void OnVmSettingsClick(object sender, RoutedEventArgs e) => OpenVmSettings();
+    private void OnVmSettingsClick(object sender, RoutedEventArgs e) => OpenVmSettings(TargetVm(sender));
 
     /// <summary>
-    /// Opens the "Virtual Machine Settings" dialog for the virtual machine of the open tab, or else for the selected virtual machine.
-    /// After the dialog closes with OK, the list refreshes.
+    /// Opens the "Virtual Machine Settings" dialog for a virtual machine. After the dialog closes with OK, the list refreshes.
     /// </summary>
-    private void OpenVmSettings()
+    /// <param name="vm">The virtual machine. Null for the virtual machine of the open tab, or else the selected virtual machine.</param>
+    private void OpenVmSettings(VmItemViewModel? vm = null)
     {
-        VmItemViewModel? vm = _viewModel.SelectedTab as VmItemViewModel ?? _viewModel.SelectedVm;
+        vm ??= _viewModel.ResolveTarget(null);
         IVmSettingsService? service = VmSettingsServiceFactory.Create(_viewModel.Service);
         if (vm is null || service is null)
         {
@@ -152,6 +153,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Opens the tab of a virtual machine when the user pushes Enter on its row in the Home list.
+    /// F2 renames the virtual machine and Delete deletes it from the disk, after a confirmation.
     /// </summary>
     /// <param name="sender">The list row.</param>
     /// <param name="e">The key data.</param>
@@ -160,6 +162,10 @@ public partial class MainWindow : Window
         if (e.Key == Key.Enter && sender is ListViewItem { DataContext: VmItemViewModel vm })
         {
             _viewModel.OpenVmCommand.Execute(vm);
+            e.Handled = true;
+        }
+        else if (sender is ListViewItem item && TryRunVmKey(e.Key, item))
+        {
             e.Handled = true;
         }
     }
@@ -331,24 +337,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Shows the "About" box.
+    /// Closes the application, also when the background mode is on.
     /// </summary>
     /// <param name="sender">The menu item.</param>
     /// <param name="e">Not used.</param>
-    private void OnAboutClick(object sender, RoutedEventArgs e)
-    {
-        MessageBox.Show(
-            this,
-            "Hyper-VMware\n\nA VMware-style console for Microsoft Hyper-V.",
-            "About Hyper-VMware",
-            MessageBoxButton.OK,
-            MessageBoxImage.Information);
-    }
-
-    /// <summary>
-    /// Closes the application.
-    /// </summary>
-    /// <param name="sender">The menu item.</param>
-    /// <param name="e">Not used.</param>
-    private void OnExitClick(object sender, RoutedEventArgs e) => Close();
+    private void OnExitClick(object sender, RoutedEventArgs e) => ExitApplication();
 }
