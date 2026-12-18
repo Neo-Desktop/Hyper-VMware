@@ -23,6 +23,12 @@ public static class ProjectLinks
     /// <summary>The folder with the documentation.</summary>
     public const string Documentation = Home + "/tree/main/docs";
 
+    /// <summary>The license text (GNU AGPL version 3 only).</summary>
+    public const string License = Home + "/blob/main/LICENSE";
+
+    /// <summary>The licensing terms: the AGPL-3.0-only license, the commercial license and the contribution terms.</summary>
+    public const string Licensing = Home + "/blob/main/LICENSING.md";
+
     /// <summary>The REST API address of the release list. The update check reads the newest 30 releases.</summary>
     public const string ReleasesApi = "https://api.github.com/repos/" + Owner + "/" + Repository + "/releases?per_page=30";
 

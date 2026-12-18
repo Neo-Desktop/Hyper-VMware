@@ -6,7 +6,7 @@ using HyperVmware.ViewModels.Preferences;
 namespace HyperVmware.Views.Preferences;
 
 /// <summary>
-/// The About box: the version, the build data and the project links.
+/// The About box: the version, the build data, the project links and the license notice.
 /// </summary>
 public partial class AboutDialog : Window
 {
@@ -91,6 +91,11 @@ public partial class AboutDialog : Window
     /// <param name="sender">The link.</param>
     /// <param name="e">Not used.</param>
     private void OnDocsClick(object sender, RoutedEventArgs e) => _launcher.Open(ProjectLinks.Documentation);
+
+    /// <summary>Opens the licensing terms (the AGPL-3.0-only license and the commercial license).</summary>
+    /// <param name="sender">The link.</param>
+    /// <param name="e">Not used.</param>
+    private void OnLicenseClick(object sender, RoutedEventArgs e) => _launcher.Open(ProjectLinks.Licensing);
 
     /// <summary>Closes the dialog.</summary>
     /// <param name="sender">The OK button.</param>

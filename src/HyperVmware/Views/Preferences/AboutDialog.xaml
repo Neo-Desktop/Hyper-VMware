@@ -1,4 +1,4 @@
-<!-- Help > About Hyper-VMware: the version, the build data and the project links. -->
+<!-- Help > About Hyper-VMware: the version, the build data, the project links and the license notice. -->
 <Window x:Class="HyperVmware.Views.Preferences.AboutDialog"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
@@ -42,10 +42,16 @@
                 <Button Style="{StaticResource LinkButton}" Margin="0,3,16,3" Click="OnReleasesClick">
                     <TextBlock Text="Release notes" TextDecorations="Underline" />
                 </Button>
-                <Button Style="{StaticResource LinkButton}" Click="OnDocsClick">
+                <Button Style="{StaticResource LinkButton}" Margin="0,3,16,3" Click="OnDocsClick">
                     <TextBlock Text="Documentation" TextDecorations="Underline" />
                 </Button>
+                <Button Style="{StaticResource LinkButton}" Click="OnLicenseClick">
+                    <TextBlock Text="License" TextDecorations="Underline" />
+                </Button>
             </StackPanel>
+            <!-- The Appropriate Legal Notices of the GNU AGPL, section 0 and section 5(d). -->
+            <TextBlock TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{DynamicResource SubtleTextBrush}"
+                       Text="Copyright (C) 2026 Neo-Desktop and the Hyper-VMware contributors. This program is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License, version 3 only. This program comes with NO WARRANTY. Click License to see the license. A commercial license is also available." />
             <TextBlock TextWrapping="Wrap" Margin="0,10,0,0" Foreground="{DynamicResource SubtleTextBrush}"
                        Text="Hyper-VMware is not a product of VMware or Microsoft. VMware Workstation is a trademark of Broadcom. Hyper-V is a trademark of Microsoft." />
         </StackPanel>
