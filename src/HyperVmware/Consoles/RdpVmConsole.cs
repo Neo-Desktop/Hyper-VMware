@@ -1,6 +1,7 @@
 using System.Runtime.Versioning;
 using System.Windows;
 using System.Windows.Forms.Integration;
+using System.Windows.Threading;
 using HyperVmware.Displays;
 using HyperVmware.Services;
 
@@ -12,9 +13,12 @@ namespace HyperVmware.Consoles;
 /// This is the same protocol as VMConnect.exe. The console has full keyboard and mouse input.
 /// </summary>
 /// <remarks>
-/// The tab uses a basic session, which works with each guest. Full screen on more than one monitor uses an
-/// enhanced session, because only the Remote Desktop server of the guest can show more than one monitor.
-/// When the user leaves that full-screen mode, the console goes back to a basic session.
+/// By default the tab uses a basic session, which works with each guest. The user can switch the tab to an enhanced session
+/// (<see cref="VmConsoleBase.ToggleEnhancedSessionCommand"/>), which gives the local resources of
+/// <see cref="VmDisplaySettings.GetResources"/> to the guest and can fit the guest resolution to the tab.
+/// When an enhanced session fails, the tab goes back to a basic session.
+/// Full screen on more than one monitor always uses an enhanced session, because only the Remote Desktop server of the
+/// guest can show more than one monitor. When the user leaves that full-screen mode, the console goes back to the session of the tab.
 /// </remarks>
 [SupportedOSPlatform("windows")]
 public sealed class RdpVmConsole : VmConsoleBase
@@ -25,12 +29,22 @@ public sealed class RdpVmConsole : VmConsoleBase
     private const string MultiMonitorFailedText =
         "Full screen on more than one monitor needs an enhanced session. Make sure that the guest supports enhanced sessions and that a user can sign in.";
 
+    private const string EnhancedFailedText =
+        "The enhanced session is not available, so the console uses a basic session. Make sure that the guest supports enhanced sessions and that a user can sign in.";
+
+    /// <summary>The time to wait after the last size change before the guest resolution changes.</summary>
+    private static readonly TimeSpan AutofitDelay = TimeSpan.FromMilliseconds(600);
+
     private readonly HostConnection _connection;
     private readonly RdpClientDriver _driver;
     private readonly WindowsFormsHost _host;
     private string? _notice;
+    private readonly DispatcherTimer _autofit;
     private int _monitorCount = 1;
     private bool _switching;
+    private bool _disconnecting;
+    private bool _multiMonitor;
+    private SessionResolution? _lastAutofit;
 
     /// <summary>
     /// Makes a Remote Desktop console. The ActiveX control is made at once, so this
@@ -49,6 +63,9 @@ public sealed class RdpVmConsole : VmConsoleBase
         _driver.Control.AllowDrop = true;
         _driver.Control.DragEnter += OnDragEnter;
         _driver.Control.DragDrop += OnDragDrop;
+        _driver.Control.SizeChanged += (_, _) => ScheduleAutofit();
+        _autofit = new DispatcherTimer { Interval = AutofitDelay };
+        _autofit.Tick += (_, _) => Autofit();
         _host = new WindowsFormsHost { Child = _driver.Control };
         _host.Loaded += (_, _) => _driver.TryConnectPending();
     }
@@ -70,22 +87,43 @@ public sealed class RdpVmConsole : VmConsoleBase
     public override FrameworkElement View => _host;
 
     /// <inheritdoc />
-    public override string KindText => IsMultiMonitorSession
-        ? $"enhanced session, {_monitorCount} monitors"
-        : "Virtual Machine Connection";
+    public override string KindText => (IsMultiMonitorSession, IsEnhancedSession) switch
+    {
+        (true, _) => $"enhanced session, {_monitorCount} monitors",
+        (false, true) => "enhanced session",
+        _ => "Virtual Machine Connection",
+    };
+
+    /// <inheritdoc />
+    public override bool SupportsEnhancedSession => true;
 
     /// <summary>True while the console shows an enhanced session on more than one monitor.</summary>
-    public bool IsMultiMonitorSession => _driver.Endpoint.Kind == RdpSessionKind.Enhanced;
+    public bool IsMultiMonitorSession => _multiMonitor && IsEnhancedSession;
+
+    /// <summary>True while the console shows an enhanced session, in the tab or on more than one monitor.</summary>
+    public bool IsEnhancedSession => _driver.Endpoint.Kind == RdpSessionKind.Enhanced;
 
     /// <inheritdoc />
     public override void Connect()
     {
         _notice = null;
-        ConnectBasic();
+        ConnectTab();
     }
 
     /// <inheritdoc />
-    public override void Disconnect() => _driver.Disconnect();
+    public override void Disconnect()
+    {
+        _disconnecting = true;
+        try
+        {
+            _autofit.Stop();
+            _driver.Disconnect();
+        }
+        finally
+        {
+            _disconnecting = false;
+        }
+    }
 
     /// <inheritdoc />
     /// <remarks>
@@ -103,6 +141,7 @@ public sealed class RdpVmConsole : VmConsoleBase
     {
         _notice = null;
         _monitorCount = monitors.Count;
+        _multiMonitor = true;
         if (_driver.Control.Ocx is { } ocx)
         {
             ((dynamic)ocx).FullScreenTitle = FullScreenTitle;
@@ -110,7 +149,35 @@ public sealed class RdpVmConsole : VmConsoleBase
 
         Reconnect(
             RdpEndpoint.VmConnect(_connection, VmId, enhanced: true),
-            new RdpSessionOptions(Stretch, layout, StartFullScreen: true));
+            new RdpSessionOptions(Stretch, layout, StartFullScreen: true, Resources: SessionSettings.GetResources()));
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// A change between basic and enhanced session, or a change of the resources or the resolution of an enhanced session,
+    /// connects the tab again. A change of Autofit Guest only changes the resolution. During full screen on more than one monitor,
+    /// the new settings apply when the console goes back to the tab.
+    /// </remarks>
+    protected override void OnSessionSettingsChanged(VmDisplaySettings previous)
+    {
+        VmDisplaySettings current = SessionSettings;
+        if (_multiMonitor || State == ConsoleState.Disconnected)
+        {
+            return;
+        }
+
+        bool reconnect = previous.EnhancedSession != current.EnhancedSession
+            || (current.EnhancedSession && (previous.GetResources() != current.GetResources() || previous.Resolution != current.Resolution))
+            || previous.GetResources().WindowsKeys != current.GetResources().WindowsKeys;
+        if (reconnect)
+        {
+            _notice = null;
+            ConnectTab();
+        }
+        else if (current.AutofitGuest && !previous.AutofitGuest)
+        {
+            ScheduleAutofit();
+        }
     }
 
     /// <inheritdoc />
@@ -124,6 +191,7 @@ public sealed class RdpVmConsole : VmConsoleBase
     {
         if (disposing)
         {
+            _autofit.Stop();
             _host.Child = null;
             _driver.Dispose();
             _host.Dispose();
@@ -164,10 +232,87 @@ public sealed class RdpVmConsole : VmConsoleBase
     }
 
     /// <summary>
+    /// Connects the session of the tab, on one monitor: an enhanced session when <see cref="VmConsoleBase.WantsEnhancedSession"/>
+    /// is true, otherwise a basic session.
+    /// </summary>
+    private void ConnectTab()
+    {
+        if (WantsEnhancedSession)
+        {
+            ConnectEnhanced();
+        }
+        else
+        {
+            ConnectBasic();
+        }
+    }
+
+    /// <summary>
     /// Connects a basic session in the tab, on one monitor.
     /// </summary>
     private void ConnectBasic()
-        => Reconnect(RdpEndpoint.VmConnect(_connection, VmId, enhanced: false), new RdpSessionOptions(Stretch));
+    {
+        _multiMonitor = false;
+        Reconnect(
+            RdpEndpoint.VmConnect(_connection, VmId, enhanced: false),
+            new RdpSessionOptions(Stretch, Resources: SessionSettings.GetResources()));
+    }
+
+    /// <summary>
+    /// Connects an enhanced session in the tab, on one monitor. The resolution is the fixed resolution of the settings,
+    /// or else the size of the console area.
+    /// </summary>
+    private void ConnectEnhanced()
+    {
+        _multiMonitor = false;
+        SessionResolution? size = SessionSettings.GetResolution() ?? ControlResolution();
+        _lastAutofit = size;
+        Reconnect(
+            RdpEndpoint.VmConnect(_connection, VmId, enhanced: true),
+            new RdpSessionOptions(Stretch, Resources: SessionSettings.GetResources(), DesktopSize: size));
+    }
+
+    /// <summary>
+    /// Gives the resolution that fills the console area.
+    /// </summary>
+    /// <returns>The resolution, or null when the area is too small or not shown yet.</returns>
+    private SessionResolution? ControlResolution()
+        => SessionResolution.Fit(_driver.Control.ClientSize.Width, _driver.Control.ClientSize.Height);
+
+    /// <summary>
+    /// Starts the wait before Autofit Guest changes the guest resolution. Each size change starts the wait again,
+    /// so that a drag of the window border gives one change only.
+    /// </summary>
+    private void ScheduleAutofit()
+    {
+        _autofit.Stop();
+        if (CanAutofit)
+        {
+            _autofit.Start();
+        }
+    }
+
+    /// <summary>
+    /// True when Autofit Guest can change the guest resolution: an enhanced session in the tab, with Autofit Guest on and no fixed resolution.
+    /// </summary>
+    private bool CanAutofit => IsEnhancedSession && !_multiMonitor && SessionSettings.AutofitGuest && SessionSettings.GetResolution() is null;
+
+    /// <summary>
+    /// Changes the guest resolution to the size of the console area (VMware: Autofit Guest).
+    /// </summary>
+    private void Autofit()
+    {
+        _autofit.Stop();
+        if (!CanAutofit || State != ConsoleState.Connected || ControlResolution() is not { } size || size == _lastAutofit)
+        {
+            return;
+        }
+
+        if (_driver.UpdateDesktopSize(size))
+        {
+            _lastAutofit = size;
+        }
+    }
 
     /// <summary>
     /// Stops the current session and starts a new session with other settings. The state events of the
@@ -191,42 +336,61 @@ public sealed class RdpVmConsole : VmConsoleBase
 
         _driver.Connect();
         OnPropertyChanged(nameof(IsMultiMonitorSession));
+        OnPropertyChanged(nameof(IsEnhancedSession));
         OnPropertyChanged(nameof(KindText));
         OnPropertyChanged(nameof(StatusText));
     }
 
     /// <summary>
     /// Copies the state of the driver to the console. When an enhanced session fails, the console goes back to
-    /// a basic session and keeps a notice for the status text.
+    /// the session of the tab (or a basic session when the tab session is the one that failed) and keeps a notice for the status text.
     /// </summary>
     private void OnDriverStateChanged()
     {
-        if (_switching)
+        if (_switching || _disconnecting)
         {
+            if (_disconnecting)
+            {
+                State = _driver.State;
+            }
+
             return;
         }
 
-        if (IsMultiMonitorSession && _driver.State == ConsoleState.Disconnected)
+        if (IsEnhancedSession && _driver.State == ConsoleState.Disconnected)
         {
-            _notice = _driver.ErrorText is null ? null : MultiMonitorFailedText;
-            string? notice = _notice;
-            ConnectBasic();
-            _notice = notice;
-            return;
+            bool failed = _driver.ErrorText is not null;
+            if (IsMultiMonitorSession)
+            {
+                _notice = failed ? MultiMonitorFailedText : null;
+                ConnectTab();
+                return;
+            }
+
+            if (failed)
+            {
+                _notice = EnhancedFailedText;
+                ConnectBasic();
+                return;
+            }
         }
 
         State = _driver.State;
         ErrorText = _driver.ErrorText ?? _notice;
+        if (State == ConsoleState.Connected)
+        {
+            ScheduleAutofit();
+        }
     }
 
     /// <summary>
-    /// Goes back to a basic session in the tab when the user leaves the full screen on more than one monitor.
+    /// Goes back to the session of the tab when the user leaves the full screen on more than one monitor.
     /// </summary>
     private void OnFullScreenExited()
     {
         if (IsMultiMonitorSession)
         {
-            ConnectBasic();
+            ConnectTab();
         }
     }
 }

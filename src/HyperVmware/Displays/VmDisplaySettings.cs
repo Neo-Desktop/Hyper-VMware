@@ -6,8 +6,8 @@ using HyperVmware.Services;
 namespace HyperVmware.Displays;
 
 /// <summary>
-/// The display settings of one virtual machine: the monitor layout for full screen and the
-/// programs that the user started in Unity mode.
+/// The display settings of one virtual machine: the monitor layout for full screen, the
+/// programs that the user started in Unity mode, and the console session settings.
 /// </summary>
 public sealed record VmDisplaySettings
 {
@@ -19,6 +19,38 @@ public sealed record VmDisplaySettings
 
     /// <summary>The programs that the user started in Unity mode, the most recent first.</summary>
     public IReadOnlyList<SeamlessProgram> RecentPrograms { get; init; } = [];
+
+    /// <summary>
+    /// True when the console of the tab uses an enhanced session. False for a basic session, which works with each guest.
+    /// </summary>
+    public bool EnhancedSession { get; init; }
+
+    /// <summary>The local resources for enhanced sessions. Null for <see cref="ConsoleResources.Default"/>.</summary>
+    public ConsoleResources? Resources { get; init; }
+
+    /// <summary>
+    /// The resolution of an enhanced session in the tab, in the form "1920x1080". Null to fit the console area.
+    /// </summary>
+    public string? Resolution { get; init; }
+
+    /// <summary>
+    /// True to change the guest resolution when the console area changes size (VMware: Autofit Guest).
+    /// Only an enhanced session with no fixed <see cref="Resolution"/> can do this.
+    /// </summary>
+    public bool AutofitGuest { get; init; } = true;
+
+    /// <summary>
+    /// Gives the local resources for enhanced sessions.
+    /// </summary>
+    /// <returns>The resources, or the default resources when none are set.</returns>
+    public ConsoleResources GetResources() => Resources ?? ConsoleResources.Default;
+
+    /// <summary>
+    /// Gives the fixed resolution of an enhanced session.
+    /// </summary>
+    /// <returns>The resolution, or null to fit the console area (also when the text is not correct).</returns>
+    public SessionResolution? GetResolution()
+        => SessionResolution.TryParse(Resolution, out SessionResolution resolution) ? resolution : null;
 
     /// <summary>
     /// Gives the monitor layout, or null when no layout is set or the text is not correct.

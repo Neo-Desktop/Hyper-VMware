@@ -54,7 +54,8 @@ public partial class RemoteAccessDialog : Window
             return;
         }
 
-        string text = RemoteConsoleFile.Build(HostBox.Text.Trim(), _vm.Id, EnhancedBox.IsChecked == true);
+        string text = RemoteConsoleFile.Build(
+            HostBox.Text.Trim(), _vm.Id, EnhancedBox.IsChecked == true, _vm.Host?.LoadDisplaySettings(_vm).GetResources());
         try
         {
             File.WriteAllText(dialog.FileName, text);

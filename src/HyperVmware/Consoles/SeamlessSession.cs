@@ -61,6 +61,15 @@ public sealed class SeamlessSession : ObservableObject, IDisposable
     /// </summary>
     public System.Windows.Forms.Control Control => _driver.Control;
 
+    /// <summary>
+    /// The local resources that the session gives to the guest. Set them before <see cref="Start"/>.
+    /// </summary>
+    public ConsoleResources Resources
+    {
+        get => _driver.Options.Resources ?? ConsoleResources.Default;
+        set => _driver.Options = _driver.Options with { Resources = value };
+    }
+
     /// <summary>The connection state.</summary>
     public ConsoleState State
     {

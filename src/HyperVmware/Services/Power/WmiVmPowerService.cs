@@ -7,7 +7,7 @@ namespace HyperVmware.Services.Power;
 
 /// <summary>
 /// Changes the power state of Hyper-V virtual machines through WMI (namespace root\virtualization\v2).
-/// It uses Msvm_ComputerSystem.RequestStateChange for power on, suspend, power off and reset,
+/// It uses Msvm_ComputerSystem.RequestStateChange for power on, suspend, pause, power off and reset,
 /// and Msvm_ShutdownComponent.InitiateShutdown for a shut down of the guest. All the work runs on a background thread.
 /// </summary>
 [SupportedOSPlatform("windows")]
@@ -21,6 +21,9 @@ public sealed class WmiVmPowerService : VmPowerServiceBase
 
     /// <summary>The RequestedState value of RequestStateChange that saves the state of a virtual machine.</summary>
     private const ushort RequestSaved = 6;
+
+    /// <summary>The RequestedState value of RequestStateChange that pauses a virtual machine.</summary>
+    private const ushort RequestPaused = 9;
 
     /// <summary>The RequestedState value of RequestStateChange that resets a virtual machine.</summary>
     private const ushort RequestReset = 11;
@@ -54,6 +57,7 @@ public sealed class WmiVmPowerService : VmPowerServiceBase
                 VmPowerAction.PowerOn => RequestRunning,
                 VmPowerAction.Suspend => RequestSaved,
                 VmPowerAction.Reset => RequestReset,
+                VmPowerAction.Pause => RequestPaused,
                 _ => RequestOff,
             };
 
