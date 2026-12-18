@@ -9,7 +9,7 @@ namespace HyperVmware;
 public partial class App
 {
     private static readonly Lazy<DemoSnapshotService> DemoSnapshots = new(() => new DemoSnapshotService());
-    private static (HostConnection Connection, ISnapshotService Service)? _lastSnapshotService;
+    private static readonly HostServiceCache<ISnapshotService> SnapshotServices = new(c => new WmiSnapshotService(c));
 
     /// <summary>
     /// Gets the checkpoint service for a host. With --demo on the command line, the service is one shared
@@ -18,20 +18,6 @@ public partial class App
     /// </summary>
     /// <param name="connection">The connected host.</param>
     /// <returns>The service.</returns>
-    public static ISnapshotService GetSnapshotService(HostConnection connection)
-    {
-        if (IsDemo)
-        {
-            return DemoSnapshots.Value;
-        }
-
-        if (_lastSnapshotService is { } last && last.Connection == connection)
-        {
-            return last.Service;
-        }
-
-        var service = new WmiSnapshotService(connection);
-        _lastSnapshotService = (connection, service);
-        return service;
-    }
+    public static ISnapshotService GetSnapshotService(HostConnection connection) =>
+        IsDemo ? DemoSnapshots.Value : SnapshotServices.Get(connection);
 }

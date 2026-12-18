@@ -18,6 +18,12 @@ public sealed class DemoHyperVService : IHyperVService
     /// <summary>The power states that the demo power service set, by GUID. They replace the sample states.</summary>
     private static readonly Dictionary<string, VmState> States = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The names that the demo rename service set, by GUID. They replace the sample names.</summary>
+    private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The GUIDs of the virtual machines that the demo delete service removed.</summary>
+    private static readonly HashSet<string> Removed = new(StringComparer.OrdinalIgnoreCase);
+
     private static readonly DateTime Started = DateTime.UtcNow;
     private readonly HostConnection _connection;
 
@@ -40,10 +46,15 @@ public sealed class DemoHyperVService : IHyperVService
         {
             Added[machine.Id] = machine;
         }
+
+        lock (States)
+        {
+            Removed.Remove(machine.Id);
+        }
     }
 
     /// <summary>
-    /// Removes a virtual machine that <see cref="AddMachine"/> added.
+    /// Removes a virtual machine from the demo list: one that <see cref="AddMachine"/> added, or a sample.
     /// </summary>
     /// <param name="id">The GUID.</param>
     public static void RemoveMachine(string id)
@@ -51,6 +62,24 @@ public sealed class DemoHyperVService : IHyperVService
         lock (Added)
         {
             Added.Remove(id);
+        }
+
+        lock (States)
+        {
+            Removed.Add(id);
+        }
+    }
+
+    /// <summary>
+    /// Gives a new name to a virtual machine of the demo list, so that the next read gives the new name.
+    /// </summary>
+    /// <param name="id">The GUID.</param>
+    /// <param name="name">The new name.</param>
+    public static void RenameMachine(string id, string name)
+    {
+        lock (States)
+        {
+            Names[id] = name;
         }
     }
 
@@ -68,23 +97,27 @@ public sealed class DemoHyperVService : IHyperVService
     }
 
     /// <summary>
-    /// Applies the power states that <see cref="SetState"/> set. A virtual machine that is not running has no uptime.
+    /// Applies the changes of the demo services: the power states that <see cref="SetState"/> set,
+    /// the names that <see cref="RenameMachine"/> set and the removals of <see cref="RemoveMachine"/>.
+    /// A virtual machine that is not running has no uptime.
     /// </summary>
     /// <param name="machines">The sample virtual machines.</param>
-    /// <returns>The virtual machines with their current power states.</returns>
+    /// <returns>The virtual machines with their current states and names.</returns>
     private static IReadOnlyList<VirtualMachine> WithStates(IReadOnlyList<VirtualMachine> machines)
     {
         lock (States)
         {
-            if (States.Count == 0)
+            if (States.Count == 0 && Names.Count == 0 && Removed.Count == 0)
             {
                 return machines;
             }
 
             return machines
+                .Where(m => !Removed.Contains(m.Id))
                 .Select(m => States.TryGetValue(m.Id, out VmState state) && state != m.State
                     ? m with { State = state, Uptime = TimeSpan.Zero }
                     : m)
+                .Select(m => Names.TryGetValue(m.Id, out string? name) ? m with { Name = name } : m)
                 .ToList();
         }
     }
