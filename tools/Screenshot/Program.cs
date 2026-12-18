@@ -1,9 +1,11 @@
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using HyperVmware;
+using HyperVmware.Displays;
 using HyperVmware.Library;
 using HyperVmware.Models;
 using HyperVmware.Models.Settings;
@@ -93,6 +95,14 @@ public static class Program
         Pump();
         Render(window, Path.Combine(outDir, "vm-tab.png"));
 
+        // The console bar of a narrow window: the buttons show only their icons, and the state stays.
+        window.Width = 980;
+        Pump();
+        Render(window, Path.Combine(outDir, "vm-tab-narrow.png"));
+        window.Width = 1280;
+        Pump();
+        RenderConsoleNotices(outDir, string.Empty);
+
         vm.OpenVmCommand.Execute(vm.VirtualMachines.First(v => v.Name.StartsWith("Legacy")));
         Pump();
         Render(window, Path.Combine(outDir, "vm-tab-saved.png"));
@@ -169,11 +179,43 @@ public static class Program
         vm.OpenVmCommand.Execute(domainController);
         Pump();
         Render(window, Path.Combine(outDir, "vm-tab-dark.png"));
+        RenderConsoleNotices(outDir, "-dark");
 
         RenderDialog(window, new PreferencesDialog(new PreferencesViewModel(App.Preferences, 0)), Path.Combine(outDir, "preferences-workspace-dark.png"));
         RenderDiskUtilities(local, outDir, "-dark");
         RenderPassthroughSettings(outDir, "-dark");
         window.Close();
+    }
+
+    /// <summary>
+    /// Renders the message boxes of the console (information, warning and error) to a PNG file. The console shows them
+    /// in a popup, which a window picture does not have, so this method puts the panel in a window of its own.
+    /// </summary>
+    /// <param name="outDir">The output folder.</param>
+    /// <param name="suffix">The text after the file name, for example "-dark".</param>
+    private static void RenderConsoleNotices(string outDir, string suffix)
+    {
+        var notices = new ConsoleNoticeList();
+        DateTime now = DateTime.UtcNow;
+        notices.Show("Cannot type the text in \"Domain Controller\". The host did not accept the keys.", NoticeSeverity.Error, now);
+        notices.Show(
+            "The enhanced session is not available, so the console uses a basic session. Make sure that the guest supports enhanced sessions and that a user can sign in.",
+            NoticeSeverity.Warning,
+            now);
+        notices.Show("12 characters were not typed. The guest keyboard types only ASCII characters.", NoticeSeverity.Info, now);
+
+        var window = new Window
+        {
+            Content = new Border
+            {
+                Background = (Brush)Application.Current.FindResource("ConsoleBrush"),
+                Padding = new Thickness(12, 6, 12, 12),
+                Child = new ConsoleNoticePanel { Notices = notices },
+            },
+            SizeToContent = SizeToContent.WidthAndHeight,
+            WindowStyle = WindowStyle.None,
+        };
+        RenderDialog(window, Path.Combine(outDir, $"console-notices{suffix}.png"));
     }
 
     /// <summary>

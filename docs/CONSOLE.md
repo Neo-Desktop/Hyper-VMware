@@ -4,6 +4,22 @@ This page tells you how to use the console features that come from Hyper-V Virtu
 
 All commands apply to the virtual machine of the open tab. On the Home tab, they apply to the selected virtual machine.
 
+## Read the console status and messages
+
+The right side of the console bar shows the state of the console: Connected, Connecting or Disconnected. Hold the mouse on the state to see the full status, for example the session type.
+
+Messages of the console show in boxes at the bottom-right corner of the console, as in VMware Workstation:
+
+| Box | Example | Closes |
+|---|---|---|
+| Information (blue edge) | "12 characters were not typed." | After 8 seconds, or when you click its close button. |
+| Warning (yellow edge) | "The console uses a basic session." | When you click its close button. |
+| Error (red edge) | "Remote Desktop disconnect reason 2308." | When you click its close button, or when the console connects again. |
+
+The console shows at most 3 boxes. The boxes show only while the application window is active.
+
+When the window is narrow, the buttons of the console bar show only their icons. Hold the mouse on a button to see what it does.
+
 ## Use a basic or an enhanced session
 
 The console of the tab has two session types:

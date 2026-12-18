@@ -17,6 +17,7 @@
             <conv:StateToBrushConverter x:Key="StateToBrush" />
             <conv:NullToVisibilityConverter x:Key="NullToCollapsed" />
             <conv:NotNullConverter x:Key="NotNull" />
+            <conv:WidthToVisibilityConverter x:Key="WidthAtLeast" />
         </ResourceDictionary>
     </Application.Resources>
 </Application>

@@ -114,10 +114,32 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
             if (SetProperty(ref _state, value))
             {
                 OnPropertyChanged(nameof(StatusText));
+                OnPropertyChanged(nameof(StateText));
                 OnPropertyChanged(nameof(IsDisconnected));
+                if (value == ConsoleState.Connected)
+                {
+                    // The errors of the last connection are not true now.
+                    Notices.RemoveAll(NoticeSeverity.Error);
+                }
             }
         }
     }
+
+    /// <summary>
+    /// The short state for the console bar: "Connected", "Connecting..." or "Disconnected".
+    /// <see cref="StatusText"/> gives the full text, for the tooltip.
+    /// </summary>
+    public string StateText => _state switch
+    {
+        ConsoleState.Connected => "Connected",
+        ConsoleState.Connecting => "Connecting...",
+        _ => "Disconnected",
+    };
+
+    /// <summary>
+    /// The messages in the bottom-right corner of the console, newest first. A new <see cref="ErrorText"/> adds a message.
+    /// </summary>
+    public ConsoleNoticeList Notices { get; } = new();
 
     /// <summary>True when the console is not connected. The toolbar then shows the Reconnect button.</summary>
     public bool IsDisconnected => _state == ConsoleState.Disconnected;
@@ -131,6 +153,7 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
             if (SetProperty(ref _errorText, value))
             {
                 OnPropertyChanged(nameof(StatusText));
+                ShowNotice(value, _state == ConsoleState.Disconnected ? NoticeSeverity.Error : NoticeSeverity.Warning);
             }
         }
     }
@@ -194,6 +217,13 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
     /// Stops the connection. The view stays, so <see cref="Connect"/> can start again.
     /// </summary>
     public abstract void Disconnect();
+
+    /// <summary>
+    /// Shows a message in the bottom-right corner of the console. An empty text shows nothing.
+    /// </summary>
+    /// <param name="text">The message text.</param>
+    /// <param name="severity">The importance. An information message closes after a short time.</param>
+    public void ShowNotice(string? text, NoticeSeverity severity) => Notices.Show(text, severity, DateTime.UtcNow);
 
     /// <summary>
     /// Changes the session settings. A connected console uses the new settings at once: it can connect again.
