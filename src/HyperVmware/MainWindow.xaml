@@ -606,6 +606,7 @@
                 <MenuItem Header="Capture Scree_n..." Command="{x:Static local:MainWindow.CaptureScreenCommand}" />
                 <MenuItem Header="_Manage">
                     <MenuItem Header="_Clone..." Click="OnCloneClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
+                    <MenuItem Header="Virtual _Disk Utilities..." Click="OnDiskUtilitiesClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
                 </MenuItem>
                 <MenuItem Header="S_ettings..." Click="OnVmSettingsClick" InputGestureText="Ctrl+D" />
                 <Separator />

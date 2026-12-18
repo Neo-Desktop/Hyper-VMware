@@ -277,3 +277,13 @@ For the user procedures, the saved data and the benchmark results, see [REMOTE-H
 - `MainWindow.CaptureScreenCommand` reads the guest screen at its display resolution and writes a PNG file with `ScreenshotStore.WritePng`.
 
 For the procedures, the WMI sources and the measurements, see [PERFORMANCE.md](PERFORMANCE.md).
+
+## 19. Virtual disk utilities
+
+- `VirtualDiskRules` (in `Models/Disks`) has the pure rules: which disks can be compacted, converted and mounted, the 2040 GB limit of VHD, the first proposed conversion and the name of the new file. Each check gives null or the text for the user. The dialog and the services use the same rules.
+- `IVirtualDiskService` has `GetInfoAsync`, `CompactAsync`, `ConvertAsync`, `MountAsync` and `UnmountAsync`. `VirtualDiskServiceBase` checks the path, reads the disk, applies the rules before each change and changes unexpected errors to `HyperVServiceException` through `ServiceGuard`. A subclass does only the host work.
+- `WmiVirtualDiskService` uses `Msvm_ImageManagementService`: `GetVirtualHardDiskSettingData` and `GetVirtualHardDiskState` (read), `CompactVirtualHardDisk` (mode 0, full; a VHDX disk is mounted read-only during the operation), `ConvertVirtualHardDisk` (the settings come from `WmiDiskProvisioner.DiskSettings`, which the clone and import code also uses) and `AttachVirtualHardDisk`. `Msvm_MountedStorageImage.DetachVirtualHardDisk` removes a mounted disk. On this computer, the service finds the new drive letters.
+- `DemoVirtualDiskService` keeps sample disk data in memory.
+- `DiskUtilitiesViewModel` reads the hard disks of the virtual machine from `IVmSettingsService`. To let the virtual machine use a converted disk, it changes the media path of the drive through `IVmSettingsService.ApplyAsync`, so no new write code was necessary.
+
+For the user procedures, see [DISK-UTILITIES.md](DISK-UTILITIES.md).

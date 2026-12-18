@@ -261,6 +261,10 @@ When a virtual machine is powered on, its summary page shows CPU, memory, disk a
 
 Click VM > Capture Screen, or the camera button on the console bar. Then type a file name and click Save. The application writes a PNG file at the display resolution of the guest. For the details, see [PERFORMANCE.md](PERFORMANCE.md).
 
+### 4.25 Map, compact or convert a virtual disk
+
+Click VM > Manage > Virtual Disk Utilities. You can mount a disk on the host to open its files, compact a disk to make its file smaller, and convert a disk to a different format (VHD or VHDX) or type (dynamically expanding or fixed size). The virtual machine must be off. For the procedures and the limits, see [DISK-UTILITIES.md](DISK-UTILITIES.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |
