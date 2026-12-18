@@ -15,6 +15,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\src\HyperVmware\Library\*.cs" Link="Linked\Library\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\HyperVmware\Services\AtomicFile.cs" Link="Linked\Services\AtomicFile.cs" />
   </ItemGroup>
 
   <ItemGroup>

@@ -33,7 +33,7 @@ The main window has these parts:
 
 | Part | Function |
 |---|---|
-| Menu bar | Gives the commands File, View, VM and Help. VM > Install Guest Additions puts the Guest Additions CD into the virtual machine. VM > Shared Folders and Drag and Drop, VM > Copy Files to Guest and VM > Open Files from Guest are the file functions. |
+| Menu bar | Gives the commands File, Edit, View, VM and Help. Edit > Preferences changes the default folder, the notification area icon, the hotkeys and the update check. VM > Install Guest Additions puts the Guest Additions CD into the virtual machine. VM > Shared Folders and Drag and Drop, VM > Copy Files to Guest and VM > Open Files from Guest are the file functions. |
 | Toolbar | Gives the power buttons, the library button and the refresh button. The power buttons are not available in this version. |
 | Library | Shows each host with its folders and virtual machines in a tree, and a "Tags" node for each host that has tags. A colored dot shows the power state. |
 | Tabs | Shows the Home tab and one tab for each virtual machine that you open. |
@@ -253,6 +253,14 @@ Power Off and Reset do not shut down the guest operating system. Unsaved data in
 
 During a state change (for example "Starting" or "Saving"), the commands are not available. The list refreshes after each command.
 
+### 4.23 Change the preferences and run in the background
+
+Click Edit > Preferences (Ctrl+P). You can set the default folder for new virtual machines, the notification area icon, the hotkeys and the update check.
+
+By default, the close button hides the window in the notification area. Click the icon to open the window again. To close the application, use File > Exit or Exit on the icon menu.
+
+For the details and the Help menu, see [PREFERENCES.md](PREFERENCES.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |
@@ -261,6 +269,7 @@ During a state change (for example "Starting" or "Saving"), the commands are not
 | "Access to Hyper-V on ... is denied." | Your account does not have Hyper-V permissions. | Start the application as administrator, or add your account to the "Hyper-V Administrators" group. Then sign out and sign in again. |
 | "... The next try is in ..." | A host that was connected is not available now. | The application tries again automatically. The wait doubles after each failure, to a maximum of 5 minutes. Push F5 to try immediately. |
 | "Cannot connect to Hyper-V on ..." | The network, the firewall or the credentials are not correct. | Make sure that the host is on. Make sure that the firewall lets WMI (DCOM) through. Make sure that the user name and password are correct. |
+| "Cannot connect to GitHub." or "GitHub refused the request ..." | The update check cannot read the release list. | Make sure that the computer is connected to the internet. GitHub accepts 60 requests each hour from one network without a sign-in. Try again later. |
 | "The guest operating system does not answer shut down requests." | The shutdown integration service is off, or the guest does not have it. | Turn on the service in VM > Settings > Integration Services, or use Power Off. |
 
 ## 6. Limits of this version

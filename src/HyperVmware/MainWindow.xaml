@@ -24,7 +24,7 @@
     <Window.InputBindings>
         <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
         <KeyBinding Key="F9" Command="{Binding ToggleLibraryCommand}" />
-        <KeyBinding Key="Enter" Modifiers="Ctrl+Alt" Command="{Binding SelectedVm.Console.FullScreenCommand}" />
+        <!-- The full screen hotkey uses the hotkey combination from Edit > Preferences. MainWindow.Background.cs adds it. -->
         <KeyBinding Key="U" Modifiers="Ctrl+Shift" Command="{Binding ToggleUnityCommand}" />
     </Window.InputBindings>
 
@@ -504,6 +504,8 @@
             </MenuItem>
             <MenuItem Header="_Edit">
                 <MenuItem Header="Virtual _Network Editor..." Click="OnNetworkEditorClick" IsEnabled="{Binding IsConnected}" />
+                <Separator />
+                <MenuItem Header="_Preferences..." Click="OnPreferencesClick" InputGestureText="Ctrl+P" />
             </MenuItem>
             <MenuItem Header="_View">
                 <MenuItem Header="_Library" IsCheckable="True" IsChecked="{Binding IsLibraryVisible}" InputGestureText="F9" />
@@ -512,7 +514,7 @@
                 <MenuItem Header="_Refresh" Command="{Binding RefreshCommand}" InputGestureText="F5" />
             </MenuItem>
             <MenuItem Header="V_M">
-                <MenuItem Header="_Full Screen" InputGestureText="Ctrl+Alt+Enter" Command="{Binding SelectedVm.Console.FullScreenCommand}" />
+                <MenuItem x:Name="FullScreenMenuItem" Header="_Full Screen" InputGestureText="Ctrl+Alt+Enter" Command="{Binding SelectedVm.Console.FullScreenCommand}" />
                 <MenuItem Header="Full Screen on _Multiple Monitors" Command="{Binding SelectedVm.Console.MultiMonitorCommand}" />
                 <MenuItem Header="C_ycle Multiple Monitors" Command="{Binding SelectedVm.Console.CycleMonitorsCommand}" />
                 <MenuItem Header="_Display Layout..." Click="OnDisplayLayoutClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
@@ -553,6 +555,15 @@
                 <MenuItem Header="Open Files from _Guest" Command="{Binding Sharing.OpenReceivedFilesCommand}" />
             </MenuItem>
             <MenuItem Header="_Help">
+                <MenuItem Header="Help _Topics" Click="OnHelpTopicsClick" InputGestureText="F1" />
+                <MenuItem Header="Online _Documentation" Click="OnOnlineDocsClick" />
+                <MenuItem Header="_Keyboard Shortcuts..." Click="OnKeyboardShortcutsClick" />
+                <Separator />
+                <MenuItem Header="Check for _Updates..." Click="OnCheckForUpdatesClick" />
+                <MenuItem Header="_Release Notes" Click="OnReleaseNotesClick" />
+                <MenuItem Header="Report a _Problem..." Click="OnReportProblemClick" />
+                <MenuItem Header="Open _Settings Folder" Click="OnOpenSettingsFolderClick" />
+                <Separator />
                 <MenuItem Header="_About Hyper-VMware" Click="OnAboutClick" />
             </MenuItem>
         </Menu>

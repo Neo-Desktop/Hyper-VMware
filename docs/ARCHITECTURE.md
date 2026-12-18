@@ -53,6 +53,10 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `docs` | Documentation. |
 | `tests/HyperVmware.Hosts.Tests` | Unit tests for the multi-host parts that do not need WPF. They run on Windows and Linux. |
 | `bench/HyperVmware.Benchmarks` | Synthetic benchmarks. Not in the solution. |
+| `src/HyperVmware/Preferences` | Preferences logic without WPF: `AppPreferences`, `PreferencesStore`, `Hotkeys`, `TrayPolicy` and `VmStateWatcher`. |
+| `src/HyperVmware/Services/Updates` | The update check without WPF: `AppVersion`, `ReleaseInfo`, `GitHubReleaseClient`, `UpdatePlanner`, `UpdateService`, `BuildInfo` and `ProjectLinks`. |
+| `src/HyperVmware/ViewModels/Preferences`, `src/HyperVmware/Views/Preferences` | The preferences dialog, the Software Updates dialog, the About box and the Keyboard Shortcuts dialog. `Views/TrayIcon.cs` is the notification area icon. |
+| `tests/HyperVmware.Preferences.Tests` | Unit tests for `Preferences` and `Services/Updates`. They run on Linux and Windows. |
 | `tools/Screenshot` | A tool that renders the main window in demo mode to PNG files. Run it on Windows: `dotnet run --project tools/Screenshot -- <folder>`. |
 
 ## 3. Data flow
@@ -184,7 +188,8 @@ The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions C
 | `library-tests.yml` | Pull requests that change `src/HyperVmware/Library` or its tests, and each push to main | Runs the library unit tests on Linux. |
 | `hosts-tests.yml` | Pull requests that change the multi-host logic (`HostConnection`, `Services/Hosts`, `CollectionMerger`) or its tests, and each push to main | Runs the multi-host unit tests on Linux. |
 | `usb.yml` | Pull requests that change `src/HyperVmware.Usb` or its tests, and each push to main | Runs the USB unit tests on Linux. |
-| `all-tests.yml` | Called by `nightly.yml` and `release.yml` | Calls all the test workflows above, `hosts-tests.yml` included. |
+| `preferences-tests.yml` | Pull requests that change `src/HyperVmware/Preferences`, `Services/Updates`, `Services/AtomicFile.cs` or the tests, and each push to main | Runs the preferences and update check unit tests on Linux. |
+| `all-tests.yml` | Called by `nightly.yml` and `release.yml` | Calls `build.yml`, `test.yml`, `usb.yml`, `library-tests.yml`, `hosts-tests.yml`, `guest-additions.yml` and `preferences-tests.yml`. |
 | `package.yml` | Called by `nightly.yml` and `release.yml`, pull requests that change the packaging, or by hand | Builds the application zip files and the Guest Additions ISO, and publishes them as a release. |
 | `nightly.yml` | Each day at 06:00 UTC when `main` has new commits, or by hand | Replaces the prerelease `nightly`. |
 | `release.yml` | Each pushed version tag (`v1.2.0`), or by hand | Publishes the release of the tag. |
@@ -263,3 +268,15 @@ For the user procedures, the saved data and the benchmark results, see [REMOTE-H
 - `WmiVmPowerService` calls `Msvm_ComputerSystem.RequestStateChange` (2 = running, 3 = off, 6 = saved, 11 = reset). For a shut down of the guest, it calls `Msvm_ShutdownComponent.InitiateShutdown`.
 - `DemoVmPowerService` sets the new state in `DemoHyperVService`, so that demo mode shows the change at the next refresh.
 - `MainWindow.PowerCommand` is one routed command. Its parameter is the `VmPowerAction`. The toolbar, the VM > Power menu and the power link use it.
+
+## 18. Preferences, notification area icon and updates
+
+- `AppPreferences` is an immutable record. `PreferencesStore` reads and writes it as JSON. `PreferencesController` (`App.Preferences`) keeps the current record, saves each change and raises `Changed`. The main window applies the hotkeys again on `Changed`.
+- `AtomicFile` writes a temporary file and then replaces the old file. `PreferencesStore`, `HostListStore` and `JsonLibraryStore` use it.
+- `HotkeyModifiers` has the same values as the WPF `ModifierKeys`, so the platform-neutral code does not need WPF. `Hotkeys.Shortcuts` gives the one shortcut list for the Hotkeys page and Help > Keyboard Shortcuts.
+- `TrayPolicy` has the pure rules for the icon and the close button. `TrayIcon` uses a Windows Forms `NotifyIcon`, because WPF has none. Its timer runs each 3 seconds. `VmStateWatcher` compares the states in O(n) and reports only changes between stable states.
+- `MainWindow.HideOnClose` decides if the close button hides the window. `MainWindow.ExitApplication` always closes. The application also closes when the Windows session ends.
+- `GitHubReleaseClient` reads `GET /repos/{owner}/{repo}/releases` without a sign-in. `UpdatePlanner.Find` is pure: the stable channel compares Semantic Versioning 2.0 versions; the nightly channel also compares the nightly date and commit, and the publication time. A nightly build and a release candidate with the same numbers compare by date.
+- The application does not download or replace its own file. The user downloads the zip file in the web browser.
+
+For the user procedures, see [PREFERENCES.md](PREFERENCES.md).

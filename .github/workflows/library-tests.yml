@@ -10,6 +10,7 @@ on:
   pull_request:
     paths:
       - src/HyperVmware/Library/**
+      - src/HyperVmware/Services/AtomicFile.cs
       - tests/HyperVmware.Library.Tests/**
       - .github/workflows/library-tests.yml
 

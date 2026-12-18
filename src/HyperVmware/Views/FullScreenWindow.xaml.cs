@@ -3,12 +3,13 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Interop;
 using HyperVmware.Displays;
+using HyperVmware.Preferences;
 
 namespace HyperVmware.Views;
 
 /// <summary>
 /// A borderless full-screen window for a console view. The bar at the top becomes clear when the
-/// pointer is on it. Push Ctrl+Alt+Enter or Esc to close the window.
+/// pointer is on it. Push the full screen hotkey (Ctrl+Alt+Enter by default) or Esc to close the window.
 /// </summary>
 public partial class FullScreenWindow : Window
 {
@@ -25,6 +26,7 @@ public partial class FullScreenWindow : Window
         Host.Content = view;
         Bar.MouseEnter += (_, _) => Bar.Opacity = 1;
         Bar.MouseLeave += (_, _) => Bar.Opacity = 0.15;
+        ExitButton.Content = $"Exit full screen ({Hotkeys.FullScreenText(App.Preferences.Current.HotkeyModifiers)})";
     }
 
     /// <summary>
@@ -46,14 +48,15 @@ public partial class FullScreenWindow : Window
     }
 
     /// <summary>
-    /// Closes the window when the user pushes Esc or Ctrl+Alt+Enter.
+    /// Closes the window when the user pushes Esc or the full screen hotkey (Ctrl+Alt+Enter by default).
     /// </summary>
     /// <param name="e">The key data.</param>
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
-        bool ctrlAlt = Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && Keyboard.Modifiers.HasFlag(ModifierKeys.Alt);
+        // HotkeyModifiers has the same values as ModifierKeys.
+        bool hotkey = Hotkeys.Matches((HotkeyModifiers)Keyboard.Modifiers, App.Preferences.Current.HotkeyModifiers);
         Key key = e.Key == Key.System ? e.SystemKey : e.Key;
-        if (key == Key.Escape || (ctrlAlt && key == Key.Enter))
+        if (key == Key.Escape || (hotkey && key == Key.Enter))
         {
             Close();
             e.Handled = true;
