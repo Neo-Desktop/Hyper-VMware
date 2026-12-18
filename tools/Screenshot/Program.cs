@@ -14,13 +14,16 @@ using HyperVmware.Services.HostSettings;
 using HyperVmware.Services.Migration;
 using HyperVmware.Services.Performance;
 using HyperVmware.Services.Settings;
+using HyperVmware.Services.Updates;
 using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.Disks;
 using HyperVmware.ViewModels.HostSettings;
 using HyperVmware.ViewModels.Library;
+using HyperVmware.ViewModels.Preferences;
 using HyperVmware.ViewModels.Settings;
 using HyperVmware.Views;
 using HyperVmware.Views.Disks;
+using HyperVmware.Views.Preferences;
 using HyperVmware.Views.Settings;
 
 namespace Screenshot;
@@ -92,6 +95,16 @@ public static class Program
         Pump();
         Render(window, Path.Combine(outDir, "library-search.png"));
         vm.Library.SearchText = string.Empty;
+
+        // Edit > Preferences, one file for each page, and the About box.
+        string[] pageFiles = { "preferences-workspace.png", "preferences-hotkeys.png", "preferences-updates.png" };
+        for (int page = 0; page < pageFiles.Length; page++)
+        {
+            RenderDialog(window, new PreferencesDialog(new PreferencesViewModel(App.Preferences, page)), Path.Combine(outDir, pageFiles[page]));
+        }
+
+        var build = BuildInfo.ForCurrentProcess(AppVersion.FromAssembly(typeof(App).Assembly));
+        RenderDialog(window, new AboutDialog(build, new ShellLauncher()), Path.Combine(outDir, "about.png"));
 
         // The Migrate dialog for a running virtual machine, with a second host connected.
         // The demo hosts have live migration off, so the dialog offers to turn it on.
@@ -239,6 +252,25 @@ public static class Program
             Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => frame.Continue = false);
             Dispatcher.PushFrame(frame);
         }
+    }
+
+    /// <summary>
+    /// Shows a dialog outside the screen, renders it to a PNG file and closes it.
+    /// </summary>
+    /// <param name="owner">The main window.</param>
+    /// <param name="dialog">The dialog.</param>
+    /// <param name="path">The PNG file path.</param>
+    private static void RenderDialog(Window owner, Window dialog, string path)
+    {
+        dialog.Owner = owner;
+        dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+        dialog.Left = -20000;
+        dialog.Top = -20000;
+        dialog.ShowActivated = false;
+        dialog.Show();
+        Pump();
+        Render(dialog, path);
+        dialog.Close();
     }
 
     /// <summary>

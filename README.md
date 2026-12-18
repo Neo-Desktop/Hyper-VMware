@@ -14,4 +14,6 @@ The New Virtual Machine wizard creates virtual machines, with Easy Install (unat
 
 Click Edit > Hyper-V Settings to change the default folders, NUMA spanning, live migration, storage migration and enhanced session mode of a host. See [docs/HOST-SETTINGS.md](docs/HOST-SETTINGS.md).
 
+Edit > Preferences (Ctrl+P) sets the default folder for virtual machines, the hotkeys and the update check. By default, the close button keeps the application running in the notification area. The Help menu opens the documentation, checks for updates and helps you report a problem. See [docs/PREFERENCES.md](docs/PREFERENCES.md).
+
 For migration, see [docs/MIGRATION.md](docs/MIGRATION.md). For teams, see [docs/TEAMS.md](docs/TEAMS.md). For full instructions, see [docs/USER-GUIDE.md](docs/USER-GUIDE.md). For the Guest Additions, see [docs/GUEST-ADDITIONS.md](docs/GUEST-ADDITIONS.md). For shared folders and drag and drop, see [docs/SHARING.md](docs/SHARING.md). For the design, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

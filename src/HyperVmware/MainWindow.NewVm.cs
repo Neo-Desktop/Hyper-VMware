@@ -34,7 +34,9 @@ public partial class MainWindow
         }
 
         IVmProvisioner provisioner = VmProvisionerFactory.Create(_viewModel.Connection);
-        var wizard = new NewVmWizardViewModel(provisioner, _viewModel.HostName, _viewModel.VirtualMachines.Select(v => v.Name));
+        // The default folder from Edit > Preferences is a folder of this computer, so it applies only to the local host.
+        string? folder = _viewModel.Connection.IsLocal ? App.Preferences.Current.DefaultVmFolder : null;
+        var wizard = new NewVmWizardViewModel(provisioner, _viewModel.HostName, _viewModel.VirtualMachines.Select(v => v.Name), folder);
         if (new NewVmWizard(wizard) { Owner = this }.ShowDialog() != true || wizard.CreatedVmId is not { } id)
         {
             return;
