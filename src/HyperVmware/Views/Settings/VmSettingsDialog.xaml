@@ -118,6 +118,9 @@
                                         <MenuItem Header="CD/DVD Drive" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.DvdDrive}" />
                                         <MenuItem Header="Network Adapter" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.NetworkAdapter}" />
                                         <MenuItem Header="SCSI Controller" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.ScsiController}" />
+                                        <Separator />
+                                        <MenuItem Header="GPU Partition (GPU-P)" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.GpuPartition}" />
+                                        <MenuItem Header="PCI Device (Discrete Device Assignment)" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.PciDevice}" />
                                     </ContextMenu>
                                 </Button.ContextMenu>
                             </Button>

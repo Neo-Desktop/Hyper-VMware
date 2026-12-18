@@ -278,6 +278,48 @@ public sealed class LibraryViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Shows the Team Settings dialog of a folder and applies the result.
+    /// </summary>
+    /// <param name="folder">The folder node.</param>
+    /// <returns>True when the user pushed OK.</returns>
+    public bool EditTeam(FolderNodeViewModel folder)
+    {
+        if (Dialogs is null)
+        {
+            return false;
+        }
+
+        var settings = new TeamSettingsViewModel(
+            folder.Name, _library.GetGroupMembers(folder.FolderId, _vms), _library.GetTeam(folder.FolderId));
+        if (!Dialogs.ShowTeamSettings(settings))
+        {
+            return false;
+        }
+
+        Run(() => _library.SetTeam(folder.FolderId, settings.ToTeam()));
+        return true;
+    }
+
+    /// <summary>
+    /// Gives the virtual machine group of a tree node, for the group power commands:
+    /// the members of a folder or a team (with its start order and delay), all the virtual machines of the host,
+    /// or the virtual machines with a tag.
+    /// </summary>
+    /// <param name="node">The host, folder or tag node.</param>
+    /// <returns>The group, or null when the node has no group.</returns>
+    public LibraryGroup? GetGroup(LibraryNodeViewModel node) => node switch
+    {
+        FolderNodeViewModel folder => new LibraryGroup(
+            folder.Name,
+            _library.GetGroupMembers(folder.FolderId, _vms),
+            _library.GetTeam(folder.FolderId)?.StartDelay ?? TimeSpan.Zero,
+            _library.IsTeam(folder.FolderId)),
+        HostNodeViewModel => new LibraryGroup(HostName, _library.GetGroupMembers(null, _vms), TimeSpan.Zero, false),
+        TagNodeViewModel tag => new LibraryGroup(tag.Tag, _library.GetTagMembers(tag.Tag, _vms), TimeSpan.Zero, false),
+        _ => null,
+    };
+
+    /// <summary>
     /// Gives the targets for the "Move to Folder" menu: the top level, then each folder in tree order.
     /// </summary>
     /// <returns>Each target with its folder identifier (null for the top level), its display name and its depth.</returns>
@@ -440,3 +482,12 @@ public sealed class LibraryViewModel : ObservableObject
         }
     }
 }
+
+/// <summary>
+/// A group of virtual machines for the group power commands: a team, a folder, a host or a tag.
+/// </summary>
+/// <param name="Name">The name of the group, for the messages.</param>
+/// <param name="Members">The members in start order.</param>
+/// <param name="StartDelay">The time between two starts. Zero when the group is not a team.</param>
+/// <param name="IsTeam">True when the group is a team.</param>
+public sealed record LibraryGroup(string Name, IReadOnlyList<VmItemViewModel> Members, TimeSpan StartDelay, bool IsTeam);

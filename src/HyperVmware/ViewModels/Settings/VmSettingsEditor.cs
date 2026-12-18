@@ -53,6 +53,16 @@ public sealed class VmSettingsEditor : ObservableObject
             HardwarePages.Add(new ComPortPageViewModel(original, port));
         }
 
+        foreach (GpuPartitionSettings gpu in original.GpuPartitions)
+        {
+            HardwarePages.Add(new GpuPartitionPageViewModel(original, gpu));
+        }
+
+        foreach (AssignedDeviceSettings device in original.AssignedDevices)
+        {
+            HardwarePages.Add(new PciDevicePageViewModel(original, device, FreePciDevices));
+        }
+
         OptionsPages.Add(new GeneralPageViewModel(original));
         OptionsPages.Add(new AutomaticActionsPageViewModel(original));
         OptionsPages.Add(new CheckpointsPageViewModel(original));
@@ -90,9 +100,18 @@ public sealed class VmSettingsEditor : ObservableObject
         get => _selectedPage;
         set
         {
-            if (SetProperty(ref _selectedPage, value) && value is DrivePageViewModel drive)
+            if (!SetProperty(ref _selectedPage, value))
+            {
+                return;
+            }
+
+            if (value is DrivePageViewModel drive)
             {
                 drive.RefreshNodes();
+            }
+            else if (value is PciDevicePageViewModel device)
+            {
+                device.RefreshChoices();
             }
         }
     }
@@ -108,6 +127,8 @@ public sealed class VmSettingsEditor : ObservableObject
     public bool CanAdd(AddableDevice kind) => kind switch
     {
         AddableDevice.ScsiController => !IsRunning && ScsiControllers().Count() < MaxScsiControllers,
+        AddableDevice.GpuPartition => !IsRunning && Original.AvailableGpus.Count > 0,
+        AddableDevice.PciDevice => !IsRunning && FreePciDevices(null).Count > 0,
         AddableDevice.NetworkAdapter => HardwarePages.OfType<NetworkAdapterPageViewModel>().Count() < MaxNetworkAdapters
             && (!IsRunning || Original.Generation == 2),
         AddableDevice.DvdDrive => FindFreeNode(preferIde: true, forRunning: IsRunning, dvd: true) is not null
@@ -132,6 +153,9 @@ public sealed class VmSettingsEditor : ObservableObject
         SettingsPageViewModel page = kind switch
         {
             AddableDevice.ScsiController => AddController(),
+            AddableDevice.GpuPartition => new GpuPartitionPageViewModel(
+                Original, new GpuPartitionSettings(DeviceIds.NewId(), GpuPartitionPageViewModel.AnyGpu, null)),
+            AddableDevice.PciDevice => AddPciDevice(),
             AddableDevice.NetworkAdapter => new NetworkAdapterPageViewModel(
                 Original,
                 new NetworkAdapterSettings(DeviceIds.NewId(), null, "Network Adapter", false, Original.AvailableSwitches.FirstOrDefault() ?? string.Empty)),
@@ -205,6 +229,31 @@ public sealed class VmSettingsEditor : ObservableObject
     /// <returns>The number of drives.</returns>
     private int DriveCount(StorageControllerSettings controller) =>
         HardwarePages.OfType<DrivePageViewModel>().Count(d => d.Node.Controller.Id == controller.Id);
+
+    /// <summary>
+    /// Gives the dismounted host devices that no PCI device page uses.
+    /// </summary>
+    /// <param name="except">A page to ignore, so that its own device counts as free. Null to ignore none.</param>
+    /// <returns>The free devices, in host order.</returns>
+    private IReadOnlyList<HostPciDevice> FreePciDevices(PciDevicePageViewModel? except)
+    {
+        var used = HardwarePages.OfType<PciDevicePageViewModel>()
+            .Where(p => p != except)
+            .Select(p => p.DevicePath)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return Original.AvailablePciDevices.Where(d => !used.Contains(d.Path)).ToList();
+    }
+
+    /// <summary>
+    /// Makes the page of a new PCI device assignment with the first free host device.
+    /// </summary>
+    /// <returns>The page.</returns>
+    private PciDevicePageViewModel AddPciDevice()
+    {
+        HostPciDevice device = FreePciDevices(null)[0];
+        return new PciDevicePageViewModel(
+            Original, new AssignedDeviceSettings(DeviceIds.NewId(), device.Path, device.LocationPath), FreePciDevices);
+    }
 
     /// <summary>
     /// Gives the SCSI controllers that are in the dialog now, with the new ones.
@@ -351,13 +400,19 @@ public sealed class VmSettingsEditor : ObservableObject
     }
 
     /// <summary>
-    /// Sends change events for the summaries of the controllers, because their drive count can change.
+    /// Sends change events for the summaries of the controllers, because their drive count can change,
+    /// and for the device lists of the PCI device pages, because the free devices can change.
     /// </summary>
     private void RefreshDevicePages()
     {
         foreach (ScsiControllerPageViewModel controller in HardwarePages.OfType<ScsiControllerPageViewModel>())
         {
             controller.Refresh();
+        }
+
+        foreach (PciDevicePageViewModel device in HardwarePages.OfType<PciDevicePageViewModel>())
+        {
+            device.RefreshChoices();
         }
     }
 

@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Synthetic benchmarks for the multi-host list merge. They are not in the solution, so CI does not build or run them.
+    Synthetic benchmarks for the multi-host list merge and the disk choice of Delete from Disk.
+    They are not in the solution, so CI does not build or run them.
     Run it with the command in docs/REMOTE-HOSTS.md.
   -->
   <PropertyGroup>
@@ -15,6 +16,7 @@
 
   <ItemGroup>
     <Compile Include="$(AppSource)ViewModels\CollectionMerger.cs" LinkBase="App\ViewModels" />
+    <Compile Include="$(AppSource)Manage\VmDiskCleanupPlan.cs" LinkBase="App\Manage" />
   </ItemGroup>
 
   <ItemGroup>

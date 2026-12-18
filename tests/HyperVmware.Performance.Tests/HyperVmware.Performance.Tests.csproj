@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Unit tests for the platform-neutral performance logic: the value history, the graph scales, the text formats,
+    the guest address list, the counter instance names, the screen capture file names and the demo samples.
+    The project compiles those source files directly (it does not reference the WPF project),
+    so the tests run on Windows and on Linux.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>HyperVmware.Performance.Tests</RootNamespace>
+    <AppSource>..\..\src\HyperVmware\</AppSource>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(AppSource)Performance\*.cs" LinkBase="App\Performance" />
+    <Compile Include="$(AppSource)ViewModels\ObservableObject.cs" LinkBase="App\ViewModels" />
+    <Compile Include="$(AppSource)Services\ServiceGuard.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\IHyperVService.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Models\VirtualMachine.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\VmState.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\VmThumbnail.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\VmProtection.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Services\Performance\IVmPerformanceService.cs" LinkBase="App\Services\Performance" />
+    <Compile Include="$(AppSource)Services\Performance\VmPerformanceServiceBase.cs" LinkBase="App\Services\Performance" />
+    <Compile Include="$(AppSource)Services\Performance\DemoVmPerformanceService.cs" LinkBase="App\Services\Performance" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+  </ItemGroup>
+
+</Project>
