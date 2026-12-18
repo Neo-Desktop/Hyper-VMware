@@ -70,6 +70,7 @@
                 <Separator />
                 <MenuItem Header="Snapshot _Manager..." Command="{x:Static local:MainWindow.SnapshotManagerCommand}" />
             </MenuItem>
+            <MenuItem Header="Capture Scree_n..." Command="{x:Static local:MainWindow.CaptureScreenCommand}" />
             <Separator />
             <MenuItem Header="_Move to Folder" SubmenuOpened="OnMoveToFolderSubmenuOpened">
                 <!-- The handler puts the folders here when the submenu opens. -->

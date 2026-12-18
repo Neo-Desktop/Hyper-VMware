@@ -13,6 +13,7 @@ Right-click a virtual machine in the library or in the Home list. The commands a
 | Open | Opens the tab of the virtual machine. |
 | Power | Power On, Shut Down Guest, Suspend, Power Off and Reset. See the [User Guide](USER-GUIDE.md#422-power-on-suspend-or-power-off-a-virtual-machine). |
 | Snapshot | Take Snapshot, Revert to Snapshot and Snapshot Manager. See [SNAPSHOTS.md](SNAPSHOTS.md). |
+| Capture Screen | Saves a picture of the guest screen as a PNG file. |
 | Move to Folder | Moves the virtual machine to a library folder. |
 | Edit Tags | Changes the tags of the virtual machine. |
 | Rename (F2) | Gives a new name to the virtual machine. See section 2. |

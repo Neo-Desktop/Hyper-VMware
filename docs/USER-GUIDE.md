@@ -258,7 +258,7 @@ During a state change (for example "Starting" or "Saving"), the commands are not
 - To rename a virtual machine, select it in the library or in the Home list and push F2. You can also use the context menu, VM > Manage > Rename, or the link on its tab.
 - To delete a virtual machine and its disks, turn it off or suspend it, select it and push Delete. You can also use the context menu or VM > Manage > Delete from Disk. You cannot undo this operation. Disks that another virtual machine uses, for example the parent disk of a linked clone, are kept.
 
-Right-click a virtual machine to see all its commands: Power, Snapshot, Move to Folder, Edit Tags, Rename, Manage (Clone and Delete from Disk), Remote Console Access and Settings. For the details, see [MANAGE-VMS.md](MANAGE-VMS.md).
+Right-click a virtual machine to see all its commands: Power, Snapshot, Capture Screen, Move to Folder, Edit Tags, Rename, Manage (Clone and Delete from Disk), Remote Console Access and Settings. For the details, see [MANAGE-VMS.md](MANAGE-VMS.md).
 
 ### 4.24 See the live performance and the IP addresses
 
