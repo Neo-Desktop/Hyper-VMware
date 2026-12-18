@@ -1,6 +1,6 @@
 # Shared Folders, Drag and Drop and File Copy
 
-This document is written in ASD-STE100 Simplified Technical English. For the protocol, the host objects and the security design, see [SHARING-DETAILS.md](SHARING-DETAILS.md).
+For the protocol, the host objects and the security design, see [SHARING-DETAILS.md](SHARING-DETAILS.md).
 
 ## 1. Functions
 

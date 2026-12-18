@@ -1,7 +1,5 @@
 # Virtual Machine Settings
 
-This document is written in ASD-STE100 Simplified Technical English.
-
 The "Virtual Machine Settings" dialog shows and changes the hardware and the options of one virtual machine. It has a look like the VMware Workstation settings dialog. For a summary, see the [user guide](USER-GUIDE.md#414-change-the-settings-of-a-virtual-machine). For the design, see [ARCHITECTURE.md](ARCHITECTURE.md#11-virtual-machine-settings).
 
 ## 1. Open the dialog

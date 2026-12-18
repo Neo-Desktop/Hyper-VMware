@@ -1,7 +1,5 @@
 # Hyper-VMware User Guide
 
-This guide is written in ASD-STE100 Simplified Technical English.
-
 ## 1. Requirements
 
 - Windows 10, Windows 11 or Windows Server with the Hyper-V role.

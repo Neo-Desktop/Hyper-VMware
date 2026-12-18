@@ -1,6 +1,6 @@
 # Remote Hosts
 
-This document is written in ASD-STE100 Simplified Technical English. It gives the details of the multi-host function. For the overview, see [USER-GUIDE.md](USER-GUIDE.md) section 4.8 and [ARCHITECTURE.md](ARCHITECTURE.md) section 16.
+This document gives the details of the multi-host function. For the overview, see [USER-GUIDE.md](USER-GUIDE.md) section 4.8 and [ARCHITECTURE.md](ARCHITECTURE.md) section 16.
 
 ## 1. Function
 

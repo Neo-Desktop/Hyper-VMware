@@ -1,8 +1,6 @@
 # Import VMware and OVF Virtual Machines
 
-This document is written in ASD-STE100 Simplified Technical English.
-
-It gives the procedure to import a VMware virtual machine, an OVF package or a VMware disk into Hyper-V. For the design, the mapping tables, the benchmark and the tests, see [VMWARE-IMPORT-DETAILS.md](VMWARE-IMPORT-DETAILS.md).
+This document gives the procedure to import a VMware virtual machine, an OVF package or a VMware disk into Hyper-V. For the design, the mapping tables, the benchmark and the tests, see [VMWARE-IMPORT-DETAILS.md](VMWARE-IMPORT-DETAILS.md).
 
 ## 1. What you can import
 

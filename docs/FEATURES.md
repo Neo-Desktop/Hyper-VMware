@@ -1,6 +1,6 @@
 # Hyper-VMware Features
 
-This document is written in ASD-STE100 Simplified Technical English. It gives a short description of each feature and a link to its guide. For full instructions, see the [user guide](USER-GUIDE.md).
+This document gives a short description of each feature and a link to its guide. For full instructions, see the [user guide](USER-GUIDE.md).
 
 ## Hosts and library
 

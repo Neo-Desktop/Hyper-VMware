@@ -1,7 +1,5 @@
 # Hyper-VMware Guest Additions
 
-This document is written in ASD-STE100 Simplified Technical English.
-
 ## 1. Purpose
 
 VMware supplies VMware Tools on a CD image. Microsoft supplied the Hyper-V integration services on `vmguest.iso` until Windows Server 2012 R2. Newer hosts do not have that image, because the guest operating systems now contain the integration services.
