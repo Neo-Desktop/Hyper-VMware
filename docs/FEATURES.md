@@ -1,0 +1,60 @@
+# Hyper-VMware Features
+
+This document is written in ASD-STE100 Simplified Technical English. It gives a short description of each feature and a link to its guide. For full instructions, see the [user guide](USER-GUIDE.md).
+
+## Hosts and library
+
+- Connect to this computer and to any number of remote Hyper-V hosts at the same time. The application keeps the host list between sessions. See [REMOTE-HOSTS.md](REMOTE-HOSTS.md).
+- Sort virtual machines in a library tree with folders and tags, and find them with search. See [LIBRARY.md](LIBRARY.md).
+- The Home tab shows a list of all virtual machines, with CPU and memory graphs. The list refreshes each 5 seconds.
+- A library folder can be a team. Its virtual machines power on in a start order with a delay, and power off together. See [TEAMS.md](TEAMS.md).
+
+## Console and display
+
+![The live console of a running virtual machine](images/vm-tab-console.png)
+
+- When a virtual machine is on, its tab shows the live console. When it is suspended, the tab shows a screenshot of its desktop.
+- Use full screen, multiple monitors and Unity mode (guest windows on the host desktop). See [UNITY-AND-MONITORS.md](UNITY-AND-MONITORS.md).
+- Get remote access through Remote Desktop or VNC. See [VNC.md](VNC.md).
+- VM > Capture Screen saves a picture of the guest screen to a PNG file.
+
+## Create and import virtual machines
+
+- The New Virtual Machine wizard creates virtual machines. Easy Install (unattended setup) installs Windows, Ubuntu and the Red Hat family. See [NEW-VM-WIZARD.md](NEW-VM-WIZARD.md).
+- File > Import VMware or OVF Virtual Machine imports VMware virtual machines (.vmx), OVF and OVA packages, and VMware disks (.vmdk). It converts the disks to VHDX and maps the hardware. See [VMWARE-IMPORT.md](VMWARE-IMPORT.md).
+- Export a virtual machine to a folder, and import it again on the same host or on a different host. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
+
+## Settings
+
+![The Memory page of the settings dialog](images/settings-memory.png)
+
+- VM > Settings (Ctrl+D) changes memory, processors, disks, network adapters, firmware, integration services and more. See [VM-SETTINGS.md](VM-SETTINGS.md).
+- Add GPU partitions (GPU-P) and host PCI devices (Discrete Device Assignment). See [GPU-AND-PCI-PASSTHROUGH.md](GPU-AND-PCI-PASSTHROUGH.md).
+- The Access Control page encrypts and shields a virtual machine with a virtual TPM and a key protector. See [VM-ENCRYPTION.md](VM-ENCRYPTION.md).
+
+## Manage virtual machines
+
+- The toolbar and the VM > Power menu power on, shut down, suspend, power off and reset a virtual machine.
+- Right-click a virtual machine for all its commands, including Rename (F2) and Delete from Disk (Del). See [MANAGE-VMS.md](MANAGE-VMS.md).
+- The Snapshot Manager (Ctrl+M) shows the snapshot tree. It takes, reverts, branches and deletes snapshots. See [SNAPSHOTS.md](SNAPSHOTS.md).
+- Make full clones and linked clones of a virtual machine. See [CLONE.md](CLONE.md).
+- VM > Manage > Migrate moves a virtual machine to a different host while it runs (live migration), to a different folder, or both. See [MIGRATION.md](MIGRATION.md).
+- The summary page of a running virtual machine shows live CPU, memory, disk and network graphs, and the IP addresses and operating system of the guest. See [PERFORMANCE.md](PERFORMANCE.md).
+
+## Disks and networks
+
+- VM > Manage > Virtual Disk Utilities maps a virtual disk on the host and compacts it. It converts a disk between VHD and VHDX, and between dynamic and fixed size. See [DISK-UTILITIES.md](DISK-UTILITIES.md).
+- Edit > Virtual Network Editor makes, changes and removes virtual switches: bridged (external), NAT, host-only (internal) and private. See [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
+
+## Guest integration
+
+- VM > Install Guest Additions puts a Guest Additions CD into a virtual machine, like VMware Tools. See [GUEST-ADDITIONS.md](GUEST-ADDITIONS.md).
+- Shared folders, drag and drop to the guest, and file copy from the guest work like the VMware Tools file functions. See [SHARING.md](SHARING.md).
+- Connect USB devices of this computer to a virtual machine. See [USB-PASSTHROUGH.md](USB-PASSTHROUGH.md).
+
+## Application
+
+- Edit > Preferences (Ctrl+P) sets the default folder for virtual machines, the hotkeys and the update check. See [PREFERENCES.md](PREFERENCES.md).
+- By default, the close button keeps the application running in the notification area.
+- The Help menu opens the documentation, checks for updates and helps you report a problem.
+- Releases and nightly builds are on the Releases page. See [RELEASES.md](RELEASES.md).
