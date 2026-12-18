@@ -3,11 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:HyperVmware.Views"
         Title="{Binding Title}" Width="620"
-        Background="{StaticResource FrameBrush}" FontFamily="Segoe UI" FontSize="12"
+        Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12"
         FocusManager.FocusedElement="{Binding ElementName=SourceBox}">
     <StackPanel Margin="18">
         <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-            <TextBlock Style="{StaticResource Icon}" Text="&#xE8B5;" FontSize="28" Foreground="{StaticResource AccentBrush}" Margin="0,0,12,0" />
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE8B5;" FontSize="28" Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" />
             <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Width="520"
                        Text="Select a VMware virtual machine (.vmx), an OVF package (.ovf or .ova) or a VMware disk (.vmdk) on the host. The import converts the disks to VHDX and does not change the source." />
         </StackPanel>
@@ -22,19 +22,19 @@
                         ToolTip="Select a file. Available only for this computer." />
                 <TextBox x:Name="SourceBox" Text="{Binding SourcePath, UpdateSourceTrigger=PropertyChanged}" Padding="2" />
             </DockPanel>
-            <TextBlock Text="Reading the source..." Foreground="{StaticResource SubtleTextBrush}" Margin="0,6,0,0"
+            <TextBlock Text="Reading the source..." Foreground="{DynamicResource SubtleTextBrush}" Margin="0,6,0,0"
                        Visibility="{Binding IsReading, Converter={StaticResource BoolToVisibility}}" />
 
             <StackPanel Visibility="{Binding HasSource, Converter={StaticResource BoolToVisibility}}" Margin="0,12,0,0">
                 <!-- What the source has. -->
-                <Border Background="{StaticResource PaneBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Padding="10,8">
+                <Border Background="{DynamicResource PaneBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="10,8">
                     <StackPanel>
                         <TextBlock Text="{Binding SourceSummary}" FontWeight="SemiBold" TextWrapping="Wrap" />
                         <ItemsControl ItemsSource="{Binding DiskLines}" Margin="0,6,0,0">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <DockPanel Margin="0,1">
-                                        <TextBlock Style="{StaticResource Icon}" Text="&#xEDA2;" Foreground="{StaticResource SubtleTextBrush}" Margin="0,0,6,0" />
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xEDA2;" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,6,0" />
                                         <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" />
                                     </DockPanel>
                                 </DataTemplate>
@@ -44,13 +44,13 @@
                 </Border>
 
                 <!-- The parts that the import does not copy. -->
-                <Border Background="#FFFFF8E1" BorderBrush="#FFE0B44C" BorderThickness="1" Padding="10,6" Margin="0,8,0,0"
+                <Border Background="{DynamicResource WarningBackBrush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" Padding="10,6" Margin="0,8,0,0"
                         Visibility="{Binding HasWarnings, Converter={StaticResource BoolToVisibility}}">
                     <ItemsControl ItemsSource="{Binding Warnings}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <DockPanel Margin="0,1">
-                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="#FF9A6B00" Margin="0,1,8,0" VerticalAlignment="Top" />
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="{DynamicResource WarningBrush}" Margin="0,1,8,0" VerticalAlignment="Top" />
                                     <TextBlock Text="{Binding}" TextWrapping="Wrap" />
                                 </DockPanel>
                             </DataTemplate>
@@ -85,7 +85,7 @@
                     <Label Grid.Row="2" Content="_Generation:" Target="{Binding ElementName=GenerationBox}" Padding="0,3" />
                     <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
                         <ComboBox x:Name="GenerationBox" Width="60" ItemsSource="{Binding Generations}" SelectedItem="{Binding Generation}" />
-                        <TextBlock Text="Generation 2 for UEFI, generation 1 for BIOS." Foreground="{StaticResource SubtleTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
+                        <TextBlock Text="Generation 2 for UEFI, generation 1 for BIOS." Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" Margin="8,0,0,0" />
                     </StackPanel>
 
                     <StackPanel Grid.Row="3" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,2">
@@ -100,7 +100,7 @@
 
                 <!-- The switch of each source network. -->
                 <TextBlock Text="Networks" Style="{StaticResource SectionHeader}" Margin="0,14,0,6" />
-                <TextBlock Text="The source has no network adapters." Foreground="{StaticResource SubtleTextBrush}">
+                <TextBlock Text="The source has no network adapters." Foreground="{DynamicResource SubtleTextBrush}">
                     <TextBlock.Style>
                         <Style TargetType="TextBlock">
                             <Setter Property="Visibility" Value="Collapsed" />

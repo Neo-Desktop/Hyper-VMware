@@ -9,7 +9,7 @@
         Title="NAT Settings"
         Width="640" Height="460" MinWidth="520" MinHeight="360"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="{StaticResource FrameBrush}" Foreground="{StaticResource TextBrush}"
+        Background="{DynamicResource FrameBrush}" Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI" FontSize="12">
     <DockPanel Margin="12">
         <Grid DockPanel.Dock="Top" Margin="0,0,0,10">
@@ -40,7 +40,7 @@
                 <Button Content="_Add" Width="74" Click="OnAddClick" />
                 <Button Content="_Remove" Width="74" Margin="8,0,0,0" Click="OnRemoveClick" />
             </StackPanel>
-            <TextBlock Foreground="{StaticResource SubtleTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"
+            <TextBlock Foreground="{DynamicResource SubtleTextBrush}" TextWrapping="Wrap" VerticalAlignment="Center"
                        Text="Traffic to the host port goes to the port of the virtual machine. Windows does not keep the descriptions." />
         </DockPanel>
 
@@ -48,7 +48,7 @@
 
         <DataGrid x:Name="RulesGrid" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="True"
                   HeadersVisibility="Column" SelectionMode="Single" GridLinesVisibility="Horizontal"
-                  BorderBrush="{StaticResource BorderBrush}" Background="{StaticResource PaneBrush}">
+                  BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource PaneBrush}">
             <DataGrid.Columns>
                 <DataGridComboBoxColumn Header="Type" Width="70"
                                         ItemsSource="{x:Static vmn:PortForwardItemViewModel.Protocols}"

@@ -5,18 +5,18 @@
         Title="New Virtual Machine Wizard"
         Width="660" Height="560" MinWidth="600" MinHeight="520"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResizeWithGrip"
-        Background="{StaticResource FrameBrush}" Foreground="{StaticResource TextBrush}"
+        Background="{DynamicResource FrameBrush}" Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI" FontSize="12">
 
     <Window.Resources>
         <Style x:Key="FieldLabel" TargetType="TextBlock">
             <Setter Property="Margin" Value="0,8,0,3" />
         </Style>
-        <Style x:Key="Field" TargetType="TextBox">
+        <Style x:Key="Field" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
             <Setter Property="Padding" Value="3,2" />
         </Style>
         <Style x:Key="Hint" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource SubtleTextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
             <Setter Property="TextWrapping" Value="Wrap" />
             <Setter Property="Margin" Value="0,4,0,0" />
         </Style>
@@ -31,7 +31,7 @@
                     <TextBox Style="{StaticResource Field}" Text="{Binding IsoPath, UpdateSourceTrigger=PropertyChanged}" />
                 </DockPanel>
                 <StackPanel Orientation="Horizontal" Margin="20,8,0,0" MinHeight="22">
-                    <TextBlock Style="{StaticResource Icon}" FontSize="14" Margin="0,0,6,0" Foreground="{StaticResource AccentBrush}" Text="&#xE946;"
+                    <TextBlock Style="{StaticResource Icon}" FontSize="14" Margin="0,0,6,0" Foreground="{DynamicResource AccentBrush}" Text="&#xE946;"
                                Visibility="{Binding HasDetectionText, Converter={StaticResource BoolToVisibility}}" />
                     <TextBlock Text="{Binding DetectionText}" TextWrapping="Wrap" MaxWidth="540" VerticalAlignment="Center" />
                 </StackPanel>
@@ -160,7 +160,7 @@
             <DockPanel>
                 <CheckBox DockPanel.Dock="Bottom" Content="_Power on this virtual machine after creation" Margin="0,12,0,0"
                           IsChecked="{Binding StartAfterCreate}" IsEnabled="{Binding CanStart}" />
-                <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="1" Background="{StaticResource PaneBrush}">
+                <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Background="{DynamicResource PaneBrush}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <ItemsControl ItemsSource="{Binding Lines}" Margin="10,6">
                             <ItemsControl.ItemTemplate>
@@ -190,12 +190,12 @@
                         Visibility="{Binding HasResult, Converter={StaticResource BoolToVisibility}}">
                     <Border.Style>
                         <Style TargetType="Border">
-                            <Setter Property="Background" Value="{StaticResource AccentLightBrush}" />
-                            <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}" />
+                            <Setter Property="Background" Value="{DynamicResource AccentLightBrush}" />
+                            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding Failed}" Value="True">
-                                    <Setter Property="Background" Value="{StaticResource ErrorBackBrush}" />
-                                    <Setter Property="BorderBrush" Value="{StaticResource ErrorBrush}" />
+                                    <Setter Property="Background" Value="{DynamicResource ErrorBackBrush}" />
+                                    <Setter Property="BorderBrush" Value="{DynamicResource ErrorBrush}" />
                                 </DataTrigger>
                             </Style.Triggers>
                         </Style>
@@ -208,23 +208,23 @@
 
     <DockPanel>
         <!-- Header band, as in the VMware wizard. -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource PaneBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="18,12">
+        <Border DockPanel.Dock="Top" Background="{DynamicResource PaneBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="18,12">
             <DockPanel>
-                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE7F4;" FontSize="34" Foreground="{StaticResource AccentBrush}" Margin="12,0,0,0" />
+                <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE7F4;" FontSize="34" Foreground="{DynamicResource AccentBrush}" Margin="12,0,0,0" />
                 <StackPanel>
                     <TextBlock Text="{Binding CurrentPage.Title}" FontWeight="SemiBold" FontSize="14" />
-                    <TextBlock Text="{Binding CurrentPage.Description}" TextWrapping="Wrap" Margin="12,4,0,0" Foreground="{StaticResource SubtleTextBrush}" />
+                    <TextBlock Text="{Binding CurrentPage.Description}" TextWrapping="Wrap" Margin="12,4,0,0" Foreground="{DynamicResource SubtleTextBrush}" />
                 </StackPanel>
             </DockPanel>
         </Border>
 
         <!-- Buttons. -->
-        <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="14,10">
+        <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="14,10">
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                 <Button Content="&lt; _Back" Width="84" Command="{Binding BackCommand}" />
                 <Button Content="_Next &gt;" Width="84" Margin="6,0,0,0" Command="{Binding NextCommand}">
                     <Button.Style>
-                        <Style TargetType="Button">
+                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                             <Setter Property="IsDefault" Value="True" />
                             <Style.Triggers>
                                 <DataTrigger Binding="{Binding IsLastPage}" Value="True">
@@ -240,11 +240,11 @@
         </Border>
 
         <!-- Page error. -->
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource ErrorBackBrush}" Padding="14,6" Margin="18,0,18,8"
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource ErrorBackBrush}" Padding="14,6" Margin="18,0,18,8"
                 Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
             <DockPanel>
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" FontSize="14" Foreground="{StaticResource ErrorBrush}" Margin="0,0,8,0" />
-                <TextBlock Text="{Binding ErrorText}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" FontSize="14" Foreground="{DynamicResource ErrorBrush}" Margin="0,0,8,0" />
+                <TextBlock Text="{Binding ErrorText}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
             </DockPanel>
         </Border>
 

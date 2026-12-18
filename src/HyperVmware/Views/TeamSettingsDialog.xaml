@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="{Binding Title}" Width="440" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="{StaticResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
+        Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
     <StackPanel Margin="18">
         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-            <TextBlock Style="{StaticResource Icon}" Text="&#xE716;" FontSize="28" Foreground="{StaticResource AccentBrush}" Margin="0,0,12,0" />
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE716;" FontSize="28" Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" />
             <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Width="340"
                        Text="A team powers on and powers off all the virtual machines in the folder together. Power On uses the start order. Shut Down, Suspend and Power Off use the opposite order." />
         </StackPanel>
@@ -30,11 +30,11 @@
                          DisplayMemberPath="Name" />
             </DockPanel>
             <TextBlock Text="The folder has no virtual machines. Move virtual machines into it first." Margin="0,4,0,0"
-                       Foreground="{StaticResource SubtleTextBrush}" TextWrapping="Wrap"
+                       Foreground="{DynamicResource SubtleTextBrush}" TextWrapping="Wrap"
                        Visibility="{Binding HasNoMembers, Converter={StaticResource BoolToVisibility}}" />
         </StackPanel>
 
-        <TextBlock Text="{Binding Problem}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" Margin="0,10,0,0"
+        <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" Margin="0,10,0,0"
                    Visibility="{Binding Problem, Converter={StaticResource NullToCollapsed}}" />
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">

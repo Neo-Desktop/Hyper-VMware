@@ -16,6 +16,7 @@ using HyperVmware.Services.Performance;
 using HyperVmware.Services.Provisioning;
 using HyperVmware.Services.Settings;
 using HyperVmware.Services.Updates;
+using HyperVmware.Themes;
 using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.Disks;
 using HyperVmware.ViewModels.HostSettings;
@@ -135,25 +136,6 @@ public static class Program
             "Lab", local.Library.Library.GetGroupMembers(lab, local.VirtualMachines), local.Library.Library.GetTeam(lab));
         RenderDialog(new TeamSettingsDialog(team), Path.Combine(outDir, "team-settings.png"));
 
-        // The Virtual Disk Utilities dialog for a virtual machine that is off.
-        VmItemViewModel off = local.VirtualMachines.First(v => v.State == VmState.Off);
-        var disks = new DiskUtilitiesViewModel(
-            new DemoVirtualDiskService(TimeSpan.Zero), VmSettingsServiceFactory.Create(local.Service)!, off.Id, off.Name, off.State);
-        var dialog = new DiskUtilitiesDialog(disks)
-        {
-            WindowStartupLocation = WindowStartupLocation.Manual,
-            Left = -20000,
-            Top = -20000,
-            ShowInTaskbar = false,
-            ShowActivated = false,
-        };
-        dialog.Show();
-        Pump();
-        Wait(disks.LoadAsync());
-        Pump();
-        Render(dialog, Path.Combine(outDir, "disk-utilities.png"));
-        dialog.Close();
-
         // The Import VMware or OVF dialog with the demo source.
         var import = new ForeignImportDialogViewModel(new DemoForeignVmImporter(TimeSpan.Zero)) { SourcePath = @"D:\VMware\Web Server 2022\Web Server 2022.vmx" };
         Wait(import.ReadAsync());
@@ -169,8 +151,51 @@ public static class Program
         Render(importDialog, Path.Combine(outDir, "import-vmware.png"));
         importDialog.Close();
 
-        RenderPassthroughSettings(outDir);
+        RenderDiskUtilities(local, outDir, string.Empty);
+        RenderPassthroughSettings(outDir, string.Empty);
+
+        // The same views in the dark theme. The open window changes its colors at once, as it does when the Windows theme changes.
+        new ThemeManager(app).Apply(AppTheme.Dark);
+        vm.GoHomeCommand.Execute(null);
+        vm.SelectedVm = vm.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu"));
+        Pump();
+        Render(window, Path.Combine(outDir, "home-dark.png"));
+
+        vm.OpenVmCommand.Execute(domainController);
+        Pump();
+        Render(window, Path.Combine(outDir, "vm-tab-dark.png"));
+
+        RenderDialog(window, new PreferencesDialog(new PreferencesViewModel(App.Preferences, 0)), Path.Combine(outDir, "preferences-workspace-dark.png"));
+        RenderDiskUtilities(local, outDir, "-dark");
+        RenderPassthroughSettings(outDir, "-dark");
         window.Close();
+    }
+
+    /// <summary>
+    /// Opens the Virtual Disk Utilities dialog for a demo virtual machine that is off, and writes a PNG file.
+    /// </summary>
+    /// <param name="local">The local demo host.</param>
+    /// <param name="outDir">The output folder.</param>
+    /// <param name="suffix">The text after the file name, for example "-dark".</param>
+    private static void RenderDiskUtilities(HostViewModel local, string outDir, string suffix)
+    {
+        VmItemViewModel off = local.VirtualMachines.First(v => v.State == VmState.Off);
+        var disks = new DiskUtilitiesViewModel(
+            new DemoVirtualDiskService(TimeSpan.Zero), VmSettingsServiceFactory.Create(local.Service)!, off.Id, off.Name, off.State);
+        var dialog = new DiskUtilitiesDialog(disks)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = -20000,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+        };
+        dialog.Show();
+        Pump();
+        Wait(disks.LoadAsync());
+        Pump();
+        Render(dialog, Path.Combine(outDir, $"disk-utilities{suffix}.png"));
+        dialog.Close();
     }
 
     /// <summary>
@@ -195,7 +220,8 @@ public static class Program
     /// and writes a PNG file for each page.
     /// </summary>
     /// <param name="outDir">The output folder.</param>
-    private static void RenderPassthroughSettings(string outDir)
+    /// <param name="suffix">The text after the file names, for example "-dark".</param>
+    private static void RenderPassthroughSettings(string outDir, string suffix)
     {
         var source = new DemoHyperVService();
         Task<IReadOnlyList<VirtualMachine>> list = source.GetVirtualMachinesAsync();
@@ -225,11 +251,11 @@ public static class Program
         gpu.CustomResources = true;
         gpu.UseGpuDefaults();
         Pump();
-        Render(dialog, Path.Combine(outDir, "settings-gpu-partition.png"));
+        Render(dialog, Path.Combine(outDir, $"settings-gpu-partition{suffix}.png"));
 
         editor.Add(AddableDevice.PciDevice);
         Pump();
-        Render(dialog, Path.Combine(outDir, "settings-pci-device.png"));
+        Render(dialog, Path.Combine(outDir, $"settings-pci-device{suffix}.png"));
         dialog.Close();
     }
 

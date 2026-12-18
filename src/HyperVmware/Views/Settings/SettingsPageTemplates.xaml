@@ -14,47 +14,47 @@
 
     <!-- A label in front of a field. -->
     <Style x:Key="FieldLabel" TargetType="TextBlock">
-        <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
         <Setter Property="VerticalAlignment" Value="Center" />
         <Setter Property="Margin" Value="0,4,12,4" />
     </Style>
 
     <!-- A gray explanation text under a field. -->
     <Style x:Key="Note" TargetType="TextBlock">
-        <Setter Property="Foreground" Value="{StaticResource SubtleTextBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
         <Setter Property="TextWrapping" Value="Wrap" />
         <Setter Property="Margin" Value="0,2,0,6" />
     </Style>
 
     <!-- A group box with a blue title, as in VMware Workstation. -->
-    <Style x:Key="Group" TargetType="GroupBox">
+    <Style x:Key="Group" TargetType="GroupBox" BasedOn="{StaticResource {x:Type GroupBox}}">
         <Setter Property="Margin" Value="0,0,0,10" />
         <Setter Property="Padding" Value="8,6" />
-        <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
         <Setter Property="HeaderTemplate">
             <Setter.Value>
                 <DataTemplate>
-                    <TextBlock Text="{Binding}" FontWeight="SemiBold" Foreground="{StaticResource AccentDarkBrush}" />
+                    <TextBlock Text="{Binding}" FontWeight="SemiBold" Foreground="{DynamicResource AccentDarkBrush}" />
                 </DataTemplate>
             </Setter.Value>
         </Setter>
     </Style>
 
-    <Style TargetType="TextBox">
+    <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
         <Setter Property="Padding" Value="2" />
         <Setter Property="Margin" Value="0,3" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
-    <Style TargetType="CheckBox">
+    <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
         <Setter Property="Margin" Value="0,4" />
     </Style>
-    <Style TargetType="RadioButton">
+    <Style TargetType="RadioButton" BasedOn="{StaticResource {x:Type RadioButton}}">
         <Setter Property="Margin" Value="0,4" />
     </Style>
-    <Style TargetType="ComboBox">
+    <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
         <Setter Property="Margin" Value="0,3" />
     </Style>
-    <Style x:Key="BrowseButton" TargetType="Button">
+    <Style x:Key="BrowseButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Content" Value="Browse..." />
         <Setter Property="MinWidth" Value="80" />
         <Setter Property="Margin" Value="6,3,0,3" />
@@ -68,9 +68,9 @@
                 <DataTemplate>
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="14" Width="18" Margin="0,0,6,0"
-                                   Foreground="{StaticResource AccentBrush}" />
+                                   Foreground="{DynamicResource AccentBrush}" />
                         <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" FontSize="11" Margin="4,0,0,0" Foreground="{StaticResource ErrorBrush}"
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" FontSize="11" Margin="4,0,0,0" Foreground="{DynamicResource ErrorBrush}"
                                    Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" ToolTip="{Binding Error}" />
                     </StackPanel>
                 </DataTemplate>
@@ -86,8 +86,8 @@
     </GridView>
 
     <!-- The item lists of the settings dialogs. -->
-    <Style x:Key="DeviceList" TargetType="ListView">
-        <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}" />
+    <Style x:Key="DeviceList" TargetType="ListView" BasedOn="{StaticResource {x:Type ListView}}">
+        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
         <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
         <Setter Property="ItemContainerStyle">
             <Setter.Value>
@@ -99,7 +99,7 @@
     </Style>
 
     <!-- The OK, Cancel and Apply buttons of the settings dialogs. -->
-    <Style x:Key="DialogButton" TargetType="Button">
+    <Style x:Key="DialogButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="MinWidth" Value="84" />
         <Setter Property="Padding" Value="10,3" />
         <Setter Property="Margin" Value="8,0,0,0" />
@@ -211,7 +211,7 @@
                     <TextBlock Grid.Row="1" Grid.Column="2" Text="%" Style="{StaticResource FieldLabel}" Margin="6,4,0,4" />
                     <TextBlock Grid.Row="2" Text="Relative weight:" Style="{StaticResource FieldLabel}" />
                     <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding Weight, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBlock Grid.Row="2" Grid.Column="2" Text="1 to 10000 (default 100)" Style="{StaticResource FieldLabel}" Margin="6,4,0,4" Foreground="{StaticResource SubtleTextBrush}" />
+                    <TextBlock Grid.Row="2" Grid.Column="2" Text="1 to 10000 (default 100)" Style="{StaticResource FieldLabel}" Margin="6,4,0,4" Foreground="{DynamicResource SubtleTextBrush}" />
                 </Grid>
             </GroupBox>
 
@@ -376,7 +376,7 @@
                     </Grid.RowDefinitions>
                     <CheckBox Content="Enable VLAN identification:" IsChecked="{Binding VlanEnabled}" Margin="0,4,12,4" VerticalAlignment="Center" />
                     <TextBox Grid.Column="1" Text="{Binding VlanId, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding VlanEnabled}" />
-                    <TextBlock Grid.Column="2" Text="1 to 4094" Style="{StaticResource FieldLabel}" Margin="6,4,0,4" Foreground="{StaticResource SubtleTextBrush}" />
+                    <TextBlock Grid.Column="2" Text="1 to 4094" Style="{StaticResource FieldLabel}" Margin="6,4,0,4" Foreground="{DynamicResource SubtleTextBrush}" />
                     <TextBlock Grid.Row="1" Text="Minimum bandwidth:" Style="{StaticResource FieldLabel}" />
                     <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding MinimumBandwidthMbps, UpdateSourceTrigger=PropertyChanged}" />
                     <TextBlock Grid.Row="1" Grid.Column="2" Text="Mbps (0 = no reservation)" Style="{StaticResource FieldLabel}" Margin="6,4,0,4" />
@@ -442,7 +442,7 @@
                 <StackPanel>
                     <TextBlock Style="{StaticResource Note}" Text="A GPU partition gives this virtual machine a part of a host GPU. Install the GPU driver in the guest operating system." />
                     <ComboBox ItemsSource="{Binding GpuChoices}" DisplayMemberPath="Text" SelectedValuePath="Value" SelectedValue="{Binding GpuPath}" />
-                    <TextBlock Style="{StaticResource Note}" Foreground="{StaticResource ErrorBrush}" Text="This host has no GPU that Hyper-V can partition."
+                    <TextBlock Style="{StaticResource Note}" Foreground="{DynamicResource ErrorBrush}" Text="This host has no GPU that Hyper-V can partition."
                                Visibility="{Binding NoHostGpu, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
             </GroupBox>
@@ -674,7 +674,7 @@
                 <StackPanel>
                     <CheckBox Content="Enable restrictions (shielded virtual machine)" IsChecked="{Binding Shielded}" />
                     <TextBlock Style="{StaticResource Note}" Text="A shielded virtual machine blocks the console, PowerShell Direct, the debugger and some integration services. Connect to the guest with Remote Desktop over the network. Shielding also needs secure boot, the TPM and the state encryption." />
-                    <TextBlock Text="{Binding ShieldingWarning}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap">
+                    <TextBlock Text="{Binding ShieldingWarning}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock">
                                 <Style.Triggers>
@@ -763,7 +763,7 @@
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
-                        <ListBox Height="96" ItemsSource="{Binding Networks}" SelectedItem="{Binding SelectedNetwork}" BorderBrush="{StaticResource BorderBrush}" />
+                        <ListBox Height="96" ItemsSource="{Binding Networks}" SelectedItem="{Binding SelectedNetwork}" BorderBrush="{DynamicResource BorderBrush}" />
                         <StackPanel Grid.Column="1" Margin="6,0,0,0">
                             <Button Content="_Remove" Command="{Binding RemoveNetworkCommand}" MinWidth="80" Padding="8,2" Margin="0,0,0,4" />
                             <Button Content="Move _Up" Command="{Binding MoveUpCommand}" MinWidth="80" Padding="8,2" Margin="0,0,0,4" />
@@ -771,7 +771,7 @@
                         </StackPanel>
                         <TextBox Grid.Row="1" Text="{Binding NewNetwork, UpdateSourceTrigger=PropertyChanged}" ToolTip="A subnet, for example 10.0.10.0/24, or one IP address." />
                         <Button Grid.Row="1" Grid.Column="1" Content="_Add" Command="{Binding AddNetworkCommand}" MinWidth="80" Padding="8,2" Margin="6,3,0,3" />
-                        <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding NewNetworkError}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap"
+                        <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding NewNetworkError}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap"
                                    Visibility="{Binding NewNetworkError, Converter={StaticResource NullToCollapsed}}" />
                     </Grid>
                     <TextBlock Style="{StaticResource Note}" Text="Hyper-V uses the networks in the order of the list. The first network has the highest priority." />

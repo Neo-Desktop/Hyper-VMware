@@ -5,10 +5,10 @@
         Title="Console Session Settings"
         Width="500" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="{StaticResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
+        Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
     <StackPanel Margin="18">
         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-            <TextBlock Style="{StaticResource Icon}" Text="&#xE7F8;" FontSize="28" Foreground="{StaticResource AccentBrush}" Margin="0,0,12,0" />
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE7F8;" FontSize="28" Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" />
             <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Width="400">
                 <Run Text="Select how the console connects to" /> <Run Text="{Binding VmName, Mode=OneWay}" FontWeight="SemiBold" /><Run Text="." />
             </TextBlock>
@@ -16,7 +16,7 @@
 
         <!-- Session type, as View > Enhanced Session in Virtual Machine Connection. -->
         <CheckBox Content="Use an _enhanced session" IsChecked="{Binding EnhancedSession}" Margin="0,0,0,4" />
-        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource SubtleTextBrush}" Margin="20,0,0,12">
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" Margin="20,0,0,12">
             An enhanced session gives the local resources below to the guest and can use any resolution. The guest must support
             enhanced sessions, and you must sign in to the guest. A basic session works with each guest, also before the guest starts.
         </TextBlock>
@@ -67,13 +67,13 @@
                     <CheckBox Content="_Smart cards" IsChecked="{Binding SmartCards}" Margin="0,0,0,4" />
                     <CheckBox Content="_Drives of this computer" IsChecked="{Binding Drives}" />
                 </StackPanel>
-                <TextBlock Grid.Row="4" Grid.Column="1" TextWrapping="Wrap" Foreground="{StaticResource SubtleTextBrush}" Margin="0,8,0,0">
+                <TextBlock Grid.Row="4" Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,8,0,0">
                     For USB devices, use VM &gt; Removable Devices &gt; USB Devices.
                 </TextBlock>
             </Grid>
         </GroupBox>
 
-        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource SubtleTextBrush}">
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}">
             When you click OK, the console connects again with the new settings.
         </TextBlock>
 

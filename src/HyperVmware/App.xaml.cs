@@ -3,6 +3,7 @@ using HyperVmware.Consoles;
 using HyperVmware.Library;
 using HyperVmware.Services;
 using HyperVmware.Services.Hosts;
+using HyperVmware.Themes;
 using HyperVmware.Usb;
 using HyperVmware.ViewModels;
 using HyperVmware.Views;
@@ -24,6 +25,8 @@ namespace HyperVmware;
 public partial class App : Application
 {
     private GuestAgentListener? _agentListener;
+    private ThemeManager? _theme;
+    private WindowsSystemThemeSource? _systemTheme;
 
     /// <summary>The USB passthrough services. Set at startup, before the main window opens.</summary>
     public static UsbContext? Usb { get; private set; }
@@ -50,6 +53,11 @@ public partial class App : Application
             Shutdown(ShareProvisioner.RunFromFile(requestPath));
             return;
         }
+
+        // Show the light or dark theme of Windows, and change it when the Windows setting changes.
+        _systemTheme = new WindowsSystemThemeSource();
+        _theme = new ThemeManager(this);
+        _theme.Follow(_systemTheme);
 
         bool demo = e.Args.Any(a => a.Equals("--demo", StringComparison.OrdinalIgnoreCase));
         string? host = ReadOption(e.Args, "--host");
@@ -121,13 +129,15 @@ public partial class App : Application
     }
 
     /// <summary>
-    /// Stops the guest agent listener and removes the notification area icon.
+    /// Stops the guest agent listener, removes the notification area icon and stops to follow the Windows theme.
     /// </summary>
     /// <param name="e">The exit data.</param>
     protected override void OnExit(ExitEventArgs e)
     {
         StopBackgroundMode();
         _agentListener?.Dispose();
+        _theme?.Dispose();
+        _systemTheme?.Dispose();
         base.OnExit(e);
     }
 

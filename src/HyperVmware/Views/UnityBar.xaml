@@ -25,8 +25,8 @@
                 <MenuItem Header="Start Menu" Foreground="White" ItemsSource="{Binding Programs}"
                           IsEnabled="{Binding Session.IsConnected}" ToolTip="Start a program of the guest in its own window">
                     <MenuItem.ItemContainerStyle>
-                        <Style TargetType="MenuItem">
-                            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                            <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                             <Setter Property="Header" Value="{Binding DisplayName}" />
                             <Setter Property="ToolTip" Value="{Binding ExecutablePath}" />
                             <Setter Property="Command" Value="{Binding DataContext.RunCommand, RelativeSource={RelativeSource AncestorType=Window}}" />
