@@ -16,7 +16,8 @@ public partial class MainWindow
     /// <summary>The data format for a dragged library item.</summary>
     private const string DragFormat = "HyperVmware.LibraryItem";
 
-    private static readonly Brush DropHighlight = new SolidColorBrush(Color.FromRgb(0xC7, 0xE4, 0xF6));
+    /// <summary>The palette key of the background of a library node under a dragged item.</summary>
+    private const string DropHighlightKey = "DropHighlightBrush";
 
     private Point _dragStart;
     private object? _dragItem;
@@ -100,12 +101,19 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Gives a new name to the selected folder when the user pushes F2, and deletes it when the user pushes Delete.
+    /// Gives a new name to the selected folder or virtual machine when the user pushes F2, and deletes it when the user pushes Delete.
+    /// A virtual machine is deleted from the disk after a confirmation.
     /// </summary>
     /// <param name="sender">The library tree.</param>
     /// <param name="e">The key data.</param>
     private void OnLibraryTreeKeyDown(object sender, KeyEventArgs e)
     {
+        if (LibraryTree.SelectedItem is VmItemViewModel && e.OriginalSource is IInputElement source && TryRunVmKey(e.Key, source))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (LibraryTree.SelectedItem is not FolderNodeViewModel folder || _viewModel.Library.For(folder) is not { } library)
         {
             return;
@@ -154,13 +162,15 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Gives the virtual machine for a menu item or a link: its data item, or else the selected virtual machine.
+    /// Gives the virtual machine for a menu item, a link or a command source: its data item, or else the virtual machine
+    /// of the open tab, or else the selected virtual machine. A command of the virtual machine context menu starts at the
+    /// library or list item that was clicked (see <see cref="OnVmContextMenuOpened"/>), so its data item is that virtual machine.
     /// </summary>
-    /// <param name="sender">The menu item or the link.</param>
+    /// <param name="source">The menu item, the link or the source element of a command. Can be null.</param>
     /// <returns>The virtual machine, or null when there is none.</returns>
-    private VmItemViewModel? TargetVm(object sender)
+    private VmItemViewModel? TargetVm(object? source)
     {
-        return (sender as FrameworkElement)?.DataContext as VmItemViewModel ?? _viewModel.SelectedVm;
+        return (source as FrameworkElement)?.DataContext as VmItemViewModel ?? _viewModel.ResolveTarget(null);
     }
 
     /// <summary>
@@ -296,7 +306,7 @@ public partial class MainWindow
             if (target is not null)
             {
                 _dropTarget = target;
-                target.Background = DropHighlight;
+                target.SetResourceReference(BackgroundProperty, DropHighlightKey);
             }
         }
     }
@@ -309,7 +319,8 @@ public partial class MainWindow
     private void OnLibraryDragLeave(object sender, DragEventArgs e) => ClearDropTarget();
 
     /// <summary>
-    /// Does the operation of the node under the mouse for the dropped item: move to a folder, or add a tag.
+    /// Does the operation of the node under the mouse for the dropped item: move to a folder, add a tag,
+    /// or open the Migrate dialog for a virtual machine that is dropped on a different host.
     /// </summary>
     /// <param name="sender">The library tree.</param>
     /// <param name="e">The drag data.</param>
@@ -317,6 +328,15 @@ public partial class MainWindow
     {
         if (DropTargetAt(e, out object? item) is { DataContext: LibraryNodeViewModel node } && item is not null)
         {
+            if (IsMigrationDrop(node, item))
+            {
+                // A virtual machine that is dropped on a different host moves to that host.
+                ClearDropTarget();
+                e.Handled = true;
+                ShowMigrateDialog((VmItemViewModel)item, ((HostNodeViewModel)node).Host);
+                return;
+            }
+
             node.Drop(item);
         }
 
@@ -343,7 +363,7 @@ public partial class MainWindow
         {
             if (d is TreeViewItem { DataContext: LibraryNodeViewModel node } treeItem)
             {
-                return node.CanDrop(item) ? treeItem : null;
+                return node.CanDrop(item) || IsMigrationDrop(node, item) ? treeItem : null;
             }
         }
 

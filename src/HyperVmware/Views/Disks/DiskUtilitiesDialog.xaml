@@ -6,11 +6,11 @@
         Title="{Binding Title}"
         Width="820" Height="640" MinWidth="680" MinHeight="520"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="{StaticResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
+        Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
     <DockPanel Margin="14">
         <!-- Header. -->
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
-            <TextBlock Style="{StaticResource Icon}" Text="&#xEDA2;" FontSize="28" Foreground="{StaticResource AccentBrush}" Margin="0,0,12,0" />
+            <TextBlock Style="{StaticResource Icon}" Text="&#xEDA2;" FontSize="28" Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" />
             <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="700">
                 Map a virtual disk on the host to read its files, compact it to give unused space back to the host,
                 or convert it to a different format or type. The virtual machine must be off.
@@ -18,10 +18,10 @@
         </StackPanel>
 
         <!-- The virtual machine is not off. -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource ErrorBackBrush}" BorderBrush="{StaticResource ErrorBrush}"
+        <Border DockPanel.Dock="Top" Background="{DynamicResource ErrorBackBrush}" BorderBrush="{DynamicResource ErrorBrush}"
                 BorderThickness="1" Padding="8" Margin="0,0,0,10"
                 Visibility="{Binding HasStateProblem, Converter={StaticResource BoolToVisibility}}">
-            <TextBlock Text="{Binding StateProblem}" TextWrapping="Wrap" Foreground="{StaticResource ErrorBrush}" />
+            <TextBlock Text="{Binding StateProblem}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}" />
         </Border>
 
         <!-- Buttons. -->
@@ -47,10 +47,10 @@
                     <DataTemplate DataType="{x:Type disks:DiskItemViewModel}">
                         <DockPanel Margin="2,4">
                             <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xEDA2;" FontSize="20"
-                                       Foreground="{StaticResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Top" />
+                                       Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Top" />
                             <StackPanel>
                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Foreground="{StaticResource SubtleTextBrush}">
+                                <TextBlock Foreground="{DynamicResource SubtleTextBrush}">
                                     <Run Text="{Binding Location, Mode=OneWay}" />
                                     <Run Text=" - " />
                                     <Run Text="{Binding CapacityText, Mode=OneWay}" />
@@ -97,7 +97,7 @@
                             <TextBlock Grid.Row="6" Text="Host:" Style="{StaticResource DetailLabel}" />
                             <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding SelectedDisk.MountText}" Style="{StaticResource DetailValue}" />
                             <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding SelectedDisk.ErrorText}" Style="{StaticResource DetailValue}"
-                                       Foreground="{StaticResource ErrorBrush}"
+                                       Foreground="{DynamicResource ErrorBrush}"
                                        Visibility="{Binding SelectedDisk.ErrorText, Converter={StaticResource NullToCollapsed}}" />
                         </Grid>
                     </GroupBox>
@@ -105,7 +105,7 @@
                     <!-- Map (mount) on the host. -->
                     <GroupBox Header="Map" Padding="8,4" Margin="0,8,0,0">
                         <StackPanel>
-                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource SubtleTextBrush}" Margin="0,0,0,6"
+                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,0,6"
                                        Text="Mounts the disk on the host and gives its volumes drive letters, so that you can open its files in File Explorer." />
                             <StackPanel Orientation="Horizontal">
                                 <Button Content="_Map..." Padding="10,2" Margin="0,0,8,0" Command="{Binding MountCommand}" />
@@ -118,12 +118,12 @@
                     <!-- Compact. -->
                     <GroupBox Header="Compact" Padding="8,4" Margin="0,8,0,0">
                         <StackPanel>
-                            <TextBlock TextWrapping="Wrap" Foreground="{StaticResource SubtleTextBrush}" Margin="0,0,0,6"
+                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,0,6"
                                        Text="Gives the unused space of the disk back to the host. The data in the disk does not change." />
                             <StackPanel Orientation="Horizontal">
                                 <Button Content="_Compact" Padding="10,2" Margin="0,0,12,0" Command="{Binding CompactCommand}" />
                                 <TextBlock Text="{Binding CompactProblem}" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="380"
-                                           Foreground="{StaticResource SubtleTextBrush}" />
+                                           Foreground="{DynamicResource SubtleTextBrush}" />
                             </StackPanel>
                         </StackPanel>
                     </GroupBox>
@@ -143,7 +143,7 @@
                                 <RowDefinition />
                                 <RowDefinition />
                             </Grid.RowDefinitions>
-                            <TextBlock Grid.Row="0" Grid.ColumnSpan="2" TextWrapping="Wrap" Foreground="{StaticResource SubtleTextBrush}" Margin="0,0,0,6"
+                            <TextBlock Grid.Row="0" Grid.ColumnSpan="2" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,0,6"
                                        Text="Copies the disk to a new file with a different format or type. The source file does not change." />
                             <TextBlock Grid.Row="1" Text="Format:" Style="{StaticResource DetailLabel}" />
                             <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
@@ -163,11 +163,11 @@
                             <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Margin="0,6,0,2">
                                 <Button Content="Con_vert" Padding="10,2" Margin="0,0,12,0" Command="{Binding ConvertCommand}" />
                                 <TextBlock Text="{Binding ConvertProblem}" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="340"
-                                           Foreground="{StaticResource SubtleTextBrush}" />
+                                           Foreground="{DynamicResource SubtleTextBrush}" />
                             </StackPanel>
                         </Grid>
                     </GroupBox>
-                    <TextBlock Text="{Binding ReplaceProblem}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource SubtleTextBrush}" />
+                    <TextBlock Text="{Binding ReplaceProblem}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource SubtleTextBrush}" />
                 </StackPanel>
             </ScrollViewer>
         </Grid>

@@ -1,7 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
 using HyperVmware.Models;
-using HyperVmware.Services;
 using HyperVmware.ViewModels;
 
 namespace HyperVmware;
@@ -18,9 +17,6 @@ public partial class MainWindow
     /// </summary>
     public static readonly RoutedUICommand PowerCommand = new("Power", nameof(PowerCommand), typeof(MainWindow));
 
-    /// <summary>The GUIDs of the virtual machines that have a power operation in progress.</summary>
-    private readonly HashSet<string> _powerBusy = new(StringComparer.OrdinalIgnoreCase);
-
     /// <summary>
     /// Lets a power command run when its virtual machine has a connection, has no power operation
     /// in progress and is in a state that accepts the operation.
@@ -32,9 +28,9 @@ public partial class MainWindow
         // WPF asks during InitializeComponent, before the constructor sets the view model.
         e.CanExecute = _viewModel is not null
             && e.Parameter is VmPowerAction action
-            && SnapshotTarget() is { } vm
+            && TargetVm(e.OriginalSource) is { } vm
             && _viewModel.ConnectionFor(vm) is not null
-            && !_powerBusy.Contains(vm.Id)
+            && !_vmBusy.Contains(vm.Id)
             && VmPowerRules.IsAllowed(vm.State, action);
     }
 
@@ -47,37 +43,24 @@ public partial class MainWindow
     private async void OnPowerCommandExecuted(object sender, ExecutedRoutedEventArgs e)
     {
         if (e.Parameter is not VmPowerAction action
-            || SnapshotTarget() is not { } vm
+            || TargetVm(e.OriginalSource) is not { } vm
             || _viewModel.ConnectionFor(vm) is not { } connection
-            || !_powerBusy.Add(vm.Id))
+            || _vmBusy.Contains(vm.Id))
         {
             return;
         }
 
-        try
+        if (VmPowerRules.NeedsConfirmation(action)
+            && MessageBox.Show(
+                this,
+                $"Do you want to {VmPowerRules.Verb(action)} \"{vm.Name}\"? The guest operating system does not shut down, and unsaved data in the guest is lost.",
+                "Hyper-VMware",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning) != MessageBoxResult.Yes)
         {
-            if (VmPowerRules.NeedsConfirmation(action)
-                && MessageBox.Show(
-                    this,
-                    $"Do you want to {VmPowerRules.Verb(action)} \"{vm.Name}\"? The guest operating system does not shut down, and unsaved data in the guest is lost.",
-                    "Hyper-VMware",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning) != MessageBoxResult.Yes)
-            {
-                return;
-            }
+            return;
+        }
 
-            await App.GetPowerService(connection).ChangeStateAsync(vm.Id, action);
-        }
-        catch (HyperVServiceException ex)
-        {
-            MessageBox.Show(this, ex.Message, "Hyper-VMware", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-        finally
-        {
-            _powerBusy.Remove(vm.Id);
-            await _viewModel.RefreshAsync(force: true);
-            CommandManager.InvalidateRequerySuggested();
-        }
+        await RunVmOperationAsync(vm, () => App.GetPowerService(connection).ChangeStateAsync(vm.Id, action));
     }
 }

@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Unit tests for the platform-neutral migration rules: the mode for each power state, the checks of the settings,
+    the host paths and the new paths of the virtual hard disks. The project compiles those source files directly
+    (it does not reference the WPF project), so the tests run on Windows and on Linux.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <AppSource>..\..\src\HyperVmware\</AppSource>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(AppSource)Models\VmMigration.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\VmState.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Services\HostPaths.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\HostConnection.cs" LinkBase="App\Services" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+  </ItemGroup>
+
+</Project>

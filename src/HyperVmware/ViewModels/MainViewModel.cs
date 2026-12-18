@@ -29,6 +29,7 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
     private HostViewModel? _selectedHost;
     private string _statusText = "Not connected.";
     private string? _errorText;
+    private string? _activityText;
     private bool _isRefreshing;
     private bool _isLibraryVisible = true;
 
@@ -176,6 +177,16 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
     /// <summary>The shared folders, drag and drop and file copy commands. The application sets it at startup.</summary>
     public SharingViewModel? Sharing { get; set; }
 
+    /// <summary>
+    /// The text of a background operation for the status bar, for example the progress of a team power operation.
+    /// Null when no such operation runs.
+    /// </summary>
+    public string? ActivityText
+    {
+        get => _activityText;
+        set => SetProperty(ref _activityText, value);
+    }
+
     /// <summary>Occurs when the user drops files on a live console. The target of the request is the virtual machine.</summary>
     public event EventHandler<FileDropRequest>? ConsoleFilesDropped;
 
@@ -295,6 +306,14 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
     /// <param name="vm">The virtual machine.</param>
     /// <param name="layout">The layout, or null to use each monitor of the host.</param>
     public void SetMonitorLayout(VmItemViewModel vm, MonitorLayout? layout) => vm.Host?.SetMonitorLayout(vm, layout);
+
+    /// <summary>
+    /// Keeps the console session settings of a virtual machine (basic or enhanced session, local resources, resolution
+    /// and Autofit Guest), and gives them to the open console.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    /// <param name="settings">The display settings with the new session settings.</param>
+    public void SetSessionSettings(VmItemViewModel vm, VmDisplaySettings settings) => vm.Host?.SetSessionSettings(vm, settings);
 
     /// <summary>
     /// Adds the saved hosts to the library and connects to all of them at the same time.

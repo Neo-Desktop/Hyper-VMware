@@ -8,7 +8,7 @@ namespace HyperVmware;
 /// </summary>
 public partial class App
 {
-    private static (HostConnection Connection, IVmPowerService Service)? _lastPowerService;
+    private static readonly HostServiceCache<IVmPowerService> PowerServices = new(c => new WmiVmPowerService(c));
 
     /// <summary>
     /// Gets the power service for a host. With --demo on the command line, the service is
@@ -17,20 +17,6 @@ public partial class App
     /// </summary>
     /// <param name="connection">The connected host.</param>
     /// <returns>The service.</returns>
-    public static IVmPowerService GetPowerService(HostConnection connection)
-    {
-        if (IsDemo)
-        {
-            return new DemoVmPowerService(host: connection);
-        }
-
-        if (_lastPowerService is { } last && last.Connection == connection)
-        {
-            return last.Service;
-        }
-
-        var service = new WmiVmPowerService(connection);
-        _lastPowerService = (connection, service);
-        return service;
-    }
+    public static IVmPowerService GetPowerService(HostConnection connection) =>
+        IsDemo ? new DemoVmPowerService(host: connection) : PowerServices.Get(connection);
 }

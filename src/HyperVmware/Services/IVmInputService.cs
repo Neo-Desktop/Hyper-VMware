@@ -57,6 +57,25 @@ public interface IVmInputService : IDisposable
     /// <param name="current">The buttons that are down now. The wheel bits are one wheel step each.</param>
     /// <returns>A task that completes when the host accepts the input.</returns>
     Task SendPointerAsync(string vmId, int x, int y, PointerButtons previous, PointerButtons current);
+
+    /// <summary>
+    /// Types text on the keyboard of a virtual machine, one step after the other.
+    /// The guest gets the keys as if a person typed them.
+    /// </summary>
+    /// <param name="vmId">The virtual machine GUID.</param>
+    /// <param name="text">The steps to type, from <see cref="GuestKeyboardText.Plan"/>.</param>
+    /// <param name="cancellationToken">Token to stop before the next step.</param>
+    /// <returns>True when the host typed all the steps. False when the virtual machine has no keyboard or the host refused a step.</returns>
+    /// <exception cref="OperationCanceledException">The token stopped the typing.</exception>
+    Task<bool> TypeTextAsync(string vmId, GuestKeyboardText text, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Types a key combination on the keyboard of a virtual machine, for example Ctrl+Alt+F1.
+    /// </summary>
+    /// <param name="vmId">The virtual machine GUID.</param>
+    /// <param name="combo">The key combination.</param>
+    /// <returns>True when the host typed the keys. False when the virtual machine has no keyboard or the host refused the keys.</returns>
+    Task<bool> SendKeyComboAsync(string vmId, GuestKeyCombo combo);
 }
 
 /// <summary>
@@ -74,6 +93,16 @@ public sealed class DemoVmInputService : IVmInputService
     /// <inheritdoc />
     public Task SendPointerAsync(string vmId, int x, int y, PointerButtons previous, PointerButtons current)
         => Task.CompletedTask;
+
+    /// <inheritdoc />
+    public Task<bool> TypeTextAsync(string vmId, GuestKeyboardText text, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(true);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> SendKeyComboAsync(string vmId, GuestKeyCombo combo) => Task.FromResult(true);
 
     /// <summary>
     /// Does nothing. The demo service has no resources.

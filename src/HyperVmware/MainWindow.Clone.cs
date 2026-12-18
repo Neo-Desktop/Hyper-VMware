@@ -34,7 +34,9 @@ public partial class MainWindow
             return;
         }
 
-        var viewModel = new CloneWizardViewModel(App.CreateCloneService(connection), vm) { CanBrowse = connection.IsLocal };
+        // The default folder from Edit > Preferences is a folder of this computer, so it applies only to the local host.
+        string? folder = connection.IsLocal ? App.Preferences.Current.DefaultVmFolder : null;
+        var viewModel = new CloneWizardViewModel(App.CreateCloneService(connection), vm, folder) { CanBrowse = connection.IsLocal };
         viewModel.Completed += async (_, _) => await _viewModel.RefreshAsync();
         new CloneWizard(viewModel) { Owner = this }.ShowDialog();
     }

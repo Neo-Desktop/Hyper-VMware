@@ -4,26 +4,26 @@
         xmlns:views="clr-namespace:HyperVmware.Views"
         xmlns:conv="clr-namespace:HyperVmware.Converters"
         Title="{Binding Title}" Width="560"
-        Background="{StaticResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
+        Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
     <Window.Resources>
         <conv:EqualsToVisibilityConverter x:Key="PageVisibility" />
         <Style x:Key="Hint" TargetType="TextBlock">
             <Setter Property="Margin" Value="20,2,0,10" />
             <Setter Property="TextWrapping" Value="Wrap" />
-            <Setter Property="Foreground" Value="{StaticResource SubtleTextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
         </Style>
     </Window.Resources>
 
     <DockPanel>
         <!-- Header band: the page title and its question, as in the VMware Workstation wizards. -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource PaneBrush}" BorderBrush="{StaticResource BorderBrush}"
+        <Border DockPanel.Dock="Top" Background="{DynamicResource PaneBrush}" BorderBrush="{DynamicResource BorderBrush}"
                 BorderThickness="0,0,0,1" Padding="18,12">
             <DockPanel>
                 <TextBlock DockPanel.Dock="Right" Style="{StaticResource Icon}" Text="&#xE8C8;" FontSize="32"
-                           Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center" />
+                           Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
                 <StackPanel>
                     <TextBlock Text="{Binding CurrentPage.Title}" FontSize="14" FontWeight="SemiBold" />
-                    <TextBlock Text="{Binding CurrentPage.Subtitle}" Margin="0,3,0,0" Foreground="{StaticResource SubtleTextBrush}" />
+                    <TextBlock Text="{Binding CurrentPage.Subtitle}" Margin="0,3,0,0" Foreground="{DynamicResource SubtleTextBrush}" />
                 </StackPanel>
             </DockPanel>
         </Border>
@@ -80,9 +80,9 @@
                             ToolTip="Browse is available only for this computer. For a remote host, type the path on the host." />
                     <TextBox x:Name="LocationBox" Text="{Binding Location, UpdateSourceTrigger=PropertyChanged}" Padding="2" />
                 </DockPanel>
-                <Border Background="{StaticResource AccentLightBrush}" Padding="10,8" Margin="0,16,0,0">
+                <Border Background="{DynamicResource AccentLightBrush}" Padding="10,8" Margin="0,16,0,0">
                     <DockPanel>
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" Foreground="{StaticResource AccentDarkBrush}" Margin="0,1,8,0" VerticalAlignment="Top" />
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" Foreground="{DynamicResource AccentDarkBrush}" Margin="0,1,8,0" VerticalAlignment="Top" />
                         <TextBlock Text="{Binding SummaryText}" TextWrapping="Wrap" />
                     </DockPanel>
                 </Border>

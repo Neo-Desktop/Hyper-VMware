@@ -43,6 +43,11 @@ public sealed class VmSettingsEditor : ObservableObject
             }
         }
 
+        if (original.Floppy is { } floppy)
+        {
+            HardwarePages.Add(new FloppyDrivePageViewModel(original, floppy));
+        }
+
         foreach (NetworkAdapterSettings adapter in original.NetworkAdapters)
         {
             HardwarePages.Add(new NetworkAdapterPageViewModel(original, adapter));
@@ -192,20 +197,7 @@ public sealed class VmSettingsEditor : ObservableObject
     /// Validates all the pages.
     /// </summary>
     /// <returns>The errors, each with the title of its page. Empty when all the values are correct.</returns>
-    public IReadOnlyList<string> Validate()
-    {
-        var errors = new List<string>();
-        foreach (SettingsPageViewModel page in AllPages)
-        {
-            page.Refresh();
-            if (page.Error is { } error)
-            {
-                errors.Add($"{page.Title}: {error}");
-            }
-        }
-
-        return errors;
-    }
+    public IReadOnlyList<string> Validate() => SettingsPageBase.ValidateAll(AllPages);
 
     /// <summary>
     /// Makes the edited settings from the values of all the pages.

@@ -14,9 +14,9 @@ namespace HyperVmware.EasyInstall.Provisioning;
 /// <item>Write the Easy Install answer disc (only with Easy Install).</item>
 /// <item>Define the virtual machine.</item>
 /// <item>Set the memory and the processors.</item>
-/// <item>Make the virtual hard disk.</item>
-/// <item>Attach the disk, the installer disc and the answer disc.</item>
-/// <item>Connect the network adapter (only with a switch).</item>
+/// <item>Make the virtual hard disk (only when the plan has no existing disks).</item>
+/// <item>Attach the disks, the installer disc and the answer disc.</item>
+/// <item>Add each network adapter and connect it to its switch.</item>
 /// <item>Set the boot order: disk first, then DVD. The empty disk does not start, so the firmware starts the DVD.
 /// After the installation the disk starts, and the installer does not start again.</item>
 /// <item>Start the virtual machine (only when the plan says so).</item>
@@ -72,16 +72,24 @@ public abstract class VmProvisionerBase : IVmProvisioner
 
         steps.Add(("Creating the virtual machine", async () => vmId = await DefineSystemAsync(plan, cancellationToken).ConfigureAwait(false)));
         steps.Add(("Setting the memory and the processors", () => SetComputeAsync(vmId!, plan, cancellationToken)));
-        steps.Add(("Creating the virtual hard disk", async () =>
+        if (plan.CreatesDisk)
         {
-            await EnsureHostFolderAsync(HostFolderOf(plan.DiskPath), cancellationToken).ConfigureAwait(false);
-            await CreateDiskAsync(plan.DiskPath, plan.DiskBytes, cancellationToken).ConfigureAwait(false);
-            diskMade = true;
-        }));
-        steps.Add(("Attaching the disk and the DVD drives", () => AttachStorageAsync(vmId!, plan, answerPath, cancellationToken)));
-        if (plan.SwitchName is { } switchName)
+            steps.Add(("Creating the virtual hard disk", async () =>
+            {
+                await EnsureHostFolderAsync(HostPath.GetFolder(plan.DiskPath), cancellationToken).ConfigureAwait(false);
+                await CreateDiskAsync(plan.DiskPath, plan.DiskBytes, cancellationToken).ConfigureAwait(false);
+                diskMade = true;
+            }));
+        }
+
+        steps.Add((plan.DiskPaths.Count > 1 ? "Attaching the disks and the DVD drives" : "Attaching the disk and the DVD drives",
+            () => AttachStorageAsync(vmId!, plan, answerPath, cancellationToken)));
+        foreach (PlannedNetworkAdapter adapter in plan.EffectiveNetworkAdapters)
         {
-            steps.Add(($"Connecting the network adapter to \"{switchName}\"", () => ConnectNetworkAsync(vmId!, switchName, cancellationToken)));
+            string text = adapter.SwitchName is { } switchName
+                ? $"Connecting \"{adapter.Name}\" to \"{switchName}\""
+                : $"Adding \"{adapter.Name}\" (not connected)";
+            steps.Add((text, () => ConnectNetworkAsync(vmId!, adapter, cancellationToken)));
         }
 
         steps.Add(("Setting the boot order", () => SetBootOrderAsync(vmId!, plan, cancellationToken)));
@@ -219,9 +227,10 @@ public abstract class VmProvisionerBase : IVmProvisioner
     protected abstract Task CreateDiskAsync(string path, long sizeBytes, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Attaches the virtual hard disk, the installer disc and the answer disc.
-    /// Generation 2: one SCSI controller, disk at location 0, DVD at 1, answer disc at 2.
-    /// Generation 1: disk at IDE 0:0, DVD at IDE 1:0, answer disc at IDE 1:1.
+    /// Attaches the virtual hard disks (<see cref="NewVmPlan.DiskPaths"/>), the installer disc and the answer disc.
+    /// Generation 2: one SCSI controller, disks at locations 0 to n-1, DVD at n, answer disc at n+1.
+    /// Generation 1: first disk at IDE 0:0, second disk at IDE 0:1, DVD at IDE 1:0, answer disc at IDE 1:1,
+    /// more disks on a SCSI controller.
     /// </summary>
     /// <param name="vmId">The virtual machine GUID.</param>
     /// <param name="plan">The plan.</param>
@@ -231,13 +240,13 @@ public abstract class VmProvisionerBase : IVmProvisioner
     protected abstract Task AttachStorageAsync(string vmId, NewVmPlan plan, string? answerIsoPath, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Adds a network adapter and connects it to a switch.
+    /// Adds a network adapter. Connects it to its switch when the adapter has a switch.
     /// </summary>
     /// <param name="vmId">The virtual machine GUID.</param>
-    /// <param name="switchName">The switch name.</param>
+    /// <param name="adapter">The adapter: switch, MAC address and name.</param>
     /// <param name="cancellationToken">Token to stop the operation.</param>
-    /// <returns>A task that completes when the adapter is connected.</returns>
-    protected abstract Task ConnectNetworkAsync(string vmId, string switchName, CancellationToken cancellationToken);
+    /// <returns>A task that completes when the adapter is added.</returns>
+    protected abstract Task ConnectNetworkAsync(string vmId, PlannedNetworkAdapter adapter, CancellationToken cancellationToken);
 
     /// <summary>
     /// Sets the boot order: hard disk, DVD, network.
@@ -289,17 +298,6 @@ public abstract class VmProvisionerBase : IVmProvisioner
     /// <param name="cancellationToken">Token to stop the wait.</param>
     /// <returns>A task that completes after the time.</returns>
     protected virtual Task DelayAsync(TimeSpan delay, CancellationToken cancellationToken) => Task.Delay(delay, cancellationToken);
-
-    /// <summary>
-    /// Gives the folder part of a host path.
-    /// </summary>
-    /// <param name="path">The path.</param>
-    /// <returns>The folder path.</returns>
-    private static string HostFolderOf(string path)
-    {
-        int slash = path.LastIndexOf('\\');
-        return slash > 0 ? path[..slash] : path;
-    }
 
     /// <summary>
     /// Removes the parts of a failed creation. Errors during the clean-up are ignored,

@@ -7,11 +7,11 @@
         Title="{Binding Title}"
         Width="760" Height="680" MinWidth="620" MinHeight="520"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="{StaticResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
+        Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
     <DockPanel Margin="14">
         <!-- Header. -->
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
-            <TextBlock Style="{StaticResource Icon}" Text="&#xE8F7;" FontSize="28" Foreground="{StaticResource AccentBrush}" Margin="0,0,12,0" />
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE8F7;" FontSize="28" Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" />
             <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="640">
                 Hyper-V Replica keeps a copy of this virtual machine on a second Hyper-V server. When the primary server is not
                 available, start the copy on the Replica server. Test the copy without a stop of the replication.
@@ -61,7 +61,7 @@
                                             <Setter Property="Foreground" Value="#B86E00" />
                                         </DataTrigger>
                                         <DataTrigger Binding="{Binding Health}" Value="{x:Static models:VmReplicationHealth.Critical}">
-                                            <Setter Property="Foreground" Value="{StaticResource ErrorBrush}" />
+                                            <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
                                         </DataTrigger>
                                     </Style.Triggers>
                                 </Style>
@@ -81,7 +81,7 @@
                 </GroupBox>
 
                 <!-- A test virtual machine or an extended Replica has no operations here. -->
-                <TextBlock Text="{Binding RoleNote}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource SubtleTextBrush}"
+                <TextBlock Text="{Binding RoleNote}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource SubtleTextBrush}"
                            Visibility="{Binding RoleNote, Converter={StaticResource NullToCollapsed}}" />
 
                 <!-- The operations of the role. A disabled button tells why in its tooltip. -->
@@ -105,15 +105,15 @@
                 <GroupBox Header="Planned failover" Padding="8,4" Margin="0,8,0,0"
                           Visibility="{Binding ShowPlannedFailover, Converter={StaticResource BoolToVisibility}}">
                     <StackPanel>
-                        <TextBlock TextWrapping="Wrap" Foreground="{StaticResource SubtleTextBrush}" Margin="0,0,0,6"
+                        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,0,6"
                                    Text="Moves the virtual machine to the Replica server without data loss, for example before maintenance. Shut down the virtual machine first. The Replica server must accept replication from this server for reverse replication." />
                         <CheckBox Content="Re_verse replication after the failover" IsChecked="{Binding ReverseAfterFailover}" Margin="0,2" />
                         <CheckBox Content="Start the virtual machine on the Replica server after the _failover" IsChecked="{Binding StartAfterFailover}" Margin="0,2" />
-                        <ItemsControl ItemsSource="{Binding PlannedFailoverSteps}" Margin="0,6,0,0" Foreground="{StaticResource SubtleTextBrush}" />
+                        <ItemsControl ItemsSource="{Binding PlannedFailoverSteps}" Margin="0,6,0,0" Foreground="{DynamicResource SubtleTextBrush}" />
                         <StackPanel Orientation="Horizontal" Margin="0,8,0,2">
                             <Button Content="_Planned Failover..." Padding="10,2" Margin="0,0,12,0" Command="{Binding PlannedFailoverCommand}" />
                             <TextBlock Text="{Binding PlannedFailoverProblem}" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="460"
-                                       Foreground="{StaticResource SubtleTextBrush}" />
+                                       Foreground="{DynamicResource SubtleTextBrush}" />
                         </StackPanel>
                     </StackPanel>
                 </GroupBox>
@@ -138,7 +138,7 @@
                             <RowDefinition />
                             <RowDefinition />
                         </Grid.RowDefinitions>
-                        <TextBlock Grid.Row="0" Grid.ColumnSpan="2" TextWrapping="Wrap" Foreground="{StaticResource SubtleTextBrush}" Margin="0,0,0,6"
+                        <TextBlock Grid.Row="0" Grid.ColumnSpan="2" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,0,6"
                                    Text="Type the Replica server. On that server, open Edit > Replica Server Settings and permit replication from this server first." />
                         <TextBlock Grid.Row="1" Text="Replica server:" Style="{StaticResource DetailLabel}" VerticalAlignment="Center" />
                         <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding ReplicaServer, UpdateSourceTrigger=PropertyChanged}" Margin="0,2" />
@@ -159,13 +159,13 @@
                         <StackPanel Grid.Row="6" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
                             <TextBox Text="{Binding RecoveryPoints, UpdateSourceTrigger=PropertyChanged}" Width="50" />
                             <TextBlock Text="additional hourly points (0 to 24; 0 keeps only the latest point)" VerticalAlignment="Center" Margin="8,0,0,0"
-                                       Foreground="{StaticResource SubtleTextBrush}" />
+                                       Foreground="{DynamicResource SubtleTextBrush}" />
                         </StackPanel>
                         <TextBlock Grid.Row="7" Text="Application-consistent:" Style="{StaticResource DetailLabel}" VerticalAlignment="Center" />
                         <StackPanel Grid.Row="7" Grid.Column="1" Orientation="Horizontal" Margin="0,2">
                             <TextBox Text="{Binding AppConsistentHours, UpdateSourceTrigger=PropertyChanged}" Width="50" />
                             <TextBlock Text="hours between VSS recovery points (0 for none, 1 to 12)" VerticalAlignment="Center" Margin="8,0,0,0"
-                                       Foreground="{StaticResource SubtleTextBrush}" />
+                                       Foreground="{DynamicResource SubtleTextBrush}" />
                         </StackPanel>
                         <CheckBox Grid.Row="8" Grid.Column="1" Content="Co_mpress the data on the network" IsChecked="{Binding Compression}" Margin="0,4" />
                         <TextBlock Grid.Row="9" Text="Initial copy:" Style="{StaticResource DetailLabel}" VerticalAlignment="Center" />
@@ -177,7 +177,7 @@
                         <StackPanel Grid.Row="10" Grid.Column="1" Orientation="Horizontal" Margin="0,8,0,2">
                             <Button Content="_Enable Replication" Padding="10,2" Margin="0,0,12,0" Command="{Binding EnableCommand}" />
                             <TextBlock Text="{Binding EnableProblem}" TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="380"
-                                       Foreground="{StaticResource SubtleTextBrush}" />
+                                       Foreground="{DynamicResource SubtleTextBrush}" />
                         </StackPanel>
                     </Grid>
                 </GroupBox>

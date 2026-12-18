@@ -1,6 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Windows.Threading;
+using Microsoft.CSharp.RuntimeBinder;
 using HyperVmware.Displays;
 using HyperVmware.Services;
 
@@ -16,11 +17,18 @@ namespace HyperVmware.Consoles;
 /// </param>
 /// <param name="StartFullScreen">True to start the session in full screen.</param>
 /// <param name="RemoteProgramMode">True for a RemoteApp session: the control shows no desktop, only the windows of the programs.</param>
+/// <param name="Resources">The local resources for an enhanced session. Null for <see cref="ConsoleResources.Default"/>.</param>
+/// <param name="DesktopSize">
+/// The resolution of an enhanced session on one monitor. Null to let the control use the size of its window.
+/// A basic session ignores it: the guest sets the resolution.
+/// </param>
 public sealed record RdpSessionOptions(
     bool SmartSizing = true,
     MonitorLayout? Monitors = null,
     bool StartFullScreen = false,
-    bool RemoteProgramMode = false);
+    bool RemoteProgramMode = false,
+    ConsoleResources? Resources = null,
+    SessionResolution? DesktopSize = null);
 
 /// <summary>
 /// Drives one Remote Desktop ActiveX control (mstscax.dll): it sets the properties, connects, disconnects
@@ -179,6 +187,32 @@ internal sealed class RdpClientDriver : IDisposable
     }
 
     /// <summary>
+    /// Changes the resolution of a connected enhanced session, without a new connection (VMware: Autofit Guest).
+    /// The guest must support the Remote Desktop display control channel (Windows 8.1, Windows Server 2012 R2 and later).
+    /// </summary>
+    /// <param name="size">The new resolution.</param>
+    /// <returns>True when the control accepted the request.</returns>
+    public bool UpdateDesktopSize(SessionResolution size)
+    {
+        if (_state != ConsoleState.Connected || !Endpoint.SupportsRemoteDesktopFeatures || Control.Ocx is not { } ocx)
+        {
+            return false;
+        }
+
+        Options = Options with { DesktopSize = size };
+        try
+        {
+            // Physical size 0: the guest keeps its DPI. Scale 100 percent for the desktop and the device.
+            ((dynamic)ocx).UpdateSessionDisplaySettings((uint)size.Width, (uint)size.Height, 0u, 0u, 0u, 100u, 100u);
+            return true;
+        }
+        catch (Exception ex) when (ex is COMException or RuntimeBinderException or ArgumentException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
     /// Puts a connected session in the full-screen mode of the control, on the monitor of the window.
     /// The connection bar has a restore button. Ctrl+Alt+Break also goes back.
     /// </summary>
@@ -271,8 +305,12 @@ internal sealed class RdpClientDriver : IDisposable
         advanced.DisplayConnectionBar = true;
         advanced.ConnectionBarShowRestoreButton = true;
 
-        // An enhanced session gives the guest the clipboard of the host, as VMConnect.exe does.
-        advanced.RedirectClipboard = endpoint.SupportsRemoteDesktopFeatures;
+        ConfigureResources(client, advanced, endpoint, options);
+        if (endpoint.SupportsRemoteDesktopFeatures && !options.RemoteProgramMode && options.DesktopSize is { } size)
+        {
+            client.DesktopWidth = size.Width;
+            client.DesktopHeight = size.Height;
+        }
 
         var nonScriptable = (IMsRdpClientNonScriptable5)ocx;
         nonScriptable.SetEnableCredSspSupport(true);
@@ -285,6 +323,46 @@ internal sealed class RdpClientDriver : IDisposable
         ConfigureMonitors(client, nonScriptable, extended, endpoint, options);
         ((dynamic)client.RemoteProgram).RemoteProgramMode = options.RemoteProgramMode;
         ConfigureCredentials(client, nonScriptable, endpoint);
+    }
+
+    /// <summary>
+    /// Sets the local resources of the next connection, as the "Local Resources" tab of VMConnect.exe does.
+    /// Only an enhanced session can give resources to the guest. A basic session uses only the Windows key setting.
+    /// An older control that does not have a property skips that property.
+    /// </summary>
+    /// <param name="client">The control, through IDispatch.</param>
+    /// <param name="advanced">The advanced settings of the control, through IDispatch.</param>
+    /// <param name="endpoint">The endpoint.</param>
+    /// <param name="options">The session settings.</param>
+    private static void ConfigureResources(dynamic client, dynamic advanced, RdpEndpoint endpoint, RdpSessionOptions options)
+    {
+        ConsoleResources resources = options.Resources ?? ConsoleResources.Default;
+        bool redirect = endpoint.SupportsRemoteDesktopFeatures;
+        advanced.RedirectClipboard = redirect && resources.Clipboard;
+        advanced.RedirectPrinters = redirect && resources.Printers;
+        advanced.RedirectSmartCards = redirect && resources.SmartCards;
+        advanced.RedirectDrives = redirect && resources.Drives;
+        TrySet(() => advanced.AudioCaptureRedirectionMode = redirect && resources.AudioRecording);
+        TrySet(() => client.SecuredSettings2.KeyboardHookMode = (int)resources.WindowsKeys);
+        if (redirect)
+        {
+            TrySet(() => client.SecuredSettings2.AudioRedirectionMode = (int)resources.Audio);
+        }
+    }
+
+    /// <summary>
+    /// Sets one optional property of the control. An error is ignored, because the session works without the property.
+    /// </summary>
+    /// <param name="set">The action that sets the property.</param>
+    private static void TrySet(Action set)
+    {
+        try
+        {
+            set();
+        }
+        catch (Exception ex) when (ex is COMException or RuntimeBinderException or ArgumentException)
+        {
+        }
     }
 
     /// <summary>

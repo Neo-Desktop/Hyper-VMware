@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Unit tests for the platform-neutral display logic: monitor layouts, Remote Desktop endpoints,
-    Unity programs and the display settings store. The project compiles the source files directly,
+    Unit tests for the platform-neutral display and console logic: monitor layouts, Remote Desktop endpoints,
+    Unity programs, the display settings store, the console session settings and the console keyboard input. The project compiles the source files directly,
     so the tests run on Linux and Windows without WPF.
   -->
   <PropertyGroup>
@@ -18,6 +18,8 @@
     <Compile Include="..\..\src\HyperVmware\Displays\*.cs" Link="Linked\Displays\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\HyperVmware\Services\HostConnection.cs" Link="Linked\Services\HostConnection.cs" />
     <Compile Include="..\..\src\HyperVmware\Services\VmFilePath.cs" Link="Linked\Services\VmFilePath.cs" />
+    <Compile Include="..\..\src\HyperVmware\Services\GuestKeyboardText.cs" Link="Linked\Services\GuestKeyboardText.cs" />
+    <Compile Include="..\..\src\HyperVmware\Services\GuestKeyCombo.cs" Link="Linked\Services\GuestKeyCombo.cs" />
   </ItemGroup>
 
   <ItemGroup>

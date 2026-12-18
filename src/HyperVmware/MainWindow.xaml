@@ -7,10 +7,11 @@
         xmlns:local="clr-namespace:HyperVmware"
         xmlns:models="clr-namespace:HyperVmware.Models"
         xmlns:perf="clr-namespace:HyperVmware.Performance"
+        xmlns:services="clr-namespace:HyperVmware.Services"
         Title="{Binding HostName, StringFormat={}{0} - Hyper-VMware}"
         Width="1280" Height="800" MinWidth="900" MinHeight="560"
-        Background="{StaticResource FrameBrush}"
-        Foreground="{StaticResource TextBrush}"
+        Background="{DynamicResource FrameBrush}"
+        Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI" FontSize="12"
         WindowStartupLocation="CenterScreen">
 
@@ -19,15 +20,20 @@
         <CommandBinding Command="{x:Static local:MainWindow.RevertSnapshotCommand}" Executed="OnRevertSnapshotExecuted" CanExecute="OnSnapshotCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.SnapshotManagerCommand}" Executed="OnSnapshotManagerExecuted" CanExecute="OnSnapshotCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.PowerCommand}" Executed="OnPowerCommandExecuted" CanExecute="OnPowerCommandCanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.RenameVmCommand}" Executed="OnRenameVmExecuted" CanExecute="OnManageCommandCanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.DeleteVmCommand}" Executed="OnDeleteVmExecuted" CanExecute="OnManageCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.CaptureScreenCommand}" Executed="OnCaptureScreenExecuted" CanExecute="OnCaptureScreenCanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.TypeClipboardTextCommand}" Executed="OnTypeClipboardTextExecuted" CanExecute="OnTypeClipboardTextCanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.SendKeyCommand}" Executed="OnSendKeyExecuted" CanExecute="OnSendKeyCanExecute" />
         <CommandBinding Command="New" Executed="OnNewVmExecuted" />
     </Window.CommandBindings>
 
     <Window.InputBindings>
         <KeyBinding Key="F5" Command="{Binding RefreshCommand}" />
         <KeyBinding Key="F9" Command="{Binding ToggleLibraryCommand}" />
-        <KeyBinding Key="Enter" Modifiers="Ctrl+Alt" Command="{Binding SelectedVm.Console.FullScreenCommand}" />
+        <!-- The full screen hotkey uses the hotkey combination from Edit > Preferences. MainWindow.Background.cs adds it. -->
         <KeyBinding Key="U" Modifiers="Ctrl+Shift" Command="{Binding ToggleUnityCommand}" />
+        <KeyBinding Key="P" Modifiers="Ctrl+Shift" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Pause}" />
     </Window.InputBindings>
 
     <Window.Resources>
@@ -36,37 +42,69 @@
         <DataTemplate x:Key="LibraryVmTemplate" DataType="{x:Type vm:VmItemViewModel}">
             <StackPanel Orientation="Horizontal" Margin="0,2">
                 <Grid Width="18" Height="16" Margin="0,0,6,0">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" FontSize="15" Foreground="{StaticResource SubtleTextBrush}" />
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" FontSize="15" Foreground="{DynamicResource SubtleTextBrush}" />
                     <Ellipse Width="7" Height="7" HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                             Fill="{Binding State, Converter={StaticResource StateToBrush}}" Stroke="White" StrokeThickness="1" />
+                             Fill="{Binding State, Converter={StaticResource StateToBrush}}" Stroke="{DynamicResource PaneBrush}" StrokeThickness="1" />
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE72E;" FontSize="9" HorizontalAlignment="Left" VerticalAlignment="Bottom"
-                               Foreground="{StaticResource AccentDarkBrush}" ToolTip="{Binding ProtectionText}"
+                               Foreground="{DynamicResource AccentDarkBrush}" ToolTip="{Binding ProtectionText}"
                                Visibility="{Binding IsProtected, Converter={StaticResource BoolToVisibility}}" />
                 </Grid>
                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
             </StackPanel>
         </DataTemplate>
 
-        <!-- Context menu of a virtual machine, in the library tree and in the Home list. -->
-        <ContextMenu x:Key="VmContextMenu">
+        <!--
+            Context menu of a virtual machine, in the library tree and in the Home list, as in VMware Workstation.
+            OnVmContextMenuOpened makes the commands start at the clicked item, so that they act on the clicked virtual machine.
+        -->
+        <ContextMenu x:Key="VmContextMenu" Opened="OnVmContextMenuOpened">
             <MenuItem Header="_Open" Click="OnOpenVmClick" />
+            <Separator />
+            <MenuItem Header="_Power">
+                <MenuItem Header="Power _On" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.PowerOn}" />
+                <MenuItem Header="_Shut Down Guest" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.ShutDown}" />
+                <MenuItem Header="S_uspend" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Suspend}" />
+                <Separator />
+                <MenuItem Header="Power O_ff" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.PowerOff}" />
+                <MenuItem Header="_Reset" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Reset}" />
+            </MenuItem>
+            <MenuItem Header="_Snapshot">
+                <MenuItem Header="_Take Snapshot..." Command="{x:Static local:MainWindow.TakeSnapshotCommand}" />
+                <MenuItem Header="_Revert to Snapshot" Command="{x:Static local:MainWindow.RevertSnapshotCommand}" />
+                <Separator />
+                <MenuItem Header="Snapshot _Manager..." Command="{x:Static local:MainWindow.SnapshotManagerCommand}" />
+            </MenuItem>
+            <MenuItem Header="Capture Scree_n..." Command="{x:Static local:MainWindow.CaptureScreenCommand}" />
             <Separator />
             <MenuItem Header="_Move to Folder" SubmenuOpened="OnMoveToFolderSubmenuOpened">
                 <!-- The handler puts the folders here when the submenu opens. -->
                 <MenuItem Header="(no folders)" IsEnabled="False" />
             </MenuItem>
             <MenuItem Header="Edit _Tags..." Click="OnEditTagsClick" />
+            <MenuItem Header="Re_name..." Command="{x:Static local:MainWindow.RenameVmCommand}" InputGestureText="F2" />
             <Separator />
+            <MenuItem Header="M_anage">
+                <MenuItem Header="_Clone..." Click="OnCloneClick" />
+                <MenuItem Header="M_igrate..." Click="OnMigrateClick" />
+                <MenuItem Header="_Delete from Disk..." Command="{x:Static local:MainWindow.DeleteVmCommand}" InputGestureText="Del" />
+            </MenuItem>
             <MenuItem Header="_Remote Console Access..." Click="OnRemoteAccessClick" />
+            <Separator />
+            <MenuItem Header="S_ettings..." Click="OnVmSettingsClick" InputGestureText="Ctrl+D" />
         </ContextMenu>
 
         <!-- Context menu of the host node. -->
         <ContextMenu x:Key="HostContextMenu">
             <MenuItem Header="New _Folder..." Click="OnNewFolderClick" />
+            <MenuItem Header="_Power" SubmenuOpened="OnGroupPowerSubmenuOpened">
+                <!-- The handler puts the power operations for all virtual machines of the host here when the submenu opens. -->
+                <MenuItem Header="(no virtual machines)" IsEnabled="False" />
+            </MenuItem>
             <Separator />
             <MenuItem Header="_Connect" Click="OnHostConnectClick" />
             <MenuItem Header="Connect _As..." Click="OnConnectAsClick" />
             <MenuItem Header="_Disconnect" Click="OnHostDisconnectClick" />
+            <MenuItem Header="Hyper-V _Settings..." Click="OnHostSettingsClick" />
             <Separator />
             <MenuItem Header="_Remove from Library..." Click="OnHostRemoveClick" />
         </ContextMenu>
@@ -77,6 +115,21 @@
             <MenuItem Header="Re_name..." Click="OnRenameFolderClick" InputGestureText="F2" />
             <MenuItem Header="_Delete Folder" Click="OnDeleteFolderClick" InputGestureText="Del"
                       ToolTip="Delete the folder. Its contents move to the parent folder. The virtual machines do not change." />
+            <Separator />
+            <MenuItem Header="_Power" SubmenuOpened="OnGroupPowerSubmenuOpened">
+                <!-- The handler puts the power operations for the folder or team here when the submenu opens. -->
+                <MenuItem Header="(no virtual machines)" IsEnabled="False" />
+            </MenuItem>
+            <MenuItem Header="_Team Settings..." Click="OnTeamSettingsClick"
+                      ToolTip="Make the folder a team, and set the start order and the delay between starts." />
+        </ContextMenu>
+
+        <!-- Context menu of a tag node. -->
+        <ContextMenu x:Key="TagContextMenu">
+            <MenuItem Header="_Power" SubmenuOpened="OnGroupPowerSubmenuOpened">
+                <!-- The handler puts the power operations for the virtual machines with the tag here when the submenu opens. -->
+                <MenuItem Header="(no virtual machines)" IsEnabled="False" />
+            </MenuItem>
         </ContextMenu>
 
         <!-- Tree item styles of the library: nodes bind the expanded state and get a context menu for their kind. -->
@@ -88,6 +141,9 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Kind}" Value="{x:Static lib:LibraryNodeKind.Folder}">
                     <Setter Property="ContextMenu" Value="{StaticResource FolderContextMenu}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="{x:Static lib:LibraryNodeKind.Tag}">
+                    <Setter Property="ContextMenu" Value="{StaticResource TagContextMenu}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -102,18 +158,18 @@
         <DataTemplate DataType="{x:Type perf:PerformanceGraph}">
             <StackPanel Margin="0,0,12,12">
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Text="{Binding MaximumText}" Foreground="{StaticResource SubtleTextBrush}" FontSize="10"
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding MaximumText}" Foreground="{DynamicResource SubtleTextBrush}" FontSize="10"
                                VerticalAlignment="Bottom" ToolTip="The top of the scale" />
                     <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
                 </DockPanel>
                 <views:PerformanceGraphView Graph="{Binding}" Height="56" Margin="0,3,0,3" />
                 <WrapPanel>
                     <Rectangle Width="8" Height="8" Fill="#0079B8" Margin="0,0,4,0" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding PrimaryLabel}" Foreground="{StaticResource SubtleTextBrush}" Margin="0,0,4,0" />
+                    <TextBlock Text="{Binding PrimaryLabel}" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,4,0" />
                     <TextBlock Text="{Binding PrimaryText}" Margin="0,0,10,0" />
                     <StackPanel Orientation="Horizontal" Visibility="{Binding HasSecondary, Converter={StaticResource BoolToVisibility}}">
                         <Rectangle Width="8" Height="8" Fill="#E07B00" Margin="0,0,4,0" VerticalAlignment="Center" />
-                        <TextBlock Text="{Binding SecondaryLabel}" Foreground="{StaticResource SubtleTextBrush}" Margin="0,0,4,0" />
+                        <TextBlock Text="{Binding SecondaryLabel}" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,4,0" />
                         <TextBlock Text="{Binding SecondaryText}" />
                     </StackPanel>
                 </WrapPanel>
@@ -122,7 +178,7 @@
 
         <!-- Content of the Home tab. -->
         <DataTemplate DataType="{x:Type vm:HomeTabViewModel}">
-            <Grid Background="{StaticResource PaneBrush}" DataContext="{Binding Main}">
+            <Grid Background="{DynamicResource PaneBrush}" DataContext="{Binding Main}">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -131,24 +187,31 @@
 
                 <!-- Title band and start tiles. -->
                 <StackPanel Grid.Row="0" Margin="28,22,28,10">
-                    <TextBlock Text="HYPER-VMWARE" FontSize="22" FontWeight="Light" Foreground="{StaticResource AccentDarkBrush}" />
-                    <TextBlock Text="A VMware-style console for Microsoft Hyper-V" Foreground="{StaticResource SubtleTextBrush}" Margin="0,2,0,18" />
+                    <TextBlock Text="HYPER-VMWARE" FontSize="22" FontWeight="Light" Foreground="{DynamicResource AccentDarkBrush}" />
+                    <TextBlock Text="A VMware-style console for Microsoft Hyper-V" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,2,0,18" />
                     <StackPanel Orientation="Horizontal">
                         <Button Style="{StaticResource HomeTile}" Command="New" ToolTip="Create a virtual machine with the New Virtual Machine wizard (Ctrl+N)">
                             <StackPanel>
-                                <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="40" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" />
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="40" HorizontalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
                                 <TextBlock Text="Create a New&#x0a;Virtual Machine" TextAlignment="Center" Margin="0,12,0,0" />
                             </StackPanel>
                         </Button>
                         <Button Style="{StaticResource HomeTile}" Click="OnImportClick">
                             <StackPanel>
-                                <TextBlock Style="{StaticResource Icon}" Text="&#xE838;" FontSize="40" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" />
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE838;" FontSize="40" HorizontalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
                                 <TextBlock Text="Import a&#x0a;Virtual Machine" TextAlignment="Center" Margin="0,12,0,0" />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource HomeTile}" Click="OnImportForeignClick"
+                                ToolTip="Import a VMware virtual machine (.vmx), an OVF package (.ovf, .ova) or a VMware disk (.vmdk)">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8B5;" FontSize="40" HorizontalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
+                                <TextBlock Text="Import VMware&#x0a;or OVF" TextAlignment="Center" Margin="0,12,0,0" />
                             </StackPanel>
                         </Button>
                         <Button Style="{StaticResource HomeTile}" Click="OnConnectClick">
                             <StackPanel>
-                                <TextBlock Style="{StaticResource Icon}" Text="&#xE703;" FontSize="40" HorizontalAlignment="Center" Foreground="{StaticResource AccentBrush}" />
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE703;" FontSize="40" HorizontalAlignment="Center" Foreground="{DynamicResource AccentBrush}" />
                                 <TextBlock Text="Connect to a&#x0a;Remote Server" TextAlignment="Center" Margin="0,12,0,0" />
                             </StackPanel>
                         </Button>
@@ -158,14 +221,14 @@
                 <!-- List header. -->
                 <DockPanel Grid.Row="1" Margin="28,14,28,6">
                     <TextBlock DockPanel.Dock="Left" Text="Virtual Machines" Style="{StaticResource SectionHeader}" Margin="0" FontSize="15" />
-                    <TextBlock DockPanel.Dock="Left" Text="{Binding SummaryText}" Foreground="{StaticResource SubtleTextBrush}" VerticalAlignment="Bottom" Margin="12,0,0,1" />
-                    <TextBlock Text="Double-click a virtual machine to open it." Foreground="{StaticResource SubtleTextBrush}"
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding SummaryText}" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Bottom" Margin="12,0,0,1" />
+                    <TextBlock Text="Double-click a virtual machine to open it." Foreground="{DynamicResource SubtleTextBrush}"
                                HorizontalAlignment="Right" VerticalAlignment="Bottom" />
                 </DockPanel>
 
                 <!-- The virtual machine list. -->
                 <ListView Grid.Row="2" Margin="28,0,28,24" ItemsSource="{Binding VirtualMachines}"
-                          SelectedItem="{Binding SelectedVm}" BorderBrush="{StaticResource BorderBrush}"
+                          SelectedItem="{Binding SelectedVm}" BorderBrush="{DynamicResource BorderBrush}"
                           SelectionMode="Single" SizeChanged="OnVmListSizeChanged"
                           PreviewMouseLeftButtonDown="OnDragSourceMouseDown" PreviewMouseMove="OnDragSourceMouseMove">
                     <ListView.ItemContainerStyle>
@@ -193,6 +256,27 @@
                             <GridViewColumn Header="CPUs" Width="50" DisplayMemberBinding="{Binding ProcessorText}" />
                             <GridViewColumn Header="Memory" Width="105" DisplayMemberBinding="{Binding MemoryText}" />
                             <GridViewColumn Header="Uptime" Width="85" DisplayMemberBinding="{Binding UptimeText}" />
+                            <!-- Live CPU and memory of a running virtual machine: a small graph of the last 2 minutes and the newest value. -->
+                            <GridViewColumn Header="CPU usage" Width="105">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}">
+                                            <views:PerformanceGraphView Graph="{Binding Performance.Cpu}" ShowGrid="False" Width="52" Height="16" />
+                                            <TextBlock Text="{Binding Performance.Cpu.PrimaryText}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
+                            <GridViewColumn Header="Memory usage" Width="115">
+                                <GridViewColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}">
+                                            <views:PerformanceGraphView Graph="{Binding Performance.Memory}" ShowGrid="False" Width="52" Height="16" />
+                                            <TextBlock Text="{Binding Performance.Memory.PrimaryText}" Margin="6,0,0,0" VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </GridViewColumn.CellTemplate>
+                            </GridViewColumn>
                             <GridViewColumn Header="Tags" Width="130" DisplayMemberBinding="{Binding TagsText}" />
                         </GridView>
                     </ListView.View>
@@ -205,8 +289,8 @@
             <!-- Files dropped on the tab go to the guest. The live Remote Desktop console takes its own drops. -->
             <Grid views:FileDrop.Command="{Binding DataContext.Sharing.DropCommand, RelativeSource={RelativeSource AncestorType=Window}}">
             <!-- The live console. The tab shows it when the virtual machine runs, as VMware Workstation does. -->
-            <DockPanel Visibility="{Binding IsConsoleVisible, Converter={StaticResource BoolToVisibility}}" Background="{StaticResource ConsoleBrush}">
-                <Border DockPanel.Dock="Top" Background="{StaticResource FrameBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="6,3">
+            <DockPanel Visibility="{Binding IsConsoleVisible, Converter={StaticResource BoolToVisibility}}" Background="{DynamicResource ConsoleBrush}">
+                <Border DockPanel.Dock="Top" Background="{DynamicResource FrameBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="6,3">
                     <DockPanel>
                         <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
                             <Button Style="{StaticResource ToolButton}" Command="{Binding ShowSummaryCommand}" ToolTip="Show the summary page">
@@ -215,11 +299,36 @@
                                     <TextBlock Text="Summary" />
                                 </StackPanel>
                             </Button>
-                            <Rectangle Width="1" Margin="6,3" Fill="{StaticResource BorderBrush}" />
+                            <Rectangle Width="1" Margin="6,3" Fill="{DynamicResource BorderBrush}" />
                             <Button Style="{StaticResource ToolButton}" Command="{Binding Console.CtrlAltDelCommand}" ToolTip="Send Ctrl+Alt+Del to the guest">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE765;" FontSize="13" Margin="0,0,5,0" />
                                     <TextBlock Text="Ctrl+Alt+Del" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource ToolButton}" Command="{x:Static local:MainWindow.TypeClipboardTextCommand}"
+                                    ToolTip="Type the text of the clipboard in the guest, as keystrokes">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE77F;" FontSize="13" Margin="0,0,5,0" />
+                                    <TextBlock Text="Type clipboard" />
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource ToolButton}" Command="{Binding Console.ToggleEnhancedSessionCommand}"
+                                    ToolTip="Switch between a basic session and an enhanced session (shared clipboard, drives, printers, sound and any resolution)">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7F8;" FontSize="13" Margin="0,0,5,0" />
+                                    <TextBlock>
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="Basic session" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding Console.WantsEnhancedSession}" Value="True">
+                                                        <Setter Property="Text" Value="Enhanced session" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource ToolButton}" Command="{Binding Console.ToggleStretchCommand}" ToolTip="Fit the display to the window, or show it at its real size">
@@ -263,7 +372,7 @@
                                     ToolTip="Save a picture of the guest screen to a PNG file">
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE722;" FontSize="13" />
                             </Button>
-                            <Rectangle Width="1" Margin="6,3" Fill="{StaticResource BorderBrush}" />
+                            <Rectangle Width="1" Margin="6,3" Fill="{DynamicResource BorderBrush}" />
                             <Button Style="{StaticResource ToolButton}" CommandParameter="{Binding}"
                                     Command="{Binding DataContext.ToggleUnityCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                     ToolTip="Unity: show the programs of the guest as windows on your desktop (Ctrl+Shift+U)">
@@ -280,7 +389,7 @@
                                 <TextBlock Text="Reconnect" />
                             </StackPanel>
                         </Button>
-                        <TextBlock Text="{Binding Console.StatusText}" Foreground="{StaticResource SubtleTextBrush}"
+                        <TextBlock Text="{Binding Console.StatusText}" Foreground="{DynamicResource SubtleTextBrush}"
                                    VerticalAlignment="Center" HorizontalAlignment="Right" Margin="12,0" TextTrimming="CharacterEllipsis" />
                     </DockPanel>
                 </Border>
@@ -288,7 +397,7 @@
             </DockPanel>
 
             <!-- Unity mode. The guest windows are on the host desktop, so the tab shows a page, as VMware Workstation does. -->
-            <Grid Background="{StaticResource ConsoleBrush}" Visibility="{Binding IsInUnity, Converter={StaticResource BoolToVisibility}}">
+            <Grid Background="{DynamicResource ConsoleBrush}" Visibility="{Binding IsInUnity, Converter={StaticResource BoolToVisibility}}">
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="460">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE8A7;" FontSize="48" Foreground="#7FC4EA" HorizontalAlignment="Center" />
                     <TextBlock Text="{Binding Name, StringFormat={}{0} is in Unity mode}" Foreground="White" FontSize="18"
@@ -302,7 +411,7 @@
                 </StackPanel>
             </Grid>
 
-            <ScrollViewer Background="{StaticResource PaneBrush}" VerticalScrollBarVisibility="Auto"
+            <ScrollViewer Background="{DynamicResource PaneBrush}" VerticalScrollBarVisibility="Auto"
                           Visibility="{Binding IsSummaryVisible, Converter={StaticResource BoolToVisibility}}">
                 <Grid Margin="28,20,28,24">
                     <Grid.RowDefinitions>
@@ -317,7 +426,7 @@
 
                     <!-- Title. -->
                     <StackPanel Grid.Row="0" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,0,0,8">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" FontSize="26" Foreground="{StaticResource AccentBrush}" Margin="0,0,12,0" />
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" FontSize="26" Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" />
                         <TextBlock Text="{Binding Name}" FontSize="24" FontWeight="Light" VerticalAlignment="Center" />
                     </StackPanel>
 
@@ -328,10 +437,10 @@
                                 <TextBlock Text="{Binding PowerActionGlyph}" Margin="0,0,8,0">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
-                                            <Setter Property="Foreground" Value="#3C8D2F" />
+                                            <Setter Property="Foreground" Value="{DynamicResource SuccessBrush}" />
                                             <Style.Triggers>
                                                 <DataTrigger Binding="{Binding IsRunning}" Value="True">
-                                                    <Setter Property="Foreground" Value="{StaticResource ErrorBrush}" />
+                                                    <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
                                                 </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
@@ -365,6 +474,12 @@
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE8C8;" Margin="0,0,8,0" />
                                 <TextBlock Text="Clone this virtual machine..." />
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource LinkButton}" Command="{x:Static local:MainWindow.RenameVmCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8AC;" Margin="0,0,8,0" />
+                                <TextBlock Text="Rename this virtual machine..." />
                             </StackPanel>
                         </Button>
                         <Button Style="{StaticResource LinkButton}" Command="{x:Static local:MainWindow.SnapshotManagerCommand}">
@@ -413,7 +528,7 @@
                         </Button>
 
                         <TextBlock Text="Devices" Style="{StaticResource SectionHeader}" />
-                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,6,0,0">
+                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,6,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -431,15 +546,15 @@
                         </Border>
 
                         <TextBlock Text="Description" Style="{StaticResource SectionHeader}" />
-                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,6,0,0">
+                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,6,0,0">
                             <TextBlock Text="{Binding NotesText}" TextWrapping="Wrap">
                                 <TextBlock.Style>
                                     <Style TargetType="TextBlock">
-                                        <Setter Property="Foreground" Value="{StaticResource SubtleTextBrush}" />
+                                        <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
                                         <Setter Property="FontStyle" Value="Italic" />
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding HasNotes}" Value="True">
-                                                <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
                                                 <Setter Property="FontStyle" Value="Normal" />
                                             </DataTrigger>
                                         </Style.Triggers>
@@ -453,7 +568,7 @@
                     <StackPanel Grid.Row="1" Grid.Column="2">
                         <!-- Console area. When the virtual machine is suspended or paused, it shows the saved screenshot
                              with a dark overlay and the state, as VMware Workstation does. -->
-                        <Border Background="{StaticResource ConsoleBrush}" Width="400" Height="300" CornerRadius="2"
+                        <Border Background="{DynamicResource ConsoleBrush}" Width="400" Height="300" CornerRadius="2"
                                 HorizontalAlignment="Left" ClipToBounds="True">
                             <Grid>
                                 <Image Source="{Binding Screenshot}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"
@@ -473,9 +588,9 @@
 
                         <!-- Live performance of a running virtual machine. The window reads a sample each 2 seconds for the open tab. -->
                         <TextBlock Text="Performance" Style="{StaticResource SectionHeader}" />
-                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0" Width="412" HorizontalAlignment="Left">
+                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,8,0,0" Width="412" HorizontalAlignment="Left">
                             <StackPanel>
-                                <TextBlock Text="The graphs show when the virtual machine is powered on." Foreground="{StaticResource SubtleTextBrush}" FontStyle="Italic">
+                                <TextBlock Text="The graphs show when the virtual machine is powered on." Foreground="{DynamicResource SubtleTextBrush}" FontStyle="Italic">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Visibility" Value="Collapsed" />
@@ -497,7 +612,7 @@
                         </Border>
 
                         <TextBlock Text="Virtual Machine Details" Style="{StaticResource SectionHeader}" />
-                        <Border BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,6,0,0">
+                        <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,6,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto" />
@@ -558,7 +673,7 @@
 
     <DockPanel>
         <!-- Menu bar. -->
-        <Menu DockPanel.Dock="Top" Background="{StaticResource FrameBrush}" Padding="2">
+        <Menu DockPanel.Dock="Top" Background="{DynamicResource FrameBrush}" Padding="2">
             <MenuItem Header="_File">
                 <MenuItem Header="_New Virtual Machine..." Command="New" />
                 <Separator />
@@ -568,13 +683,17 @@
                 <MenuItem Header="_Remove Server from Library..." Click="OnHostRemoveClick" />
                 <Separator />
                 <MenuItem Header="_Import Virtual Machine..." Click="OnImportClick" />
+                <MenuItem Header="Import V_Mware or OVF Virtual Machine..." Click="OnImportForeignClick" />
                 <MenuItem Header="_Export Virtual Machine..." Click="OnExportClick" />
                 <Separator />
                 <MenuItem Header="E_xit" Click="OnExitClick" />
             </MenuItem>
             <MenuItem Header="_Edit">
                 <MenuItem Header="Virtual _Network Editor..." Click="OnNetworkEditorClick" IsEnabled="{Binding IsConnected}" />
+                <MenuItem Header="_Hyper-V Settings..." Click="OnHostSettingsClick" IsEnabled="{Binding IsConnected}" />
                 <MenuItem Header="Re_plica Server Settings..." Click="OnReplicaServerSettingsClick" IsEnabled="{Binding IsConnected}" />
+                <Separator />
+                <MenuItem Header="_Preferences..." Click="OnPreferencesClick" InputGestureText="Ctrl+P" />
             </MenuItem>
             <MenuItem Header="_View">
                 <MenuItem Header="_Library" IsCheckable="True" IsChecked="{Binding IsLibraryVisible}" InputGestureText="F9" />
@@ -583,16 +702,32 @@
                 <MenuItem Header="_Refresh" Command="{Binding RefreshCommand}" InputGestureText="F5" />
             </MenuItem>
             <MenuItem Header="V_M">
-                <MenuItem Header="_Full Screen" InputGestureText="Ctrl+Alt+Enter" Command="{Binding SelectedVm.Console.FullScreenCommand}" />
+                <MenuItem x:Name="FullScreenMenuItem" Header="_Full Screen" InputGestureText="Ctrl+Alt+Enter" Command="{Binding SelectedVm.Console.FullScreenCommand}" />
                 <MenuItem Header="Full Screen on _Multiple Monitors" Command="{Binding SelectedVm.Console.MultiMonitorCommand}" />
                 <MenuItem Header="C_ycle Multiple Monitors" Command="{Binding SelectedVm.Console.CycleMonitorsCommand}" />
                 <MenuItem Header="_Display Layout..." Click="OnDisplayLayoutClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
                 <MenuItem Header="_Unity" InputGestureText="Ctrl+Shift+U" Command="{Binding ToggleUnityCommand}"
                           IsChecked="{Binding SelectedVm.IsInUnity, Mode=OneWay}" />
+                <MenuItem Header="_Enhanced Session" Command="{Binding SelectedVm.Console.ToggleEnhancedSessionCommand}"
+                          IsChecked="{Binding SelectedVm.Console.WantsEnhancedSession, Mode=OneWay}" />
+                <MenuItem Header="Console Session Se_ttings..." Click="OnConsoleSessionSettingsClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
                 <Separator />
                 <MenuItem Header="Send _Ctrl+Alt+Del" Command="{Binding SelectedVm.Console.CtrlAltDelCommand}" />
+                <!-- Key combinations that the host keeps for itself, as VM > Send Key in VMware Workstation. -->
+                <MenuItem Header="Send _Key" ItemsSource="{x:Static services:GuestKeyCombo.All}">
+                    <MenuItem.ItemContainerStyle>
+                        <Style TargetType="MenuItem" BasedOn="{StaticResource {x:Type MenuItem}}">
+                            <Setter Property="Header" Value="{Binding Name}" />
+                            <Setter Property="Command" Value="{x:Static local:MainWindow.SendKeyCommand}" />
+                            <Setter Property="CommandParameter" Value="{Binding}" />
+                        </Style>
+                    </MenuItem.ItemContainerStyle>
+                </MenuItem>
+                <MenuItem Header="Type Clip_board Text" Command="{x:Static local:MainWindow.TypeClipboardTextCommand}" />
                 <MenuItem Header="_Remote Console Access..." Click="OnRemoteAccessClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
-                <MenuItem Header="Removable _Devices (USB)..." Click="OnUsbDevicesClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
+                <MenuItem Header="Removable _Devices" SubmenuOpened="OnRemovableDevicesSubmenuOpened" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}">
+                    <MenuItem Header="_USB Devices..." Click="OnUsbDevicesClick" />
+                </MenuItem>
                 <Separator />
                 <MenuItem Header="_Move to Folder" SubmenuOpened="OnMoveToFolderSubmenuOpened" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}">
                     <MenuItem Header="(no folders)" IsEnabled="False" />
@@ -603,6 +738,7 @@
                     <MenuItem Header="Power _On" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.PowerOn}" />
                     <MenuItem Header="_Shut Down Guest" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.ShutDown}" />
                     <MenuItem Header="S_uspend" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Suspend}" />
+                    <MenuItem Header="_Pause" InputGestureText="Ctrl+Shift+P" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Pause}" />
                     <Separator />
                     <MenuItem Header="Power O_ff" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.PowerOff}" />
                     <MenuItem Header="_Reset" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Reset}" />
@@ -616,6 +752,9 @@
                 <MenuItem Header="Capture Scree_n..." Command="{x:Static local:MainWindow.CaptureScreenCommand}" />
                 <MenuItem Header="_Manage">
                     <MenuItem Header="_Clone..." Click="OnCloneClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
+                    <MenuItem Header="M_igrate..." Click="OnMigrateClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
+                    <MenuItem Header="Re_name..." Command="{x:Static local:MainWindow.RenameVmCommand}" InputGestureText="F2" />
+                    <MenuItem Header="_Delete from Disk..." Command="{x:Static local:MainWindow.DeleteVmCommand}" InputGestureText="Del" />
                     <MenuItem Header="Virtual _Disk Utilities..." Click="OnDiskUtilitiesClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
                     <MenuItem Header="_Replication..." Click="OnReplicationClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
                 </MenuItem>
@@ -627,26 +766,35 @@
                 <MenuItem Header="Open Files from _Guest" Command="{Binding Sharing.OpenReceivedFilesCommand}" />
             </MenuItem>
             <MenuItem Header="_Help">
+                <MenuItem Header="Help _Topics" Click="OnHelpTopicsClick" InputGestureText="F1" />
+                <MenuItem Header="Online _Documentation" Click="OnOnlineDocsClick" />
+                <MenuItem Header="_Keyboard Shortcuts..." Click="OnKeyboardShortcutsClick" />
+                <Separator />
+                <MenuItem Header="Check for _Updates..." Click="OnCheckForUpdatesClick" />
+                <MenuItem Header="_Release Notes" Click="OnReleaseNotesClick" />
+                <MenuItem Header="Report a _Problem..." Click="OnReportProblemClick" />
+                <MenuItem Header="Open _Settings Folder" Click="OnOpenSettingsFolderClick" />
+                <Separator />
                 <MenuItem Header="_About Hyper-VMware" Click="OnAboutClick" />
             </MenuItem>
         </Menu>
 
         <!-- Toolbar. -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource FrameBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1" Padding="6,2,6,4">
+        <Border DockPanel.Dock="Top" Background="{DynamicResource FrameBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="6,2,6,4">
             <StackPanel Orientation="Horizontal">
                 <Button Style="{StaticResource ToolButton}" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.PowerOn}" ToolTip="Power on or resume this virtual machine">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" Foreground="#3C8D2F" />
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" Foreground="{DynamicResource SuccessBrush}" />
                 </Button>
                 <Button Style="{StaticResource ToolButton}" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Suspend}" ToolTip="Suspend this virtual machine">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE769;" Foreground="#E09A00" />
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE769;" Foreground="{DynamicResource WarningBrush}" />
                 </Button>
                 <Button Style="{StaticResource ToolButton}" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.PowerOff}" ToolTip="Power off this virtual machine">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE71A;" Foreground="#C21D00" />
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE71A;" Foreground="{DynamicResource ErrorBrush}" />
                 </Button>
                 <Button Style="{StaticResource ToolButton}" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Reset}" ToolTip="Reset this virtual machine">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE777;" />
                 </Button>
-                <Rectangle Width="1" Margin="6,4" Fill="{StaticResource BorderBrush}" />
+                <Rectangle Width="1" Margin="6,4" Fill="{DynamicResource BorderBrush}" />
                 <Button Style="{StaticResource ToolButton}" Command="{x:Static local:MainWindow.TakeSnapshotCommand}" ToolTip="Take a snapshot of this virtual machine">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE722;" />
                 </Button>
@@ -656,7 +804,7 @@
                 <Button Style="{StaticResource ToolButton}" Command="{x:Static local:MainWindow.SnapshotManagerCommand}" ToolTip="Manage the snapshots of this virtual machine (Ctrl+M)">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE81C;" />
                 </Button>
-                <Rectangle Width="1" Margin="6,4" Fill="{StaticResource BorderBrush}" />
+                <Rectangle Width="1" Margin="6,4" Fill="{DynamicResource BorderBrush}" />
                 <Button Style="{StaticResource ToolButton}" Command="{Binding ToggleLibraryCommand}" ToolTip="Show or hide the library (F9)">
                     <TextBlock Style="{StaticResource Icon}" Text="&#xE8F1;" />
                 </Button>
@@ -667,7 +815,7 @@
         </Border>
 
         <!-- Status bar. -->
-        <StatusBar DockPanel.Dock="Bottom" Background="{StaticResource FrameBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+        <StatusBar DockPanel.Dock="Bottom" Background="{DynamicResource FrameBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
             <StatusBarItem>
                 <TextBlock Text="{Binding StatusText}" />
             </StatusBarItem>
@@ -675,19 +823,23 @@
             <StatusBarItem Visibility="{Binding Sharing.TransferText, Converter={StaticResource NullToCollapsed}}">
                 <TextBlock Text="{Binding Sharing.TransferText}" TextTrimming="CharacterEllipsis" />
             </StatusBarItem>
+            <Separator Visibility="{Binding ActivityText, Converter={StaticResource NullToCollapsed}}" />
+            <StatusBarItem Visibility="{Binding ActivityText, Converter={StaticResource NullToCollapsed}}">
+                <TextBlock Text="{Binding ActivityText}" TextTrimming="CharacterEllipsis" />
+            </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
-                <TextBlock Text="{Binding SummaryText}" Foreground="{StaticResource SubtleTextBrush}" />
+                <TextBlock Text="{Binding SummaryText}" Foreground="{DynamicResource SubtleTextBrush}" />
             </StatusBarItem>
         </StatusBar>
 
         <!-- Error banner. -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource ErrorBackBrush}" BorderBrush="{StaticResource ErrorBrush}" BorderThickness="0,0,0,1"
+        <Border DockPanel.Dock="Top" Background="{DynamicResource ErrorBackBrush}" BorderBrush="{DynamicResource ErrorBrush}" BorderThickness="0,0,0,1"
                 Padding="10,6" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Connect to Server..." Click="OnConnectClick" Margin="12,0,0,0" />
                 <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" Content="Try again" Command="{Binding RefreshCommand}" Margin="12,0,0,0" />
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" Foreground="{StaticResource ErrorBrush}" Margin="0,0,8,0" />
-                <TextBlock Text="{Binding ErrorText}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" Foreground="{DynamicResource ErrorBrush}" Margin="0,0,8,0" />
+                <TextBlock Text="{Binding ErrorText}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" VerticalAlignment="Center" />
             </DockPanel>
         </Border>
 
@@ -699,10 +851,10 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Background="{StaticResource PaneBrush}" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+            <Border Grid.Column="0" Background="{DynamicResource PaneBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
                     Visibility="{Binding IsLibraryVisible, Converter={StaticResource BoolToVisibility}}">
                 <DockPanel>
-                    <Border DockPanel.Dock="Top" Background="{StaticResource PaneHeaderBrush}" Padding="8,5">
+                    <Border DockPanel.Dock="Top" Background="{DynamicResource PaneHeaderBrush}" Padding="8,5">
                         <DockPanel>
                             <Button DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Padding="2" Command="{Binding ToggleLibraryCommand}" ToolTip="Close the library">
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE8BB;" FontSize="10" />
@@ -714,7 +866,7 @@
                             <TextBlock Text="Library" FontWeight="SemiBold" VerticalAlignment="Center" />
                         </DockPanel>
                     </Border>
-                    <Border DockPanel.Dock="Top" Padding="6" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+                    <Border DockPanel.Dock="Top" Padding="6" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
                         <StackPanel>
                             <Grid>
                                 <TextBox x:Name="LibrarySearch" Padding="22,2,22,2"
@@ -737,9 +889,9 @@
                                     </TextBox.ToolTip>
                                 </TextBox>
                                 <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="12" Margin="6,0,0,0"
-                                           Foreground="{StaticResource SubtleTextBrush}" IsHitTestVisible="False" />
+                                           Foreground="{DynamicResource SubtleTextBrush}" IsHitTestVisible="False" />
                                 <TextBlock Text="Type here to search" Margin="23,0,0,0" VerticalAlignment="Center"
-                                           Foreground="{StaticResource SubtleTextBrush}" IsHitTestVisible="False">
+                                           Foreground="{DynamicResource SubtleTextBrush}" IsHitTestVisible="False">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock">
                                             <Setter Property="Visibility" Value="Collapsed" />
@@ -757,7 +909,7 @@
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE894;" FontSize="9" />
                                 </Button>
                             </Grid>
-                            <TextBlock Text="{Binding Library.SearchStatus}" Foreground="{StaticResource SubtleTextBrush}" Margin="2,4,0,0"
+                            <TextBlock Text="{Binding Library.SearchStatus}" Foreground="{DynamicResource SubtleTextBrush}" Margin="2,4,0,0"
                                        Visibility="{Binding Library.IsSearching, Converter={StaticResource BoolToVisibility}}" />
                         </StackPanel>
                     </Border>
@@ -774,10 +926,10 @@
                                     <TextBlock Text="{Binding Glyph}" Margin="0,0,6,0">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock" BasedOn="{StaticResource Icon}">
-                                                <Setter Property="Foreground" Value="{StaticResource AccentBrush}" />
+                                                <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
                                                 <Style.Triggers>
                                                     <DataTrigger Binding="{Binding IsWarning}" Value="True">
-                                                        <Setter Property="Foreground" Value="{StaticResource ErrorBrush}" />
+                                                        <Setter Property="Foreground" Value="{DynamicResource ErrorBrush}" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
                                             </Style>
@@ -794,7 +946,7 @@
                                             </Style>
                                         </TextBlock.Style>
                                     </TextBlock>
-                                    <TextBlock Text="{Binding CountText}" Foreground="{StaticResource SubtleTextBrush}" Margin="4,0,0,0" />
+                                    <TextBlock Text="{Binding CountText}" Foreground="{DynamicResource SubtleTextBrush}" Margin="4,0,0,0" />
                                 </StackPanel>
                             </HierarchicalDataTemplate>
                             <!-- Virtual machines. -->
@@ -810,14 +962,14 @@
                           Visibility="{Binding IsLibraryVisible, Converter={StaticResource BoolToVisibility}}" />
 
             <TabControl Grid.Column="2" ItemsSource="{Binding Tabs}" SelectedItem="{Binding SelectedTab}"
-                        Background="{StaticResource PaneBrush}" BorderBrush="{StaticResource BorderBrush}" Padding="0">
+                        Background="{DynamicResource PaneBrush}" BorderBrush="{DynamicResource BorderBrush}" Padding="0">
                 <TabControl.ItemContainerStyle>
                     <Style TargetType="TabItem" BasedOn="{StaticResource WorkstationTabItem}">
                         <Setter Property="HeaderTemplate">
                             <Setter.Value>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Style="{StaticResource Icon}" Text="{Binding TabGlyph}" FontSize="13" Margin="0,0,6,0" Foreground="{StaticResource AccentBrush}" />
+                                        <TextBlock Style="{StaticResource Icon}" Text="{Binding TabGlyph}" FontSize="13" Margin="0,0,6,0" Foreground="{DynamicResource AccentBrush}" />
                                         <TextBlock Text="{Binding Header}" VerticalAlignment="Center" MaxWidth="180" TextTrimming="CharacterEllipsis" />
                                         <Button Style="{StaticResource ToolButton}" Padding="3" Margin="6,0,0,0"
                                                 Visibility="{Binding IsClosable, Converter={StaticResource BoolToVisibility}}"

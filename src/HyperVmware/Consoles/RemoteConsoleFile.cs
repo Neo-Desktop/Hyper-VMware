@@ -34,8 +34,10 @@ public static class RemoteConsoleFile
     /// <param name="vmId">The virtual machine GUID.</param>
     /// <param name="enhancedSession">True to ask for an enhanced session (clipboard, drives, any resolution).
     /// The guest must support Enhanced Session Mode.</param>
+    /// <param name="resources">The local resources of an enhanced session, as the console uses them.
+    /// Null for <see cref="ConsoleResources.Default"/>. A basic session writes only the Windows key setting.</param>
     /// <returns>The file text.</returns>
-    public static string Build(string host, string vmId, bool enhancedSession)
+    public static string Build(string host, string vmId, bool enhancedSession, ConsoleResources? resources = null)
     {
         var text = new StringBuilder();
         text.AppendLine($"full address:s:{host}");
@@ -47,6 +49,16 @@ public static class RemoteConsoleFile
         text.AppendLine("authentication level:i:0");
         text.AppendLine("screen mode id:i:1");
         text.AppendLine("smart sizing:i:1");
+        ConsoleResources used = resources ?? ConsoleResources.Default;
+        if (enhancedSession)
+        {
+            used.AppendRdpSettings(text);
+        }
+        else
+        {
+            text.AppendLine(System.Globalization.CultureInfo.InvariantCulture, $"keyboardhook:i:{(int)used.WindowsKeys}");
+        }
+
         return text.ToString();
     }
 }
