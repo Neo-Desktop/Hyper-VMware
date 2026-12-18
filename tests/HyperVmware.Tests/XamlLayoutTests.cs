@@ -19,7 +19,7 @@ public sealed class XamlLayoutTests
     public void GridChildrenDoNotShareCells()
     {
         var collisions = new List<string>();
-        foreach (var path in XamlFiles())
+        foreach (var path in SourceTree.XamlFiles())
         {
             var document = XDocument.Load(path, LoadOptions.SetLineInfo);
             foreach (var grid in document.Descendants(Presentation + "Grid"))
@@ -75,24 +75,4 @@ public sealed class XamlLayoutTests
     /// <returns>The cell index.</returns>
     private static int Cell(XElement element, string name) =>
         int.TryParse(element.Attribute(name)?.Value, out var value) ? value : 0;
-
-    /// <summary>
-    /// Finds the XAML files of the application in the source tree.
-    /// </summary>
-    /// <returns>The paths of the XAML files.</returns>
-    private static IEnumerable<string> XamlFiles()
-    {
-        var directory = new DirectoryInfo(AppContext.BaseDirectory);
-        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "HyperVmware.sln")))
-        {
-            directory = directory.Parent;
-        }
-
-        Assert.NotNull(directory);
-        var files = Directory.EnumerateFiles(Path.Combine(directory.FullName, "src"), "*.xaml", SearchOption.AllDirectories)
-            .Where(path => !path.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            .ToList();
-        Assert.NotEmpty(files);
-        return files;
-    }
 }

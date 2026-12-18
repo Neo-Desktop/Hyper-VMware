@@ -1,0 +1,96 @@
+<!--
+  The dark palette. It has the colors of the dark theme of VMware Workstation: a dark gray frame, darker panes and a light blue accent.
+  Each palette has the same keys. ThemeManager puts one palette into the application resources.
+  Use the keys with DynamicResource, so that a change of the Windows theme changes the colors at once.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- The window frame, toolbars and the sidebar. -->
+    <SolidColorBrush x:Key="FrameBrush" Color="#2B2D30" />
+    <!-- The content panes and lists. -->
+    <SolidColorBrush x:Key="PaneBrush" Color="#1F2023" />
+    <!-- Pane titles and tabs that are not selected. -->
+    <SolidColorBrush x:Key="PaneHeaderBrush" Color="#35383C" />
+    <!-- Thin lines between areas. -->
+    <SolidColorBrush x:Key="BorderBrush" Color="#464A50" />
+    <!-- Links, selection marks and series lines. -->
+    <SolidColorBrush x:Key="AccentBrush" Color="#3AA0DC" />
+    <!-- Section titles and links under the mouse. -->
+    <SolidColorBrush x:Key="AccentDarkBrush" Color="#7CC4EE" />
+    <!-- The background of an item under the mouse. -->
+    <SolidColorBrush x:Key="AccentLightBrush" Color="#1E3A4F" />
+    <!-- Normal text. -->
+    <SolidColorBrush x:Key="TextBrush" Color="#E8E8E8" />
+    <!-- Labels and hints. -->
+    <SolidColorBrush x:Key="SubtleTextBrush" Color="#A3A9B0" />
+    <!-- Text of a control that is not enabled. -->
+    <SolidColorBrush x:Key="DisabledTextBrush" Color="#7D838A" />
+    <!-- The background of an error message. -->
+    <SolidColorBrush x:Key="ErrorBackBrush" Color="#4A2320" />
+    <!-- Error text and icons. -->
+    <SolidColorBrush x:Key="ErrorBrush" Color="#FF8E7A" />
+    <!-- Icons for a good state, for example a running agent. -->
+    <SolidColorBrush x:Key="SuccessBrush" Color="#6CC05C" />
+    <!-- The background of a good-state marker. -->
+    <SolidColorBrush x:Key="SuccessBackBrush" Color="#223822" />
+    <!-- Icons for a warning. -->
+    <SolidColorBrush x:Key="WarningBrush" Color="#F2B33D" />
+    <!-- The area behind a virtual machine console. -->
+    <SolidColorBrush x:Key="ConsoleBrush" Color="#161616" />
+    <!-- The face of a push button. -->
+    <SolidColorBrush x:Key="ControlBrush" Color="#3A3D42" />
+    <!-- The face of a push button under the mouse. -->
+    <SolidColorBrush x:Key="ControlHoverBrush" Color="#45494F" />
+    <!-- The face of a push button that is pushed. -->
+    <SolidColorBrush x:Key="ControlPressedBrush" Color="#24465E" />
+    <!-- The edge of a push button, check box or radio button. -->
+    <SolidColorBrush x:Key="ControlBorderBrush" Color="#5C6168" />
+    <!-- The background of a text box, check box or list. -->
+    <SolidColorBrush x:Key="InputBrush" Color="#1A1B1E" />
+    <!-- The edge of a text box, combo box or list. -->
+    <SolidColorBrush x:Key="InputBorderBrush" Color="#5C6168" />
+    <!-- The background of a selected item that has white text. -->
+    <SolidColorBrush x:Key="SelectionBrush" Color="#2D6E99" />
+    <!-- The text of a selected item. -->
+    <SolidColorBrush x:Key="SelectionTextBrush" Color="#FFFFFF" />
+    <!-- Menus, drop-down lists and tooltips. -->
+    <SolidColorBrush x:Key="PopupBrush" Color="#2B2D30" />
+    <!-- The edge of a menu, drop-down list or tooltip. -->
+    <SolidColorBrush x:Key="PopupBorderBrush" Color="#4A4E54" />
+    <!-- The background of a performance graph. -->
+    <SolidColorBrush x:Key="GraphBackgroundBrush" Color="#1A1B1E" />
+    <!-- The grid lines of a performance graph. -->
+    <SolidColorBrush x:Key="GraphGridBrush" Color="#2C2F33" />
+    <!-- A library folder under a dragged item. -->
+    <SolidColorBrush x:Key="DropHighlightBrush" Color="#1F4A66" />
+
+    <!--
+      The Windows system colors. The standard WPF control styles read these keys,
+      so lists, tool tips, labels and windows that have no style of their own also become dark.
+      The light palette does not set them, so that the light theme keeps the colors of Windows.
+    -->
+    <SolidColorBrush x:Key="{x:Static SystemColors.WindowBrushKey}" Color="#1F2023" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.WindowTextBrushKey}" Color="#E8E8E8" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlBrushKey}" Color="#2B2D30" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlTextBrushKey}" Color="#E8E8E8" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlLightBrushKey}" Color="#35383C" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlLightLightBrushKey}" Color="#35383C" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlDarkBrushKey}" Color="#464A50" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.ControlDarkDarkBrushKey}" Color="#5C6168" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.GrayTextBrushKey}" Color="#7D838A" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightBrushKey}" Color="#2D6E99" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.HighlightTextBrushKey}" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#35383C" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}" Color="#E8E8E8" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.MenuBrushKey}" Color="#2B2D30" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.MenuBarBrushKey}" Color="#2B2D30" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.MenuTextBrushKey}" Color="#E8E8E8" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.MenuHighlightBrushKey}" Color="#2D6E99" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.InfoBrushKey}" Color="#2B2D30" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.InfoTextBrushKey}" Color="#E8E8E8" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.ScrollBarBrushKey}" Color="#2B2D30" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.HotTrackBrushKey}" Color="#3AA0DC" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.ActiveBorderBrushKey}" Color="#464A50" />
+    <SolidColorBrush x:Key="{x:Static SystemColors.InactiveBorderBrushKey}" Color="#464A50" />
+</ResourceDictionary>

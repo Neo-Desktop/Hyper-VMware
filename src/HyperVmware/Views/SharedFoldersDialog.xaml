@@ -4,7 +4,7 @@
         Title="{Binding Title}"
         Width="640" Height="520" MinWidth="520" MinHeight="420"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="{StaticResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
+        Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
     <DockPanel Margin="16">
         <!-- Buttons. -->
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
@@ -13,11 +13,11 @@
         </StackPanel>
 
         <!-- Errors and notes. -->
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource ErrorBackBrush}" Padding="8,4" Margin="0,8,0,0"
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource ErrorBackBrush}" Padding="8,4" Margin="0,8,0,0"
                 Visibility="{Binding ErrorText, Converter={StaticResource NullToCollapsed}}">
-            <TextBlock Text="{Binding ErrorText}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding ErrorText}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" />
         </Border>
-        <Border DockPanel.Dock="Top" Background="{StaticResource AccentLightBrush}" Padding="8,4" Margin="0,0,0,10"
+        <Border DockPanel.Dock="Top" Background="{DynamicResource AccentLightBrush}" Padding="8,4" Margin="0,0,0,10"
                 Visibility="{Binding Note, Converter={StaticResource NullToCollapsed}}">
             <TextBlock Text="{Binding Note}" TextWrapping="Wrap" />
         </Border>
@@ -38,7 +38,7 @@
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,6">
                     <RadioButton Content="Disabled" IsChecked="{Binding SharedFoldersDisabled}" Margin="0,2" />
                     <RadioButton Content="Always enabled" IsChecked="{Binding SharedFoldersEnabled}" Margin="0,2" />
-                    <TextBlock TextWrapping="Wrap" Foreground="{StaticResource SubtleTextBrush}" Margin="0,4,0,0"
+                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,4,0,0"
                                Text="Windows guests get each folder as a network drive, from Z: down. Linux guests get /mnt/hgfs/NAME. The guest needs the Hyper-VMware Guest Additions and a network path to this host." />
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Right" Margin="8,0,0,0" Width="90">

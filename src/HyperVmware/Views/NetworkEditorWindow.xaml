@@ -9,11 +9,11 @@
         Title="{Binding HostName, StringFormat='Virtual Network Editor - {0}'}"
         Width="820" Height="720" MinWidth="680" MinHeight="600"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="{StaticResource FrameBrush}" Foreground="{StaticResource TextBrush}"
+        Background="{DynamicResource FrameBrush}" Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI" FontSize="12">
 
     <Window.Resources>
-        <Style x:Key="TypeRadio" TargetType="RadioButton">
+        <Style x:Key="TypeRadio" TargetType="RadioButton" BasedOn="{StaticResource {x:Type RadioButton}}">
             <Setter Property="Margin" Value="0,6,0,2" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
@@ -21,7 +21,7 @@
             <Setter Property="Margin" Value="22,2,0,4" />
         </Style>
         <Style x:Key="Hint" TargetType="TextBlock">
-            <Setter Property="Foreground" Value="{StaticResource SubtleTextBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource SubtleTextBrush}" />
             <Setter Property="FontWeight" Value="Normal" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
@@ -38,7 +38,7 @@
                 <Button Content="Cancel" Width="84" IsCancel="True" Margin="8,0,0,0" />
                 <Button Content="_Apply" Width="84" Margin="8,0,0,0" Click="OnApplyClick">
                     <Button.Style>
-                        <Style TargetType="Button">
+                        <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                             <Setter Property="IsEnabled" Value="False" />
                             <Style.Triggers>
                                 <MultiDataTrigger>
@@ -53,15 +53,15 @@
                     </Button.Style>
                 </Button>
             </StackPanel>
-            <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource SubtleTextBrush}"
+            <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource SubtleTextBrush}"
                        VerticalAlignment="Center" Margin="12,0" TextTrimming="CharacterEllipsis" />
         </DockPanel>
 
         <!-- Error banner. -->
-        <Border DockPanel.Dock="Bottom" Background="{StaticResource ErrorBackBrush}" BorderBrush="{StaticResource ErrorBrush}"
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource ErrorBackBrush}" BorderBrush="{DynamicResource ErrorBrush}"
                 BorderThickness="1" Padding="8,6" Margin="0,10,0,0"
                 Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
-            <TextBlock Text="{Binding ErrorText}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding ErrorText}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" />
         </Border>
 
         <Grid>
@@ -73,7 +73,7 @@
 
             <!-- The network list. -->
             <ListView Grid.Row="0" ItemsSource="{Binding Switches}" SelectedItem="{Binding SelectedSwitch}"
-                      SelectionMode="Single" BorderBrush="{StaticResource BorderBrush}">
+                      SelectionMode="Single" BorderBrush="{DynamicResource BorderBrush}">
                 <ListView.ItemContainerStyle>
                     <Style TargetType="ListViewItem">
                         <Setter Property="Padding" Value="0,2" />
@@ -86,7 +86,7 @@
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal">
                                         <TextBlock Style="{StaticResource Icon}" Text="&#xE839;" FontSize="13" Margin="0,0,6,0"
-                                                   Foreground="{StaticResource AccentBrush}" />
+                                                   Foreground="{DynamicResource AccentBrush}" />
                                         <TextBlock Text="{Binding Name}" />
                                     </StackPanel>
                                 </DataTemplate>
@@ -109,12 +109,12 @@
             </StackPanel>
 
             <!-- Information of the selected network. -->
-            <GroupBox Grid.Row="2" Header="Network Information" Padding="10,6" BorderBrush="{StaticResource BorderBrush}"
+            <GroupBox Grid.Row="2" Header="Network Information" Padding="10,6" BorderBrush="{DynamicResource BorderBrush}"
                       DataContext="{Binding SelectedSwitch}"
                       Visibility="{Binding DataContext.HasSelection, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
-                        <Border Background="{StaticResource AccentLightBrush}" Padding="8,5" Margin="0,0,0,6"
+                        <Border Background="{DynamicResource AccentLightBrush}" Padding="8,5" Margin="0,0,0,6"
                                 Visibility="{Binding IsReadOnly, Converter={StaticResource BoolToVisibility}}">
                             <TextBlock TextWrapping="Wrap"
                                        Text="Windows manages the Default Switch. It gives NAT and DHCP to the virtual machines. You cannot change or remove it." />
@@ -128,7 +128,7 @@
 
                             <!-- Bridged / External. -->
                             <RadioButton Style="{StaticResource TypeRadio}" IsChecked="{Binding IsExternal, Mode=TwoWay}">
-                                <TextBlock>Bridged (External) <Run Text="- connect virtual machines directly to the physical network" FontWeight="Normal" Foreground="{StaticResource SubtleTextBrush}" /></TextBlock>
+                                <TextBlock>Bridged (External) <Run Text="- connect virtual machines directly to the physical network" FontWeight="Normal" Foreground="{DynamicResource SubtleTextBrush}" /></TextBlock>
                             </RadioButton>
                             <Grid Style="{StaticResource Indented}" IsEnabled="{Binding IsExternal}">
                                 <Grid.ColumnDefinitions>
@@ -151,7 +151,7 @@
                                 <Button DockPanel.Dock="Right" Content="NAT _Settings..." Padding="10,2" VerticalAlignment="Center"
                                         IsEnabled="{Binding IsNat}" Click="OnNatSettingsClick" />
                                 <RadioButton Style="{StaticResource TypeRadio}" IsChecked="{Binding IsNat, Mode=TwoWay}">
-                                    <TextBlock>NAT <Run Text="- share the IP address of the host with virtual machines" FontWeight="Normal" Foreground="{StaticResource SubtleTextBrush}" /></TextBlock>
+                                    <TextBlock>NAT <Run Text="- share the IP address of the host with virtual machines" FontWeight="Normal" Foreground="{DynamicResource SubtleTextBrush}" /></TextBlock>
                                 </RadioButton>
                             </DockPanel>
                             <TextBlock Style="{StaticResource Hint}" Margin="22,0,0,4" Text="{Binding PortForwardSummary}"
@@ -159,12 +159,12 @@
 
                             <!-- Host-only / Internal. -->
                             <RadioButton Style="{StaticResource TypeRadio}" IsChecked="{Binding IsInternal, Mode=TwoWay}">
-                                <TextBlock>Host-only (Internal) <Run Text="- connect virtual machines and the host in a private network" FontWeight="Normal" Foreground="{StaticResource SubtleTextBrush}" /></TextBlock>
+                                <TextBlock>Host-only (Internal) <Run Text="- connect virtual machines and the host in a private network" FontWeight="Normal" Foreground="{DynamicResource SubtleTextBrush}" /></TextBlock>
                             </RadioButton>
 
                             <!-- Private. -->
                             <RadioButton Style="{StaticResource TypeRadio}" IsChecked="{Binding IsPrivate, Mode=TwoWay}">
-                                <TextBlock>Private <Run Text="- connect virtual machines only to each other (a LAN segment)" FontWeight="Normal" Foreground="{StaticResource SubtleTextBrush}" /></TextBlock>
+                                <TextBlock>Private <Run Text="- connect virtual machines only to each other (a LAN segment)" FontWeight="Normal" Foreground="{DynamicResource SubtleTextBrush}" /></TextBlock>
                             </RadioButton>
 
                             <Separator Margin="0,10,0,6" />

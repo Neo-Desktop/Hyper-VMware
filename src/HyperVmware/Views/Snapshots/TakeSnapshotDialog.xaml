@@ -3,11 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Width="460" SizeToContent="Height" ResizeMode="NoResize"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="{StaticResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
+        Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
     <StackPanel Margin="18">
         <DockPanel Margin="0,0,0,14">
             <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE722;" FontSize="28"
-                       Foreground="{StaticResource AccentBrush}" Margin="0,0,12,0" VerticalAlignment="Top" />
+                       Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" VerticalAlignment="Top" />
             <TextBlock x:Name="MessageText" TextWrapping="Wrap" VerticalAlignment="Center" />
         </DockPanel>
 

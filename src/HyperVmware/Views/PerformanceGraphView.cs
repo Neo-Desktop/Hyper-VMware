@@ -6,7 +6,7 @@ using HyperVmware.Performance;
 namespace HyperVmware.Views;
 
 /// <summary>
-/// Draws a <see cref="PerformanceGraph"/> as a line graph: a light grid, the first series as a filled area
+/// Draws a <see cref="PerformanceGraph"/> as a line graph: a grid, the first series as a filled area
 /// and the second series as a line. The newest value is at the right edge. The control draws again each time
 /// <see cref="PerformanceGraph.Revision"/> changes.
 /// </summary>
@@ -38,13 +38,42 @@ public sealed class PerformanceGraphView : FrameworkElement
         typeof(PerformanceGraphView),
         new FrameworkPropertyMetadata(Frozen(Color.FromRgb(0xE0, 0x7B, 0x00)), FrameworkPropertyMetadataOptions.AffectsRender, OnBrushChanged));
 
-    private static readonly Brush BackgroundBrush = Frozen(Color.FromRgb(0xFA, 0xFB, 0xFC));
-    private static readonly Pen BorderPen = FrozenPen(Frozen(Color.FromRgb(0xD0, 0xD4, 0xD9)), 1);
-    private static readonly Pen GridPen = FrozenPen(Frozen(Color.FromRgb(0xEC, 0xEE, 0xF1)), 1);
+    /// <summary>The background of the graph. The palette key GraphBackgroundBrush gives the default.</summary>
+    public static readonly DependencyProperty BackgroundProperty = DependencyProperty.Register(
+        nameof(Background),
+        typeof(Brush),
+        typeof(PerformanceGraphView),
+        new FrameworkPropertyMetadata(Brushes.Transparent, FrameworkPropertyMetadataOptions.AffectsRender));
+
+    /// <summary>The color of the horizontal grid lines. The palette key GraphGridBrush gives the default.</summary>
+    public static readonly DependencyProperty GridBrushProperty = DependencyProperty.Register(
+        nameof(GridBrush),
+        typeof(Brush),
+        typeof(PerformanceGraphView),
+        new FrameworkPropertyMetadata(Brushes.Transparent, FrameworkPropertyMetadataOptions.AffectsRender, OnBrushChanged));
+
+    /// <summary>The color of the edge. The palette key BorderBrush gives the default.</summary>
+    public static readonly DependencyProperty BorderBrushProperty = DependencyProperty.Register(
+        nameof(BorderBrush),
+        typeof(Brush),
+        typeof(PerformanceGraphView),
+        new FrameworkPropertyMetadata(Brushes.Transparent, FrameworkPropertyMetadataOptions.AffectsRender, OnBrushChanged));
 
     private Pen? _primaryPen;
     private Brush? _primaryFill;
     private Pen? _secondaryPen;
+    private Pen? _gridPen;
+    private Pen? _borderPen;
+
+    /// <summary>
+    /// Makes the control. The background, grid and edge colors follow the active palette, so that they change with the Windows theme.
+    /// </summary>
+    public PerformanceGraphView()
+    {
+        SetResourceReference(BackgroundProperty, "GraphBackgroundBrush");
+        SetResourceReference(GridBrushProperty, "GraphGridBrush");
+        SetResourceReference(BorderBrushProperty, "BorderBrush");
+    }
 
     /// <summary>The graph to draw.</summary>
     public PerformanceGraph? Graph
@@ -67,6 +96,27 @@ public sealed class PerformanceGraphView : FrameworkElement
         set => SetValue(SecondaryBrushProperty, value);
     }
 
+    /// <summary>The background of the graph.</summary>
+    public Brush Background
+    {
+        get => (Brush)GetValue(BackgroundProperty);
+        set => SetValue(BackgroundProperty, value);
+    }
+
+    /// <summary>The color of the horizontal grid lines.</summary>
+    public Brush GridBrush
+    {
+        get => (Brush)GetValue(GridBrushProperty);
+        set => SetValue(GridBrushProperty, value);
+    }
+
+    /// <summary>The color of the edge.</summary>
+    public Brush BorderBrush
+    {
+        get => (Brush)GetValue(BorderBrushProperty);
+        set => SetValue(BorderBrushProperty, value);
+    }
+
     /// <summary>
     /// Draws the grid and the series.
     /// </summary>
@@ -80,11 +130,12 @@ public sealed class PerformanceGraphView : FrameworkElement
         }
 
         var bounds = new Rect(0.5, 0.5, w - 1, h - 1);
-        drawingContext.DrawRectangle(BackgroundBrush, null, bounds);
+        drawingContext.DrawRectangle(Background, null, bounds);
+        _gridPen ??= FrozenPen(GridBrush, 1);
         for (int i = 1; i < 4; i++)
         {
             double y = Math.Round(h * i / 4) + 0.5;
-            drawingContext.DrawLine(GridPen, new Point(1, y), new Point(w - 1, y));
+            drawingContext.DrawLine(_gridPen, new Point(1, y), new Point(w - 1, y));
         }
 
         if (Graph is { } graph && graph.Maximum > 0)
@@ -99,7 +150,8 @@ public sealed class PerformanceGraphView : FrameworkElement
             }
         }
 
-        drawingContext.DrawRectangle(null, BorderPen, bounds);
+        _borderPen ??= FrozenPen(BorderBrush, 1);
+        drawingContext.DrawRectangle(null, _borderPen, bounds);
     }
 
     /// <summary>
@@ -180,7 +232,7 @@ public sealed class PerformanceGraphView : FrameworkElement
     }
 
     /// <summary>
-    /// Forgets the kept pens and fill when a color changes.
+    /// Forgets the kept pens and fill when a color changes, for example when the Windows theme changes.
     /// </summary>
     /// <param name="d">The control.</param>
     /// <param name="e">Not used.</param>
@@ -190,6 +242,8 @@ public sealed class PerformanceGraphView : FrameworkElement
         view._primaryPen = null;
         view._primaryFill = null;
         view._secondaryPen = null;
+        view._gridPen = null;
+        view._borderPen = null;
     }
 
     /// <summary>

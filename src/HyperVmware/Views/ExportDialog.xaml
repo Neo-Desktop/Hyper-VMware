@@ -3,11 +3,11 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:HyperVmware.Views"
         Title="{Binding Title}" Width="500"
-        Background="{StaticResource FrameBrush}" FontFamily="Segoe UI" FontSize="12"
+        Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12"
         FocusManager.FocusedElement="{Binding ElementName=FolderBox}">
     <StackPanel Margin="18">
         <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-            <TextBlock Style="{StaticResource Icon}" Text="&#xEDE1;" FontSize="28" Foreground="{StaticResource AccentBrush}" Margin="0,0,12,0" />
+            <TextBlock Style="{StaticResource Icon}" Text="&#xEDE1;" FontSize="28" Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" />
             <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Width="400"
                        Text="Export copies the configuration, the virtual hard disks and the snapshots to a folder on the host. You can import the export on this host or on a different host." />
         </StackPanel>
@@ -21,7 +21,7 @@
                 <TextBox x:Name="FolderBox" Text="{Binding DestinationFolder, UpdateSourceTrigger=PropertyChanged}" Padding="2" />
             </DockPanel>
             <CheckBox Content="Put the export in a _subfolder with the name of the virtual machine" IsChecked="{Binding CreateSubfolder}" Margin="0,8,0,0" />
-            <TextBlock Margin="20,2,0,0" Foreground="{StaticResource SubtleTextBrush}" TextTrimming="CharacterEllipsis"
+            <TextBlock Margin="20,2,0,0" Foreground="{DynamicResource SubtleTextBrush}" TextTrimming="CharacterEllipsis"
                        Text="{Binding ResultFolder, StringFormat='Result: {0}'}" />
             <CheckBox Content="Include _snapshots" IsChecked="{Binding IncludeSnapshots}" Margin="0,8,0,0" />
 

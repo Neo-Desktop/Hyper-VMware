@@ -272,6 +272,10 @@ Click VM > Capture Screen, or the camera button on the console bar. Then type a 
 
 Click VM > Manage > Virtual Disk Utilities. You can mount a disk on the host to open its files, compact a disk to make its file smaller, and convert a disk to a different format (VHD or VHDX) or type (dynamically expanding or fixed size). The virtual machine must be off. For the procedures and the limits, see [DISK-UTILITIES.md](DISK-UTILITIES.md).
 
+### 4.27 Use the dark theme
+
+The application uses the same theme as Windows. To use the dark theme, open the Windows settings, go to Personalization > Colors and select Dark in "Choose your default app mode". The open windows change immediately. For the details, see [THEMES.md](THEMES.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |

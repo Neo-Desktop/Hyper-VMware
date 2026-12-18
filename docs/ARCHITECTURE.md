@@ -299,3 +299,10 @@ For the procedures, the WMI sources and the measurements, see [PERFORMANCE.md](P
 - `DiskUtilitiesViewModel` reads the hard disks of the virtual machine from `IVmSettingsService`. To let the virtual machine use a converted disk, it changes the media path of the drive through `IVmSettingsService.ApplyAsync`, so no new write code was necessary.
 
 For the user procedures, see [DISK-UTILITIES.md](DISK-UTILITIES.md).
+
+## 21. Light and dark themes
+
+- `Themes/Colors.Light.xaml` and `Themes/Colors.Dark.xaml` are the palettes. `Themes/Controls.xaml` styles the standard controls with the palette brushes. `Themes/Workstation.xaml` has the named styles.
+- `ThemeManager` puts one palette into the application resources. `WindowsSystemThemeSource` tells it when the Windows app mode changes. All views use the palette brushes with `DynamicResource`, so the colors change in the open windows.
+
+For the rules for views, see [THEMES.md](THEMES.md).

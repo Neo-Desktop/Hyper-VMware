@@ -5,12 +5,12 @@
     <StackPanel>
         <ProgressBar Height="14" Margin="0,16,0,0" Minimum="0" Maximum="100" Value="{Binding Percent, Mode=OneWay}"
                      Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
-        <TextBlock Text="{Binding StepText}" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{StaticResource SubtleTextBrush}" />
-        <Border Background="{StaticResource ErrorBackBrush}" BorderBrush="{StaticResource ErrorBrush}" BorderThickness="1"
+        <TextBlock Text="{Binding StepText}" TextWrapping="Wrap" Margin="0,6,0,0" Foreground="{DynamicResource SubtleTextBrush}" />
+        <Border Background="{DynamicResource ErrorBackBrush}" BorderBrush="{DynamicResource ErrorBrush}" BorderThickness="1"
                 Padding="8,6" Margin="0,8,0,0" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
             <DockPanel>
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" Foreground="{StaticResource ErrorBrush}" Margin="0,0,8,0" />
-                <TextBlock Text="{Binding ErrorText}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" />
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" Foreground="{DynamicResource ErrorBrush}" Margin="0,0,8,0" />
+                <TextBlock Text="{Binding ErrorText}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" />
             </DockPanel>
         </Border>
     </StackPanel>
