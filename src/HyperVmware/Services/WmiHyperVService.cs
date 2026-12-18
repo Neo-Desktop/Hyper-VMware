@@ -194,6 +194,12 @@ public sealed class WmiHyperVService : IHyperVService
                 sec?["TpmEnabled"] is true,
                 sec?["EncryptStateAndVmMigrationTraffic"] is true,
                 ReadOptional(sec, "ShieldingRequested") is true),
+
+            // Msvm_ComputerSystem has the replication values, so the summary page shows them without an extra query.
+            Replication = VmReplicationStatus.FromWmi(
+                WmiSession.ToUInt16(ReadOptional(system, "ReplicationMode")),
+                WmiSession.ToUInt16(ReadOptional(system, "ReplicationState")),
+                WmiSession.ToUInt16(ReadOptional(system, "ReplicationHealth"))),
         };
     }
 

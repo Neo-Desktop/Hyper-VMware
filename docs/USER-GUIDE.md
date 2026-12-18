@@ -265,6 +265,10 @@ Click VM > Capture Screen, or the camera button on the console bar. Then type a 
 
 Click VM > Manage > Virtual Disk Utilities. You can mount a disk on the host to open its files, compact a disk to make its file smaller, and convert a disk to a different format (VHD or VHDX) or type (dynamically expanding or fixed size). The virtual machine must be off. For the procedures and the limits, see [DISK-UTILITIES.md](DISK-UTILITIES.md).
 
+### 4.26 Replicate a virtual machine to a second server (Hyper-V Replica)
+
+Click Edit > Replica Server Settings on the server that keeps the copies, and enable it as a Replica server. Then select the virtual machine on the primary server and click VM > Manage > Replication to enable replication. The same dialog does test failover, planned failover, failover and reverse replication. For the procedures, see [REPLICATION.md](REPLICATION.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |

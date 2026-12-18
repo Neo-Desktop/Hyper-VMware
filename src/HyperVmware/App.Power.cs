@@ -21,7 +21,7 @@ public partial class App
     {
         if (IsDemo)
         {
-            return new DemoVmPowerService();
+            return new DemoVmPowerService(host: connection);
         }
 
         if (_lastPowerService is { } last && last.Connection == connection)

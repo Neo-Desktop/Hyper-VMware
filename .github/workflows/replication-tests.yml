@@ -1,0 +1,45 @@
+name: replication-tests
+
+# The unit tests cover Hyper-V Replica: the rules, the WMI value mapping, the demo service, the planned failover
+# and the view models of the Replication and Replica Server Settings dialogs. They run on Linux without WPF.
+# A pull request runs them only when that code or the tests change. A push to main always runs them.
+on:
+  # all-tests.yml calls this workflow for nightly builds and releases.
+  workflow_call:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - src/HyperVmware/Models/Replication/**
+      - src/HyperVmware/Models/VmReplication.cs
+      - src/HyperVmware/Models/VirtualMachine.cs
+      - src/HyperVmware/Models/VmState.cs
+      - src/HyperVmware/Models/VmThumbnail.cs
+      - src/HyperVmware/Models/VmProtection.cs
+      - src/HyperVmware/Models/VmPowerAction.cs
+      - src/HyperVmware/Models/VmTransferOptions.cs
+      - src/HyperVmware/Services/Replication/**
+      - src/HyperVmware/Services/Power/IVmPowerService.cs
+      - src/HyperVmware/Services/ServiceGuard.cs
+      - src/HyperVmware/Services/IHyperVService.cs
+      - src/HyperVmware/Services/HostConnection.cs
+      - src/HyperVmware/Services/DemoHyperVService.cs
+      - src/HyperVmware/ViewModels/ObservableObject.cs
+      - src/HyperVmware/ViewModels/IUserPrompt.cs
+      - src/HyperVmware/ViewModels/HostOperationsViewModelBase.cs
+      - src/HyperVmware/ViewModels/Settings/DelegateCommand.cs
+      - src/HyperVmware/ViewModels/Replication/**
+      - tests/HyperVmware.Replication.Tests/**
+      - .github/workflows/replication-tests.yml
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      # An xunit v3 test project is an executable. "dotnet run" works with each SDK.
+      - name: Test
+        run: dotnet run --project tests/HyperVmware.Replication.Tests/HyperVmware.Replication.Tests.csproj -c Release
