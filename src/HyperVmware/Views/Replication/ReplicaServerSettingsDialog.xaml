@@ -5,11 +5,11 @@
         Title="{Binding Title}"
         Width="720" Height="640" MinWidth="600" MinHeight="520"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
-        Background="{StaticResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
+        Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
     <DockPanel Margin="14">
         <!-- Header. -->
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
-            <TextBlock Style="{StaticResource Icon}" Text="&#xE968;" FontSize="28" Foreground="{StaticResource AccentBrush}" Margin="0,0,12,0" />
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE968;" FontSize="28" Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" />
             <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="600">
                 A Replica server keeps copies of the virtual machines of other Hyper-V servers. Select how the primary servers
                 connect, and which primary servers can send replication to this server.
@@ -89,13 +89,13 @@
                                 </DataGrid.Columns>
                             </DataGrid>
                         </DockPanel>
-                        <TextBlock TextWrapping="Wrap" Margin="20,4,0,0" Foreground="{StaticResource SubtleTextBrush}"
+                        <TextBlock TextWrapping="Wrap" Margin="20,4,0,0" Foreground="{DynamicResource SubtleTextBrush}"
                                    Text="A primary server name can have wildcards, for example *.contoso.com." />
                     </StackPanel>
                 </GroupBox>
 
-                <TextBlock Text="{Binding FirewallNote}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource SubtleTextBrush}" />
-                <TextBlock Text="{Binding SaveProblem}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{StaticResource SubtleTextBrush}" />
+                <TextBlock Text="{Binding FirewallNote}" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{DynamicResource SubtleTextBrush}" />
+                <TextBlock Text="{Binding SaveProblem}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource SubtleTextBrush}" />
             </StackPanel>
         </ScrollViewer>
     </DockPanel>

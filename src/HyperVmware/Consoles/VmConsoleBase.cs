@@ -30,6 +30,7 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
     private bool _stretch = true;
     private string? _errorText;
     private MonitorLayout? _monitorLayout;
+    private VmDisplaySettings _sessionSettings = new();
     private bool _disposed;
 
     /// <summary>
@@ -48,6 +49,9 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
         ToggleStretchCommand = new RelayCommand(_ => Stretch = !Stretch);
         MultiMonitorCommand = new RelayCommand(_ => EnterLayoutFullScreen(), _ => State == ConsoleState.Connected);
         CycleMonitorsCommand = new RelayCommand(_ => CycleMonitors(), _ => State == ConsoleState.Connected);
+        ToggleEnhancedSessionCommand = new RelayCommand(
+            _ => ChangeSessionSettings(_sessionSettings with { EnhancedSession = !_sessionSettings.EnhancedSession }),
+            _ => SupportsEnhancedSession);
     }
 
     /// <summary>
@@ -55,6 +59,12 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
     /// <see cref="CycleMonitorsCommand"/>. The owner can then keep the new layout.
     /// </summary>
     public event EventHandler? MonitorLayoutChanged;
+
+    /// <summary>
+    /// Occurs when the console changes <see cref="SessionSettings"/> itself, for example with
+    /// <see cref="ToggleEnhancedSessionCommand"/>. The owner can then keep the new settings.
+    /// </summary>
+    public event EventHandler? SessionSettingsChanged;
 
     /// <summary>The virtual machine GUID.</summary>
     public string VmId { get; }
@@ -79,6 +89,21 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
 
     /// <summary>True when the console can send Ctrl+Alt+Del to the guest.</summary>
     public virtual bool SupportsCtrlAltDel => true;
+
+    /// <summary>True when the console can show an enhanced session (View > Enhanced Session of VMConnect.exe).</summary>
+    public virtual bool SupportsEnhancedSession => false;
+
+    /// <summary>
+    /// The session settings of the virtual machine: basic or enhanced session, the local resources, the resolution
+    /// and Autofit Guest. Use <see cref="UseSessionSettings"/> to change them.
+    /// </summary>
+    public VmDisplaySettings SessionSettings => _sessionSettings;
+
+    /// <summary>True when the user wants an enhanced session in the tab.</summary>
+    public bool WantsEnhancedSession => _sessionSettings.EnhancedSession;
+
+    /// <summary>Switches the tab between a basic session and an enhanced session.</summary>
+    public RelayCommand ToggleEnhancedSessionCommand { get; }
 
     /// <summary>The connection state.</summary>
     public ConsoleState State
@@ -169,6 +194,43 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
     /// Stops the connection. The view stays, so <see cref="Connect"/> can start again.
     /// </summary>
     public abstract void Disconnect();
+
+    /// <summary>
+    /// Changes the session settings. A connected console uses the new settings at once: it can connect again.
+    /// The method does not raise <see cref="SessionSettingsChanged"/>, because the owner gave the settings.
+    /// </summary>
+    /// <param name="settings">The new settings.</param>
+    public void UseSessionSettings(VmDisplaySettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        VmDisplaySettings previous = _sessionSettings;
+        _sessionSettings = settings;
+        if (previous.EnhancedSession != settings.EnhancedSession)
+        {
+            OnPropertyChanged(nameof(WantsEnhancedSession));
+        }
+
+        OnPropertyChanged(nameof(SessionSettings));
+        OnSessionSettingsChanged(previous);
+    }
+
+    /// <summary>
+    /// Is called after <see cref="SessionSettings"/> changes. The default does nothing.
+    /// </summary>
+    /// <param name="previous">The settings before the change.</param>
+    protected virtual void OnSessionSettingsChanged(VmDisplaySettings previous)
+    {
+    }
+
+    /// <summary>
+    /// Changes the session settings from a command of the console, and tells the owner with <see cref="SessionSettingsChanged"/>.
+    /// </summary>
+    /// <param name="settings">The new settings.</param>
+    private void ChangeSessionSettings(VmDisplaySettings settings)
+    {
+        UseSessionSettings(settings);
+        SessionSettingsChanged?.Invoke(this, EventArgs.Empty);
+    }
 
     /// <summary>
     /// Raises <see cref="FilesDropped"/>. Empty lists are ignored.

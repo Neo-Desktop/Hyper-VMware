@@ -102,24 +102,27 @@ public partial class DisplayLayoutDialog : Window
         {
             bool selected = effective.Contains(monitor.Id);
             bool primary = effective.PrimaryId == monitor.Id;
+            var label = new TextBlock
+            {
+                Text = $"{monitor.Id + 1}{(primary ? "\nPrimary" : string.Empty)}\n{monitor.Bounds.Width} x {monitor.Bounds.Height}",
+                TextAlignment = TextAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+            };
             var box = new Border
             {
                 Width = Math.Max(1, (monitor.Bounds.Width * scale) - MonitorGap),
                 Height = Math.Max(1, (monitor.Bounds.Height * scale) - MonitorGap),
-                Background = selected ? (Brush)FindResource("AccentBrush") : Brushes.LightGray,
-                BorderBrush = (Brush)FindResource("BorderBrush"),
                 BorderThickness = new Thickness(1),
                 Cursor = Current is null ? Cursors.Arrow : Cursors.Hand,
                 ToolTip = $"{monitor.DeviceName}: {monitor.Bounds.Width} x {monitor.Bounds.Height}",
-                Child = new TextBlock
-                {
-                    Text = $"{monitor.Id + 1}{(primary ? "\nPrimary" : string.Empty)}\n{monitor.Bounds.Width} x {monitor.Bounds.Height}",
-                    Foreground = selected ? Brushes.White : Brushes.Black,
-                    TextAlignment = TextAlignment.Center,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                },
+                Child = label,
             };
+
+            // Resource references keep the colors of the palette when the Windows theme changes.
+            box.SetResourceReference(Border.BackgroundProperty, selected ? "SelectionBrush" : "ControlBrush");
+            box.SetResourceReference(Border.BorderBrushProperty, "BorderBrush");
+            label.SetResourceReference(TextBlock.ForegroundProperty, selected ? "SelectionTextBrush" : "TextBrush");
 
             int id = monitor.Id;
             box.MouseLeftButtonUp += (_, _) => Change(layout => layout.Toggle(id));

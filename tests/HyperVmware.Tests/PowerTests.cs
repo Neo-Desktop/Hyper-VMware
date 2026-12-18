@@ -36,6 +36,11 @@ public sealed class PowerTests
     [InlineData(VmState.Starting, VmPowerAction.PowerOn, false)]
     [InlineData(VmState.Saving, VmPowerAction.PowerOff, false)]
     [InlineData(VmState.Unknown, VmPowerAction.PowerOn, false)]
+    [InlineData(VmState.Running, VmPowerAction.Pause, true)]
+    [InlineData(VmState.Off, VmPowerAction.Pause, false)]
+    [InlineData(VmState.Saved, VmPowerAction.Pause, false)]
+    [InlineData(VmState.Paused, VmPowerAction.Pause, false)]
+    [InlineData(VmState.Pausing, VmPowerAction.Pause, false)]
     public void RulesFollowTheState(VmState state, VmPowerAction action, bool expected)
     {
         Assert.Equal(expected, VmPowerRules.IsAllowed(state, action));
@@ -58,6 +63,35 @@ public sealed class PowerTests
 
         var vm = new VmItemViewModel(new VirtualMachine { Id = Guid.NewGuid().ToString(), Name = "Test", State = state });
         Assert.Equal(expected, vm.PowerAction);
+    }
+
+    /// <summary>
+    /// Pause keeps the memory of the virtual machine, so it ends in the paused state and needs no confirmation.
+    /// </summary>
+    [Fact]
+    public void PauseEndsPausedWithoutConfirmation()
+    {
+        Assert.Equal(VmState.Paused, VmPowerRules.ResultState(VmPowerAction.Pause));
+        Assert.Equal("pause", VmPowerRules.Verb(VmPowerAction.Pause));
+        Assert.False(VmPowerRules.NeedsConfirmation(VmPowerAction.Pause));
+    }
+
+    /// <summary>
+    /// In demo mode, pause changes a running virtual machine to paused, and power on resumes it.
+    /// </summary>
+    /// <returns>A task that completes when the test is done.</returns>
+    [Fact]
+    public async Task DemoPauseAndResume()
+    {
+        var hyperV = new DemoHyperVService(new HostConnection("demo-pause-test"));
+        VirtualMachine target = (await hyperV.GetVirtualMachinesAsync()).First(v => v.State == VmState.Running);
+        var power = new DemoVmPowerService(TimeSpan.Zero);
+
+        await power.ChangeStateAsync(target.Id, VmPowerAction.Pause);
+        Assert.Equal(VmState.Paused, (await hyperV.GetVirtualMachinesAsync()).Single(v => v.Id == target.Id).State);
+
+        await power.ChangeStateAsync(target.Id, VmPowerAction.PowerOn);
+        Assert.Equal(VmState.Running, (await hyperV.GetVirtualMachinesAsync()).Single(v => v.Id == target.Id).State);
     }
 
     /// <summary>

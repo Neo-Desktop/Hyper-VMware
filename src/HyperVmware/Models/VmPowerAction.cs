@@ -19,6 +19,12 @@ public enum VmPowerAction
 
     /// <summary>Restarts the virtual machine immediately, as when you push the reset button (Hyper-V: Reset).</summary>
     Reset,
+
+    /// <summary>
+    /// Stops the processors of the virtual machine and keeps its memory in the host (Hyper-V: Pause).
+    /// Power On resumes the virtual machine.
+    /// </summary>
+    Pause,
 }
 
 /// <summary>
@@ -40,6 +46,7 @@ public static class VmPowerRules
         VmPowerAction.Suspend => state is VmState.Running or VmState.Paused,
         VmPowerAction.PowerOff => state is VmState.Running or VmState.Paused,
         VmPowerAction.Reset => state is VmState.Running,
+        VmPowerAction.Pause => state is VmState.Running,
         _ => false,
     };
 
@@ -72,6 +79,7 @@ public static class VmPowerRules
         VmPowerAction.Suspend => "suspend",
         VmPowerAction.PowerOff => "power off",
         VmPowerAction.Reset => "reset",
+        VmPowerAction.Pause => "pause",
         _ => "change the power state of",
     };
 
@@ -84,6 +92,7 @@ public static class VmPowerRules
     {
         VmPowerAction.PowerOn or VmPowerAction.Reset => VmState.Running,
         VmPowerAction.Suspend => VmState.Saved,
+        VmPowerAction.Pause => VmState.Paused,
         _ => VmState.Off,
     };
 }

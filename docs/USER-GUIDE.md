@@ -96,6 +96,8 @@ The console bar has these controls:
 |---|---|
 | Summary | Shows the summary page. On the summary page, click "Show the console" to go back. |
 | Ctrl+Alt+Del | Sends Ctrl+Alt+Del to the virtual machine. |
+| Type clipboard | Types the text of the clipboard in the virtual machine, as keystrokes. |
+| Basic session / Enhanced session | Switches the tab between a basic session and an enhanced session. |
 | Real size / Fit to window | Shows the display at its real size, or scales it to fit the tab. |
 | Full screen | Shows the console on the full screen. To go back, click the restore button on the bar at the top of the screen, or push Ctrl+Alt+Break. |
 | Reconnect | Connects the console again. This control shows only when the console is disconnected. |
@@ -112,6 +114,8 @@ The console bar also has these controls. For the details, see [Unity mode and mu
 | Unity | Shows the programs of the guest as separate windows on the host desktop (Ctrl+Shift+U). |
 
 Multiple monitors and Unity mode use an enhanced session. The guest must support enhanced sessions. Unity mode also needs the script `windows\enable-unity.ps1` of the Guest Additions in the guest.
+
+The VM menu also has Enhanced Session, Console Session Settings (resolution and local resources such as drives, printers, sound and smart cards), Send Key (for example Ctrl+Alt+F1), Type Clipboard Text and Removable Devices (insert or eject a disc image, connect or disconnect a network adapter). For the procedures, see [CONSOLE.md](CONSOLE.md).
 
 ### 4.5 Connect to a console from another computer
 
@@ -239,7 +243,7 @@ For the procedures and the limits, see [SNAPSHOTS.md](SNAPSHOTS.md).
 
 A linked clone is fast and small, but it needs the source and its snapshot. A full clone is a complete copy. For the procedure, the rules for linked clones and the limits, see [CLONE.md](CLONE.md).
 
-### 4.22 Power on, suspend or power off a virtual machine
+### 4.22 Power on, suspend, pause or power off a virtual machine
 
 Use the toolbar, the VM > Power menu, the Power submenu of the context menu or the power link on the virtual machine tab. The command applies to the virtual machine of the open tab. On the Home tab, it applies to the selected virtual machine. In the context menu, it applies to the virtual machine that you right-clicked.
 
@@ -248,6 +252,7 @@ Use the toolbar, the VM > Power menu, the Power submenu of the context menu or t
 | Power On | Green play button | Starts the virtual machine. From the suspended or paused state, it resumes the virtual machine. | Powered off, suspended or paused |
 | Shut Down Guest | - | Asks the guest operating system to shut down. The guest must have the shutdown integration service. | Powered on |
 | Suspend | Orange pause button | Saves the state of the virtual machine to disk and stops it (Hyper-V: Save). | Powered on or paused |
+| Pause (Ctrl+Shift+P) | - | Stops the processors of the virtual machine and keeps its memory in the host (Hyper-V: Pause). Use Power On to resume. | Powered on |
 | Power Off | Red stop button | Stops the virtual machine immediately (Hyper-V: Turn Off). | Powered on or paused |
 | Reset | Restart button | Restarts the virtual machine immediately (Hyper-V: Reset). | Powered on |
 
@@ -307,7 +312,11 @@ Click VM > Manage > Virtual Disk Utilities. You can mount a disk on the host to 
 
 For each setting, see [HOST-SETTINGS.md](HOST-SETTINGS.md).
 
-### 4.31 Replicate a virtual machine to a second server (Hyper-V Replica)
+### 4.31 Use the dark theme
+
+The application uses the same theme as Windows. To use the dark theme, open the Windows settings, go to Personalization > Colors and select Dark in "Choose your default app mode". The open windows change immediately. For the details, see [THEMES.md](THEMES.md).
+
+### 4.32 Replicate a virtual machine to a second server (Hyper-V Replica)
 
 Click Edit > Replica Server Settings on the server that keeps the copies, and enable it as a Replica server. Then select the virtual machine on the primary server and click VM > Manage > Replication to enable replication. The same dialog does test failover, planned failover, failover and reverse replication. For the procedures, see [REPLICATION.md](REPLICATION.md).
 

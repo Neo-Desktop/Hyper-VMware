@@ -54,6 +54,7 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.Performance.Tests", "tests\HyperVmware.Performance.Tests\HyperVmware.Performance.Tests.csproj", "{85314933-29B4-40ED-8205-C69CCD6D193E}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.Replication.Tests", "tests\HyperVmware.Replication.Tests\HyperVmware.Replication.Tests.csproj", "{7312197C-2232-4C89-978F-A6F026CB55F6}"
+EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HyperVmware.HostSettings.Tests", "tests\HyperVmware.HostSettings.Tests\HyperVmware.HostSettings.Tests.csproj", "{4E809B78-D4E8-4727-B4D5-0F02A64B6B90}"
 EndProject
 Global

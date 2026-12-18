@@ -3,7 +3,7 @@ using HyperVmware.Models;
 namespace HyperVmware.Services.Power;
 
 /// <summary>
-/// Changes the power state of virtual machines: power on, shut down, suspend, power off and reset.
+/// Changes the power state of virtual machines: power on, shut down, suspend, pause, power off and reset.
 /// </summary>
 public interface IVmPowerService
 {

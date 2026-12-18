@@ -3,10 +3,10 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:views="clr-namespace:HyperVmware.Views"
         Title="{Binding Title}" Width="520"
-        Background="{StaticResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
+        Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
     <StackPanel Margin="18">
         <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
-            <TextBlock Style="{StaticResource Icon}" Text="&#xE8AB;" FontSize="28" Foreground="{StaticResource AccentBrush}" Margin="0,0,12,0" />
+            <TextBlock Style="{StaticResource Icon}" Text="&#xE8AB;" FontSize="28" Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" />
             <StackPanel Width="420" VerticalAlignment="Center">
                 <TextBlock FontWeight="SemiBold" TextWrapping="Wrap">
                     <Run Text="{Binding VmName, Mode=OneWay}" /><Run Text=" on " /><Run Text="{Binding SourceHost, Mode=OneWay}" />
@@ -23,7 +23,7 @@
                          IsChecked="{Binding ScopeHost}" IsEnabled="{Binding HasDestinationHosts}" Margin="0,2" />
             <RadioButton Content="Change the _storage only (stay on this host)"
                          IsChecked="{Binding ScopeStorage}" Margin="0,2" />
-            <TextBlock Margin="20,2,0,0" Foreground="{StaticResource SubtleTextBrush}" TextWrapping="Wrap"
+            <TextBlock Margin="20,2,0,0" Foreground="{DynamicResource SubtleTextBrush}" TextWrapping="Wrap"
                        Text="Connect to a second Hyper-V host (File > Connect to Server) to move virtual machines between hosts."
                        Visibility="{Binding NoDestinationHosts, Converter={StaticResource BoolToVisibility}}" />
 
@@ -40,24 +40,24 @@
                             ToolTip="Browse is available only for a folder on this computer. For a remote host, type the path on the host." />
                     <TextBox x:Name="FolderBox" Text="{Binding DestinationFolder, UpdateSourceTrigger=PropertyChanged}" Padding="2" />
                 </DockPanel>
-                <TextBlock Margin="0,2,0,0" Foreground="{StaticResource SubtleTextBrush}" TextWrapping="Wrap"
+                <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource SubtleTextBrush}" TextWrapping="Wrap"
                            Text="The virtual hard disks go into the &quot;Virtual Hard Disks&quot; subfolder." />
                 <CheckBox Content="_Keep the virtual hard disks in the old location" IsChecked="{Binding KeepSourceFiles}" Margin="0,8,0,0" />
             </StackPanel>
 
             <!-- Live migration is off on a host: offer to turn it on in Hyper-V Settings. -->
-            <Border Background="{StaticResource AccentLightBrush}" BorderBrush="{StaticResource AccentBrush}" BorderThickness="1" Padding="8,6" Margin="0,10,0,0"
+            <Border Background="{DynamicResource AccentLightBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="1" Padding="8,6" Margin="0,10,0,0"
                     DataContext="{Binding LiveMigration}"
                     Visibility="{Binding HasProblem, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="_Turn On Live Migration..." Padding="10,2" Margin="8,0,0,0" VerticalAlignment="Center"
                             Command="{Binding TurnOnCommand}"
                             ToolTip="Open Hyper-V Settings on the Live Migrations page of each host. Click OK there to save the change." />
-                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="{StaticResource AccentDarkBrush}" VerticalAlignment="Center" />
+                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Foreground="{DynamicResource AccentDarkBrush}" VerticalAlignment="Center" />
                 </DockPanel>
             </Border>
 
-            <TextBlock Text="{Binding Problem}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" Margin="0,10,0,0"
+            <TextBlock Text="{Binding Problem}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" Margin="0,10,0,0"
                        Visibility="{Binding Problem, Converter={StaticResource NullToCollapsed}}" />
             <DockPanel Margin="0,12,0,0">
                 <Button DockPanel.Dock="Left" Content="_Check Compatibility" Padding="10,2" Command="{Binding CheckCommand}"

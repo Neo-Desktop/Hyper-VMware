@@ -9,8 +9,8 @@
         xmlns:m="clr-namespace:HyperVmware.Models.Settings"
         Title="{Binding Title}"
         Width="900" Height="640" MinWidth="760" MinHeight="520"
-        Background="{StaticResource FrameBrush}"
-        Foreground="{StaticResource TextBrush}"
+        Background="{DynamicResource FrameBrush}"
+        Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI" FontSize="12"
         ShowInTaskbar="False" ResizeMode="CanResizeWithGrip"
         WindowStartupLocation="CenterOwner">
@@ -25,32 +25,32 @@
 
     <DockPanel>
         <!-- Buttons and status. -->
-        <Border DockPanel.Dock="Bottom" Padding="12,10" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+        <Border DockPanel.Dock="Bottom" Padding="12,10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                     <Button x:Name="OkButton" Content="OK" Style="{StaticResource DialogButton}" IsDefault="True" Click="OnOkClick" />
                     <Button Content="Cancel" Style="{StaticResource DialogButton}" IsCancel="True" />
                     <Button Content="_Apply" Style="{StaticResource DialogButton}" Click="OnApplyClick" />
                 </StackPanel>
-                <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource SubtleTextBrush}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
             </DockPanel>
         </Border>
 
         <!-- Error banner. -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource ErrorBackBrush}" BorderBrush="{StaticResource ErrorBrush}" BorderThickness="0,0,0,1"
+        <Border DockPanel.Dock="Top" Background="{DynamicResource ErrorBackBrush}" BorderBrush="{DynamicResource ErrorBrush}" BorderThickness="0,0,0,1"
                 Padding="10,6" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
             <DockPanel>
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" Foreground="{StaticResource ErrorBrush}" Margin="0,0,8,0" VerticalAlignment="Top" />
-                <TextBlock Text="{Binding ErrorText}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" />
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" Foreground="{DynamicResource ErrorBrush}" Margin="0,0,8,0" VerticalAlignment="Top" />
+                <TextBlock Text="{Binding ErrorText}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" />
             </DockPanel>
         </Border>
 
         <!-- Note for a running virtual machine. -->
-        <Border DockPanel.Dock="Top" Background="{StaticResource AccentLightBrush}" BorderBrush="{StaticResource AccentBrush}" BorderThickness="0,0,0,1"
+        <Border DockPanel.Dock="Top" Background="{DynamicResource AccentLightBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,0,0,1"
                 Padding="10,6" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}">
             <DockPanel>
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" Foreground="{StaticResource AccentDarkBrush}" Margin="0,0,8,0" />
-                <TextBlock TextWrapping="Wrap" Foreground="{StaticResource AccentDarkBrush}"
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" Foreground="{DynamicResource AccentDarkBrush}" Margin="0,0,8,0" />
+                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource AccentDarkBrush}"
                            Text="The virtual machine is not powered off. Some settings are read-only until you power it off." />
             </DockPanel>
         </Border>
@@ -98,14 +98,14 @@
             <DockPanel Grid.Column="2" DataContext="{Binding SelectedPage}">
                 <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="20" Foreground="{StaticResource AccentBrush}" Margin="0,0,10,0" />
+                        <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="20" Foreground="{DynamicResource AccentBrush}" Margin="0,0,10,0" />
                         <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="Light" VerticalAlignment="Center" />
                     </StackPanel>
-                    <Border Background="{StaticResource ErrorBackBrush}" Padding="8,4" Margin="0,6,0,0" CornerRadius="2"
+                    <Border Background="{DynamicResource ErrorBackBrush}" Padding="8,4" Margin="0,6,0,0" CornerRadius="2"
                             Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
-                        <TextBlock Text="{Binding Error}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Error}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" />
                     </Border>
-                    <TextBlock Text="Power off the virtual machine to change these settings." Foreground="{StaticResource SubtleTextBrush}" FontStyle="Italic" Margin="0,6,0,0"
+                    <TextBlock Text="Power off the virtual machine to change these settings." Foreground="{DynamicResource SubtleTextBrush}" FontStyle="Italic" Margin="0,6,0,0"
                                Visibility="{Binding IsLocked, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
                 </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
