@@ -13,9 +13,9 @@ The "Virtual Machine Settings" dialog shows and changes the hardware and the opt
 
 | Part | Function |
 |---|---|
-| Hardware tab | Shows the devices: memory, processors, hard disks, CD/DVD drives, network adapters, SCSI controllers and serial ports. |
+| Hardware tab | Shows the devices: memory, processors, hard disks, CD/DVD drives, network adapters, SCSI controllers, serial ports, GPU partitions and PCI devices. |
 | Options tab | Shows the options: general, start/stop, snapshots, integration services, firmware and access control. |
-| Add... | Adds a hard disk (new or existing file), a CD/DVD drive, a network adapter or a SCSI controller. |
+| Add... | Adds a hard disk (new or existing file), a CD/DVD drive, a network adapter, a SCSI controller, a GPU partition (GPU-P) or a PCI device (Discrete Device Assignment). |
 | Remove | Removes the selected device. |
 | Right pane | Shows the settings of the selected item. A red text shows a value that is not correct. |
 | OK | Applies the changes and closes the dialog. |
@@ -33,6 +33,8 @@ The "Virtual Machine Settings" dialog shows and changes the hardware and the opt
 | Network Adapter | Name, virtual switch, VLAN identifier, minimum and maximum bandwidth, dynamic or static MAC address, MAC address spoofing, DHCP guard, router advertisement guard, NIC teaming, VMQ, SR-IOV and port mirroring. | All values except the MAC address. |
 | SCSI Controller | No values. You can add up to 4 controllers. You can remove a controller that has no drives. | No. |
 | Serial Port | Named pipe path, for example `\\.\pipe\com1`. | Yes. |
+| GPU Partition | Host GPU (or any GPU), and the minimum, optimal and maximum VRAM, encode, decode and compute resources. See [GPU-AND-PCI-PASSTHROUGH.md](GPU-AND-PCI-PASSTHROUGH.md). | No. |
+| PCI Device | A host PCI Express device that is dismounted from the host (Discrete Device Assignment). See [GPU-AND-PCI-PASSTHROUGH.md](GPU-AND-PCI-PASSTHROUGH.md). | No. |
 
 ### 3.1 Add a hard disk
 
@@ -53,6 +55,15 @@ When all the locations of the SCSI controllers are used, the dialog adds a new S
 
 You cannot make a disk smaller in this dialog.
 
+### 3.3 Add a GPU partition or a PCI device
+
+1. Shut down the virtual machine.
+2. Click Add... > GPU Partition (GPU-P), or Add... > PCI Device (Discrete Device Assignment).
+3. Select the GPU or the device.
+4. Click OK or Apply.
+
+The dialog also sets the stop action, the cache types and the memory-mapped I/O space that Hyper-V needs. For the procedures and the host preparation, see [GPU-AND-PCI-PASSTHROUGH.md](GPU-AND-PCI-PASSTHROUGH.md).
+
 ## 4. Options
 
 | Item | Settings | Can change while the virtual machine runs |
@@ -68,7 +79,7 @@ You cannot make a disk smaller in this dialog.
 
 1. The dialog validates all the pages. If a page has an error, the dialog shows the page and does not apply.
 2. The dialog compares the edited settings with the settings that it read. It sends only the changes.
-3. The changes are applied in this order: removed devices, options, processor and memory, key protector, security, integration services, serial ports, new controllers, new drives, changed drives, new network adapters, changed network adapters.
+3. The changes are applied in this order: removed devices, options (with the memory-mapped I/O space), processor and memory, key protector, security, integration services, serial ports, new controllers, new drives, changed drives, new network adapters, changed network adapters, GPU partitions and PCI devices.
 4. If a step fails, the steps after it are not applied. The steps before it stay applied. The dialog reads the settings again and shows the error.
 
 ## 6. Troubleshooting
@@ -78,6 +89,7 @@ You cannot make a disk smaller in this dialog.
 | "... is not in the correct state for this change (power it off first)" | The change needs a virtual machine that is off. | Shut down the virtual machine and try again. |
 | "The TPM and shielding need a key protector ..." | Hyper-V cannot turn on the TPM or shielding without a key protector. | On the Access Control page, click Add Key Protector. Then try again. For other messages, see [VM-ENCRYPTION.md](VM-ENCRYPTION.md#6-troubleshooting). |
 | "The virtual switch ... does not exist." | The switch was removed after the dialog opened. | Click Cancel and open the dialog again. |
+| "Assign the PCI device ... failed" | The device is not dismounted from the host, or a different virtual machine uses it. | See [GPU-AND-PCI-PASSTHROUGH.md](GPU-AND-PCI-PASSTHROUGH.md#5-troubleshooting). |
 | "... the file was not found" | The VHDX, VHD or ISO path is not correct on the host. | Make sure that the path is a path on the Hyper-V host, not on your computer. |
 
 ## 7. Limits

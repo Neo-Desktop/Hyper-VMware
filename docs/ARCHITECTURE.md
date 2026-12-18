@@ -204,6 +204,8 @@ The settings dialog has four layers:
 
 The WMI service uses the WMI connection of `WmiHyperVService`. The service calls the methods of `Msvm_VirtualSystemManagementService` (`ModifySystemSettings`, `ModifyResourceSettings`, `AddResourceSettings`, `RemoveResourceSettings`, `AddFeatureSettings`, `ModifyFeatureSettings`, `RemoveFeatureSettings`), `Msvm_SecurityService.ModifySecuritySettings` and `Msvm_ImageManagementService` (`CreateVirtualHardDisk`, `ResizeVirtualHardDisk`, `GetVirtualHardDiskSettingData`). It waits for each `Msvm_ConcreteJob`. The network adapter port features (VLAN, bandwidth, security, offload) use one table of `PortFeature` entries, so one code path adds, changes and removes all of them.
 
+The passthrough devices use `Msvm_GpuPartitionSettingData` (GPU-P) and `Msvm_PciExpressSettingData` (DDA). The host lists come from `Msvm_PartitionableGpu` and `Msvm_PciExpress`. A host without these classes gives empty lists. `GpuPartitionPageViewModel` and `PciDevicePageViewModel` derive from `PassthroughDevicePageViewModel`, which locks the page while the virtual machine runs. `VmSettingsBuilder.Build` calls `PassthroughRequirements.Apply`, so that the stop action, the cache types and the MMIO space agree with the devices. The code is in `WmiVmSettingsService.Passthrough.cs` and `PassthroughPages.cs`. For the user procedures, see [GPU-AND-PCI-PASSTHROUGH.md](GPU-AND-PCI-PASSTHROUGH.md).
+
 For the user procedures, see [VM-SETTINGS.md](VM-SETTINGS.md).
 
 ## 12. Encryption and shielding

@@ -11,6 +11,9 @@ public sealed class VmSettingsChangePlan
     /// <summary>True when one or more values of Msvm_VirtualSystemSettingData changed (general, automatic actions, checkpoints, firmware).</summary>
     public bool SystemChanged { get; private init; }
 
+    /// <summary>True when the memory-mapped I/O settings changed. They are values of Msvm_VirtualSystemSettingData too.</summary>
+    public bool MmioChanged { get; private init; }
+
     /// <summary>True when the processor settings changed.</summary>
     public bool ProcessorChanged { get; private init; }
 
@@ -47,17 +50,34 @@ public sealed class VmSettingsChangePlan
     /// <summary>The network adapters that exist and have changes, as pairs of the old and the new value.</summary>
     public IReadOnlyList<(NetworkAdapterSettings Old, NetworkAdapterSettings New)> ChangedAdapters { get; private init; } = Array.Empty<(NetworkAdapterSettings, NetworkAdapterSettings)>();
 
+    /// <summary>The GPU partition adapters to remove.</summary>
+    public IReadOnlyList<GpuPartitionSettings> RemovedGpuPartitions { get; private init; } = Array.Empty<GpuPartitionSettings>();
+
+    /// <summary>The GPU partition adapters to add.</summary>
+    public IReadOnlyList<GpuPartitionSettings> AddedGpuPartitions { get; private init; } = Array.Empty<GpuPartitionSettings>();
+
+    /// <summary>The GPU partition adapters that exist and have changes, as pairs of the old and the new value.</summary>
+    public IReadOnlyList<(GpuPartitionSettings Old, GpuPartitionSettings New)> ChangedGpuPartitions { get; private init; } = Array.Empty<(GpuPartitionSettings, GpuPartitionSettings)>();
+
+    /// <summary>The assigned PCI Express devices to remove from the virtual machine. They stay dismounted from the host.</summary>
+    public IReadOnlyList<AssignedDeviceSettings> RemovedAssignedDevices { get; private init; } = Array.Empty<AssignedDeviceSettings>();
+
+    /// <summary>The PCI Express devices to assign to the virtual machine.</summary>
+    public IReadOnlyList<AssignedDeviceSettings> AddedAssignedDevices { get; private init; } = Array.Empty<AssignedDeviceSettings>();
+
     /// <summary>The COM ports with a changed pipe path.</summary>
     public IReadOnlyList<ComPortSettings> ChangedComPorts { get; private init; } = Array.Empty<ComPortSettings>();
 
     /// <summary>True when the plan has no changes.</summary>
     public bool IsEmpty =>
-        !SystemChanged && !ProcessorChanged && !MemoryChanged && !SecurityChanged
+        !SystemChanged && !MmioChanged && !ProcessorChanged && !MemoryChanged && !SecurityChanged
         && ChangedIntegrationServices.Count == 0
         && RemovedControllers.Count == 0 && AddedControllers.Count == 0
         && RemovedDrives.Count == 0 && AddedDrives.Count == 0 && ChangedDrives.Count == 0
         && RemovedAdapters.Count == 0 && AddedAdapters.Count == 0 && ChangedAdapters.Count == 0
-        && ChangedComPorts.Count == 0;
+        && ChangedComPorts.Count == 0
+        && RemovedGpuPartitions.Count == 0 && AddedGpuPartitions.Count == 0 && ChangedGpuPartitions.Count == 0
+        && RemovedAssignedDevices.Count == 0 && AddedAssignedDevices.Count == 0;
 
     /// <summary>
     /// Compares two copies of the settings and makes the plan.
@@ -78,6 +98,12 @@ public sealed class VmSettingsChangePlan
         var (removedAdapters, addedAdapters, changedAdapters) = Compare(original.NetworkAdapters, edited.NetworkAdapters, n => n.Id);
         var (_, _, changedServices) = Compare(original.IntegrationServices, edited.IntegrationServices, s => s.Id);
         var (_, _, changedPorts) = Compare(original.ComPorts, edited.ComPorts, p => p.Id);
+        var (removedGpus, addedGpus, changedGpus) = Compare(original.GpuPartitions, edited.GpuPartitions, g => g.Id);
+
+        // An assignment that exists cannot change. A changed assignment is a removal and an addition.
+        var (removedDevices, addedDevices, changedDevices) = Compare(original.AssignedDevices, edited.AssignedDevices, d => d.Id);
+        removedDevices.AddRange(changedDevices.Select(p => p.Old));
+        addedDevices.AddRange(changedDevices.Select(p => p.New with { Id = DeviceIds.NewId() }));
 
         return new VmSettingsChangePlan
         {
@@ -85,6 +111,7 @@ public sealed class VmSettingsChangePlan
                 || original.AutomaticActions != edited.AutomaticActions
                 || original.Checkpoints != edited.Checkpoints
                 || !original.Firmware.Equals(edited.Firmware),
+            MmioChanged = original.Mmio != edited.Mmio,
             ProcessorChanged = original.Processor != edited.Processor,
             MemoryChanged = original.Memory != edited.Memory,
             SecurityChanged = original.Security != edited.Security,
@@ -98,6 +125,11 @@ public sealed class VmSettingsChangePlan
             AddedAdapters = addedAdapters,
             ChangedAdapters = changedAdapters,
             ChangedComPorts = changedPorts.Select(p => p.New).ToList(),
+            RemovedGpuPartitions = removedGpus,
+            AddedGpuPartitions = addedGpus,
+            ChangedGpuPartitions = changedGpus,
+            RemovedAssignedDevices = removedDevices,
+            AddedAssignedDevices = addedDevices,
         };
     }
 

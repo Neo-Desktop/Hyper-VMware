@@ -5,8 +5,13 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using HyperVmware;
 using HyperVmware.Library;
+using HyperVmware.Models;
+using HyperVmware.Models.Settings;
 using HyperVmware.Services;
+using HyperVmware.Services.Settings;
 using HyperVmware.ViewModels;
+using HyperVmware.ViewModels.Settings;
+using HyperVmware.Views.Settings;
 
 namespace Screenshot;
 
@@ -75,7 +80,51 @@ public static class Program
         Pump();
         Render(window, Path.Combine(outDir, "library-search.png"));
 
+        RenderPassthroughSettings(outDir);
         window.Close();
+    }
+
+    /// <summary>
+    /// Opens the settings dialog of a demo virtual machine that is off, adds a GPU partition and a PCI device,
+    /// and writes a PNG file for each page.
+    /// </summary>
+    /// <param name="outDir">The output folder.</param>
+    private static void RenderPassthroughSettings(string outDir)
+    {
+        var source = new DemoHyperVService();
+        Task<IReadOnlyList<VirtualMachine>> list = source.GetVirtualMachinesAsync();
+        Wait(list);
+        VirtualMachine off = list.Result.First(v => v.State == VmState.Off && v.Generation == 2);
+
+        var model = new VmSettingsDialogViewModel(new DemoVmSettingsService(source.GetVirtualMachinesAsync), off.Id, off.Name);
+        var dialog = new VmSettingsDialog(model)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = -20000,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+        };
+        dialog.Show();
+
+        // The dialog loads the settings when it shows.
+        for (int i = 0; i < 100 && model.Editor is null; i++)
+        {
+            Pump();
+        }
+
+        VmSettingsEditor editor = model.Editor ?? throw new InvalidOperationException("The demo settings did not load.");
+        var gpu = (GpuPartitionPageViewModel)editor.Add(AddableDevice.GpuPartition);
+        gpu.GpuPath = gpu.GpuChoices[^1].Value;
+        gpu.CustomResources = true;
+        gpu.UseGpuDefaults();
+        Pump();
+        Render(dialog, Path.Combine(outDir, "settings-gpu-partition.png"));
+
+        editor.Add(AddableDevice.PciDevice);
+        Pump();
+        Render(dialog, Path.Combine(outDir, "settings-pci-device.png"));
+        dialog.Close();
     }
 
     /// <summary>
