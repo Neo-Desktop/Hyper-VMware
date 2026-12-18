@@ -11,6 +11,27 @@ public sealed class DemoVmSettingsService : IVmSettingsService
 {
     private static readonly string[] Switches = { "Default Switch", "External (Intel I225-V)", "Lab Internal" };
 
+    /// <summary>A sample GPU that Hyper-V can partition.</summary>
+    private static readonly HostGpu[] Gpus =
+    {
+        new(
+            @"demo:gpu:PCI\VEN_10DE&DEV_27B8",
+            "NVIDIA L4",
+            4,
+            new GpuPartitionResources(
+                new GpuResourceRange(1_000_000_000, 5_000_000_000, 5_000_000_000),
+                new GpuResourceRange(0, 1, 1),
+                new GpuResourceRange(0, 1, 1),
+                new GpuResourceRange(1_000_000_000, 5_000_000_000, 5_000_000_000))),
+    };
+
+    /// <summary>Sample host devices that are dismounted, so that they can be assigned.</summary>
+    private static readonly HostPciDevice[] PciDevices =
+    {
+        new("demo:pci:nvme", "Samsung SSD 990 PRO", "PCIROOT(0)#PCI(0100)#PCI(0000)", @"PCI\VEN_144D&DEV_A80C\4&1A2B3C4D&0&0008"),
+        new("demo:pci:gpu", "NVIDIA RTX A2000", "PCIROOT(0)#PCI(0300)#PCI(0000)", @"PCI\VEN_10DE&DEV_2531\4&2B3C4D5E&0&0018"),
+    };
+
     private readonly object _lock = new();
     private readonly Dictionary<string, VmHardwareSettings> _store = new(StringComparer.OrdinalIgnoreCase);
     private readonly Func<CancellationToken, Task<IReadOnlyList<VirtualMachine>>> _source;
@@ -134,6 +155,14 @@ public sealed class DemoVmSettingsService : IVmSettingsService
                 ConnectionId = n.ConnectionId ?? $"demo:{Interlocked.Increment(ref _nextId)}",
                 MacAddress = n.MacAddress.Length == 0 ? $"00155D01{_nextId:X4}" : n.MacAddress,
             }).ToList(),
+
+            // The host fills the resources of a new partition from the GPU, as Hyper-V does.
+            GpuPartitions = edited.GpuPartitions.Select(g => g with
+            {
+                Id = Fix(g.Id),
+                Resources = g.Resources ?? (Gpus.FirstOrDefault(h => h.Path == g.GpuPath) ?? Gpus[0]).Defaults,
+            }).ToList(),
+            AssignedDevices = edited.AssignedDevices.Select(d => d with { Id = Fix(d.Id) }).ToList(),
         };
     }
 
@@ -214,6 +243,8 @@ public sealed class DemoVmSettingsService : IVmSettingsService
                 new ComPortSettings(Id("com1"), 1, string.Empty),
                 new ComPortSettings(Id("com2"), 2, string.Empty),
             },
+            AvailableGpus = Gpus,
+            AvailablePciDevices = PciDevices,
         };
     }
 

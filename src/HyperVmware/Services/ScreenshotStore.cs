@@ -47,6 +47,22 @@ public sealed class ScreenshotStore
     }
 
     /// <summary>
+    /// Writes a bitmap to a PNG file. An old file with the same path is replaced.
+    /// The suspend screenshots and the VM > Capture Screen command use this method.
+    /// </summary>
+    /// <param name="bitmap">The bitmap.</param>
+    /// <param name="path">The full path of the file.</param>
+    /// <exception cref="IOException">The file cannot be written.</exception>
+    /// <exception cref="UnauthorizedAccessException">The user cannot write to the folder.</exception>
+    public static void WritePng(BitmapSource bitmap, string path)
+    {
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(bitmap));
+        using FileStream file = File.Create(path);
+        encoder.Save(file);
+    }
+
+    /// <summary>
     /// Writes a screenshot to the disk. An old file for the same virtual machine is replaced.
     /// Errors are ignored, because the screenshot is not necessary to use the application.
     /// </summary>
@@ -59,10 +75,7 @@ public sealed class ScreenshotStore
         {
             string path = PathFor(host, vmId);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(bitmap));
-            using FileStream file = File.Create(path);
-            encoder.Save(file);
+            WritePng(bitmap, path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

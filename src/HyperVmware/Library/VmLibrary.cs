@@ -241,6 +241,22 @@ public sealed partial class VmLibrary
     }
 
     /// <summary>
+    /// Removes the folder and the tags of a virtual machine, for example after the virtual machine was deleted.
+    /// </summary>
+    /// <param name="vmId">The virtual machine GUID.</param>
+    /// <returns>True when the library had data for the virtual machine.</returns>
+    public bool ForgetVm(string vmId)
+    {
+        if (!_entries.Remove(vmId))
+        {
+            return false;
+        }
+
+        OnChanged();
+        return true;
+    }
+
+    /// <summary>
     /// Gives the tags of a virtual machine.
     /// </summary>
     /// <param name="vmId">The virtual machine GUID.</param>
