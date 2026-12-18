@@ -12,6 +12,7 @@ on:
     paths:
       - src/HyperVmware/Services/HostConnection.cs
       - src/HyperVmware/Services/Hosts/**
+      - src/HyperVmware/Services/AtomicFile.cs
       - src/HyperVmware/ViewModels/CollectionMerger.cs
       - tests/HyperVmware.Hosts.Tests/**
       - .github/workflows/hosts-tests.yml

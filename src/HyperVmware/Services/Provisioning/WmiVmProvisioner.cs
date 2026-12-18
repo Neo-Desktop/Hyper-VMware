@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Management;
 using System.Runtime.Versioning;
@@ -211,26 +212,44 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
             string configuration = settings.Path.Path;
 
             // Generation 2 has no controller after DefineSystem. Generation 1 has two IDE controllers.
-            string diskController;
+            // The disks are attached first, so that the boot disk is also first in the default boot order.
+            IReadOnlyList<string> disks = plan.DiskPaths;
             string dvdController;
             string[] dvdAddresses;
             if (plan.Generation == 2)
             {
                 using ManagementObject scsi = WmiHost.GetDefaultSettings(Scope, ScsiControllerType);
-                diskController = Add(configuration, scsi, cancellationToken);
-                dvdController = diskController;
-                dvdAddresses = new[] { "1", "2" };
+                string controller = Add(configuration, scsi, cancellationToken);
+                for (int i = 0; i < disks.Count; i++)
+                {
+                    AttachDisk(configuration, controller, i.ToString(CultureInfo.InvariantCulture), disks[i], cancellationToken);
+                }
+
+                dvdController = controller;
+                dvdAddresses = new[] { disks.Count.ToString(CultureInfo.InvariantCulture), (disks.Count + 1).ToString(CultureInfo.InvariantCulture) };
             }
             else
             {
-                diskController = IdeController(settings, "0");
+                // A generation 1 virtual machine starts only from IDE. The boot disk is IDE 0:0.
+                string ide0 = IdeController(settings, "0");
+                for (int i = 0; i < Math.Min(2, disks.Count); i++)
+                {
+                    AttachDisk(configuration, ide0, i.ToString(CultureInfo.InvariantCulture), disks[i], cancellationToken);
+                }
+
+                if (disks.Count > 2)
+                {
+                    using ManagementObject scsi = WmiHost.GetDefaultSettings(Scope, ScsiControllerType);
+                    string controller = Add(configuration, scsi, cancellationToken);
+                    for (int i = 2; i < disks.Count; i++)
+                    {
+                        AttachDisk(configuration, controller, (i - 2).ToString(CultureInfo.InvariantCulture), disks[i], cancellationToken);
+                    }
+                }
+
                 dvdController = IdeController(settings, "1");
                 dvdAddresses = new[] { "0", "1" };
             }
-
-            // The disk is attached first, so that it is also first in the default boot order.
-            string diskDrive = AddDrive(configuration, DiskDriveType, diskController, "0", cancellationToken);
-            AddMedia(configuration, HardDiskType, diskDrive, plan.DiskPath, cancellationToken);
 
             string dvdDrive = AddDrive(configuration, DvdDriveType, dvdController, dvdAddresses[0], cancellationToken);
             if (plan.InstallerIsoPath is { } iso)
@@ -243,24 +262,35 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
                 string answerDrive = AddDrive(configuration, DvdDriveType, dvdController, dvdAddresses[1], cancellationToken);
                 AddMedia(configuration, DvdDiskType, answerDrive, answerIsoPath, cancellationToken);
             }
-        }, "attach the disk and the DVD drives", cancellationToken);
+        }, "attach the disks and the DVD drives", cancellationToken);
     }
 
     /// <inheritdoc />
-    protected override Task ConnectNetworkAsync(string vmId, string switchName, CancellationToken cancellationToken)
+    protected override Task ConnectNetworkAsync(string vmId, PlannedNetworkAdapter adapter, CancellationToken cancellationToken)
     {
         return Run(() =>
         {
-            using ManagementObject virtualSwitch = WmiSession.First(Scope, $"SELECT * FROM Msvm_VirtualEthernetSwitch WHERE ElementName = {Literal(switchName)}")
-                ?? throw new ProvisioningException($"The host has no virtual switch with the name \"{switchName}\".");
+            using ManagementObject? virtualSwitch = adapter.SwitchName is { } switchName
+                ? WmiSession.First(Scope, $"SELECT * FROM Msvm_VirtualEthernetSwitch WHERE ElementName = {Literal(switchName)}")
+                    ?? throw new ProvisioningException($"The host has no virtual switch with the name \"{switchName}\".")
+                : null;
             using ManagementObject settings = SystemSettings(vmId);
             string configuration = settings.Path.Path;
 
             using ManagementObject port = WmiHost.GetDefaultSettings(Scope, EthernetPortType);
-            port["ElementName"] = "Network Adapter";
+            port["ElementName"] = adapter.Name;
             port["VirtualSystemIdentifiers"] = new[] { "{" + Guid.NewGuid().ToString().ToUpperInvariant() + "}" };
-            port["StaticMacAddress"] = false;
+            port["StaticMacAddress"] = adapter.StaticMacAddress is not null;
+            if (adapter.StaticMacAddress is { } mac)
+            {
+                port["Address"] = mac;
+            }
+
             string portPath = Add(configuration, port, cancellationToken);
+            if (virtualSwitch is null)
+            {
+                return;
+            }
 
             using ManagementObject connection = WmiHost.GetDefaultSettings(Scope, EthernetConnectionType);
             connection["Parent"] = portPath;
@@ -287,8 +317,9 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
                     return;
                 }
 
+                int dvdLocation = plan.DiskPaths.Count;
                 settings["BootSourceOrder"] = order
-                    .Select((path, index) => (Path: path, Rank: BootRank(path), Index: index))
+                    .Select((path, index) => (Path: path, Rank: BootRank(path, dvdLocation), Index: index))
                     .OrderBy(e => e.Rank)
                     .ThenBy(e => e.Index)
                     .Select(e => e.Path)
@@ -330,12 +361,13 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
     }
 
     /// <summary>
-    /// Gives the rank of a boot entry: the disk (SCSI location 0) first, then the installer DVD (location 1),
+    /// Gives the rank of a boot entry: the boot disk (SCSI location 0) first, then the installer DVD,
     /// then the network, then the other entries.
     /// </summary>
     /// <param name="bootSourcePath">The WMI path of the Msvm_BootSourceSettingData.</param>
+    /// <param name="dvdLocation">The SCSI location of the installer DVD: the number of disks.</param>
     /// <returns>The rank. A lower rank boots first.</returns>
-    private int BootRank(string bootSourcePath)
+    private int BootRank(string bootSourcePath, int dvdLocation)
     {
         using var source = new ManagementObject(Scope, new ManagementPath(bootSourcePath), null);
         source.Get();
@@ -343,7 +375,8 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
         Match match = ScsiLocation.Match(device);
         if (match.Success)
         {
-            return match.Groups[1].Value switch { "0" => 0, "1" => 1, _ => 3 };
+            int location = int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture);
+            return location == 0 ? 0 : location == dvdLocation ? 1 : 3;
         }
 
         // BootSourceType 2 is a network boot.
@@ -386,6 +419,20 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
 
             Thread.Sleep(500);
         }
+    }
+
+    /// <summary>
+    /// Adds a hard disk drive to a controller and inserts a virtual hard disk file.
+    /// </summary>
+    /// <param name="configuration">The WMI path of the virtual machine settings.</param>
+    /// <param name="controller">The WMI path of the controller.</param>
+    /// <param name="address">The location on the controller.</param>
+    /// <param name="path">The disk file on the host.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    private void AttachDisk(string configuration, string controller, string address, string path, CancellationToken cancellationToken)
+    {
+        string drive = AddDrive(configuration, DiskDriveType, controller, address, cancellationToken);
+        AddMedia(configuration, HardDiskType, drive, path, cancellationToken);
     }
 
     /// <summary>

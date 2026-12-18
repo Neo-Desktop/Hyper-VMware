@@ -1,23 +1,19 @@
 using HyperVmware.Models.Settings;
-using HyperVmware.Services;
 using HyperVmware.Services.Settings;
 
 namespace HyperVmware.ViewModels.Settings;
 
 /// <summary>
-/// The view model of the "Virtual Machine Settings" dialog. It loads the settings, holds the editor,
-/// and applies the changes through an <see cref="IVmSettingsService"/>.
+/// The view model of the "Virtual Machine Settings" dialog. It holds the editor and adds and removes devices.
+/// <see cref="SettingsDialogViewModelBase{TSettings}"/> reads and applies the settings through an <see cref="IVmSettingsService"/>.
 /// </summary>
-public sealed class VmSettingsDialogViewModel : ObservableObject
+public sealed class VmSettingsDialogViewModel : SettingsDialogViewModelBase<VmHardwareSettings>
 {
     private readonly IVmSettingsService _service;
     private VmSettingsEditor? _editor;
-    private bool _isBusy;
-    private string? _errorText;
-    private string _statusText = string.Empty;
 
     /// <summary>
-    /// Makes the view model. Call <see cref="LoadAsync"/> to read the settings.
+    /// Makes the view model. Call <see cref="SettingsDialogViewModelBase{TSettings}.LoadAsync"/> to read the settings.
     /// </summary>
     /// <param name="service">The settings service of the connected host.</param>
     /// <param name="vmId">The virtual machine GUID.</param>
@@ -68,136 +64,62 @@ public sealed class VmSettingsDialogViewModel : ObservableObject
     /// <summary>True when the virtual machine runs. The dialog then shows a note that some settings are read-only.</summary>
     public bool IsRunning => Editor?.IsRunning == true;
 
-    /// <summary>True while the dialog reads or applies the settings.</summary>
-    public bool IsBusy
-    {
-        get => _isBusy;
-        private set
-        {
-            if (SetProperty(ref _isBusy, value))
-            {
-                RaiseCommandChecks();
-            }
-        }
-    }
-
-    /// <summary>The last error. Null when there is no error.</summary>
-    public string? ErrorText
-    {
-        get => _errorText;
-        private set
-        {
-            if (SetProperty(ref _errorText, value))
-            {
-                OnPropertyChanged(nameof(HasError));
-            }
-        }
-    }
-
-    /// <summary>True when <see cref="ErrorText"/> has a value.</summary>
-    public bool HasError => _errorText is not null;
-
-    /// <summary>A short status text, for example "Applying changes...".</summary>
-    public string StatusText
-    {
-        get => _statusText;
-        private set => SetProperty(ref _statusText, value);
-    }
-
     /// <summary>Adds the device type in the command parameter (an <see cref="AddableDevice"/> value).</summary>
     public DelegateCommand AddCommand { get; }
 
     /// <summary>Removes the selected device.</summary>
     public DelegateCommand RemoveCommand { get; }
 
-    /// <summary>
-    /// Reads the settings from the host and makes a new editor. Changes that were not applied are lost.
-    /// </summary>
-    /// <param name="cancellationToken">Token to stop the operation.</param>
-    /// <returns>True when the settings loaded.</returns>
-    public async Task<bool> LoadAsync(CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    protected override string? SelectedPageTitle => Editor?.SelectedPage?.Title;
+
+    /// <inheritdoc />
+    protected override Task<VmHardwareSettings> ReadAsync(CancellationToken cancellationToken) =>
+        _service.GetSettingsAsync(VmId, cancellationToken);
+
+    /// <inheritdoc />
+    protected override void OnLoaded(VmHardwareSettings settings)
     {
-        IsBusy = true;
-        StatusText = "Reading the settings...";
-        try
+        Editor = new VmSettingsEditor(settings);
+        VmName = settings.General.Name;
+        OnPropertyChanged(nameof(VmName));
+        OnPropertyChanged(nameof(Title));
+    }
+
+    /// <inheritdoc />
+    protected override IReadOnlyList<string> ValidatePages() => Editor?.Validate() ?? Array.Empty<string>();
+
+    /// <inheritdoc />
+    protected override void SelectFirstError()
+    {
+        if (Editor is { } editor)
         {
-            VmHardwareSettings settings = await _service.GetSettingsAsync(VmId, cancellationToken);
-            Editor = new VmSettingsEditor(settings);
-            VmName = settings.General.Name;
-            OnPropertyChanged(nameof(VmName));
-            OnPropertyChanged(nameof(Title));
-            return true;
-        }
-        catch (HyperVServiceException ex)
-        {
-            ErrorText = ex.Message;
-            return false;
-        }
-        finally
-        {
-            StatusText = string.Empty;
-            IsBusy = false;
+            editor.SelectedPage = editor.AllPages.First(p => p.HasError);
         }
     }
 
-    /// <summary>
-    /// Validates all the pages and sends the changes to the host. After a success, the method reads the settings again.
-    /// After a failure, the method also reads the settings again, because some steps can be applied. The error stays visible.
-    /// </summary>
-    /// <param name="cancellationToken">Token to stop the operation.</param>
-    /// <returns>True when all the changes were applied (or there were no changes).</returns>
-    public async Task<bool> ApplyAsync(CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    protected override VmHardwareSettings BuildEdited() => Editor!.Build();
+
+    /// <inheritdoc />
+    protected override bool HasChanges(VmHardwareSettings original, VmHardwareSettings edited) =>
+        !VmSettingsChangePlan.Create(original, edited).IsEmpty;
+
+    /// <inheritdoc />
+    protected override Task WriteAsync(VmHardwareSettings original, VmHardwareSettings edited, CancellationToken cancellationToken) =>
+        _service.ApplyAsync(original, edited, cancellationToken);
+
+    /// <inheritdoc />
+    protected override void SelectPage(string title)
     {
-        if (Editor is not { } editor || IsBusy)
-        {
-            return false;
-        }
-
-        IReadOnlyList<string> errors = editor.Validate();
-        if (errors.Count > 0)
-        {
-            ErrorText = string.Join(Environment.NewLine, errors);
-            editor.SelectedPage = editor.AllPages.First(p => p.HasError);
-            return false;
-        }
-
-        VmHardwareSettings edited = editor.Build();
-        if (VmSettingsChangePlan.Create(editor.Original, edited).IsEmpty)
-        {
-            ErrorText = null;
-            return true;
-        }
-
-        IsBusy = true;
-        StatusText = "Applying the changes...";
-        ErrorText = null;
-        bool ok;
-        try
-        {
-            await _service.ApplyAsync(editor.Original, edited, cancellationToken);
-            ok = true;
-        }
-        catch (HyperVServiceException ex)
-        {
-            ErrorText = ex.Message + Environment.NewLine + "The changes before this step were applied. The dialog shows the settings as they are now.";
-            ok = false;
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-
-        string? error = ErrorText;
-        string selected = editor.SelectedPage?.Title ?? string.Empty;
-        await LoadAsync(cancellationToken);
-        ErrorText ??= error;
         if (Editor is { } reloaded)
         {
-            reloaded.SelectedPage = reloaded.AllPages.FirstOrDefault(p => p.Title == selected) ?? reloaded.SelectedPage;
+            reloaded.SelectedPage = reloaded.AllPages.FirstOrDefault(p => p.Title == title) ?? reloaded.SelectedPage;
         }
-
-        return ok && ErrorText is null;
     }
+
+    /// <inheritdoc />
+    protected override void OnBusyChanged() => RaiseCommandChecks();
 
     /// <summary>
     /// Adds a device.

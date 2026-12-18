@@ -13,6 +13,12 @@ public sealed class LibraryFolder
 
     /// <summary>The identifier of the parent folder. Null when the folder is at the top level, below the host.</summary>
     public string? ParentId { get; set; }
+
+    /// <summary>
+    /// The team settings of the folder, or null when the folder is not a team. A team powers on and
+    /// powers off all its virtual machines together, as a team in VMware Workstation.
+    /// </summary>
+    public LibraryTeam? Team { get; set; }
 }
 
 /// <summary>

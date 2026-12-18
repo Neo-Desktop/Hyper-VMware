@@ -1,0 +1,90 @@
+<!--
+  The "Hyper-V Settings" dialog of one host, with a look like the Virtual Machine Settings dialog:
+  a list of settings on the left and the page of the selected setting on the right.
+-->
+<Window x:Class="HyperVmware.Views.Settings.HostSettingsDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:HyperVmware.Views.Settings"
+        Title="{Binding Title}"
+        Width="860" Height="620" MinWidth="720" MinHeight="480"
+        Background="{StaticResource FrameBrush}"
+        Foreground="{StaticResource TextBrush}"
+        FontFamily="Segoe UI" FontSize="12"
+        ShowInTaskbar="False" ResizeMode="CanResizeWithGrip"
+        WindowStartupLocation="CenterOwner">
+
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <views:SettingsPageTemplates />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- Buttons and status. -->
+        <Border DockPanel.Dock="Bottom" Padding="12,10" BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0">
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button Content="OK" Style="{StaticResource DialogButton}" IsDefault="True" Click="OnOkClick" />
+                    <Button Content="Cancel" Style="{StaticResource DialogButton}" IsCancel="True" />
+                    <Button Content="_Apply" Style="{StaticResource DialogButton}" Click="OnApplyClick" />
+                </StackPanel>
+                <TextBlock Text="{Binding StatusText}" Foreground="{StaticResource SubtleTextBrush}" VerticalAlignment="Center" />
+            </DockPanel>
+        </Border>
+
+        <!-- Error banner. -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource ErrorBackBrush}" BorderBrush="{StaticResource ErrorBrush}" BorderThickness="0,0,0,1"
+                Padding="10,6" Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE783;" Foreground="{StaticResource ErrorBrush}" Margin="0,0,8,0" VerticalAlignment="Top" />
+                <TextBlock Text="{Binding ErrorText}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" />
+            </DockPanel>
+        </Border>
+
+        <!-- Note: what the dialog changed for the Migrate dialog, or what to do after a change. -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource AccentLightBrush}" BorderBrush="{StaticResource AccentBrush}" BorderThickness="0,0,0,1"
+                Padding="10,6" Visibility="{Binding HasNote, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" Foreground="{StaticResource AccentDarkBrush}" Margin="0,0,8,0" />
+                <TextBlock Text="{Binding NoteText}" TextWrapping="Wrap" Foreground="{StaticResource AccentDarkBrush}" />
+            </DockPanel>
+        </Border>
+
+        <Grid Margin="12,12,12,8" IsEnabled="{Binding IsBusy, Converter={StaticResource InverseBool}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="320" />
+                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left: the settings of the host. -->
+            <DockPanel Grid.Column="0">
+                <TextBlock DockPanel.Dock="Top" Margin="0,0,0,6" FontWeight="SemiBold">
+                    <Run Text="Server: " /><Run Text="{Binding HostName, Mode=OneWay}" />
+                </TextBlock>
+                <ListView x:Name="SettingsList" Style="{StaticResource DeviceList}" View="{StaticResource DeviceColumns}" ItemsSource="{Binding Pages}"
+                          SelectedItem="{Binding SelectedPage}" />
+            </DockPanel>
+
+            <!-- Right: the page of the selected setting. -->
+            <DockPanel Grid.Column="2" DataContext="{Binding SelectedPage}">
+                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" FontSize="20" Foreground="{StaticResource AccentBrush}" Margin="0,0,10,0" />
+                        <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="Light" VerticalAlignment="Center" />
+                    </StackPanel>
+                    <Border Background="{StaticResource ErrorBackBrush}" Padding="8,4" Margin="0,6,0,0" CornerRadius="2"
+                            Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                        <TextBlock Text="{Binding Error}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" />
+                    </Border>
+                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
+                    <ContentControl Content="{Binding}" IsEnabled="{Binding IsEditable, FallbackValue=False}" Focusable="False" />
+                </ScrollViewer>
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>

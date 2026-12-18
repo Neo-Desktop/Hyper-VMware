@@ -178,6 +178,7 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
                 Controllers = controllers.Select(c => c.Settings).ToList(),
                 Drives = drives,
                 NetworkAdapters = adapters,
+                Floppy = BuildFloppy(parts),
                 ComPorts = parts.ComPorts.OrderBy(p => p.Number).ToList(),
                 Mmio = new MmioSettings(
                     ReadBool(vssd, "GuestControlledCacheTypes"),
@@ -396,7 +397,7 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
             cancellationToken.ThrowIfCancellationRequested();
             if (!controllerByPath.TryGetValue(RelativePath(ReadString(drive, "Parent")), out StorageControllerSettings? controller))
             {
-                // A drive on a controller that the dialog does not show, for example a floppy drive.
+                // A drive on a controller that the dialog does not show as a controller.
                 continue;
             }
 
@@ -417,6 +418,25 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
             .OrderBy(r => r.Controller.Kind).ThenBy(r => r.Controller.Number).ThenBy(r => r.Drive.Location)
             .Select(r => r.Drive)
             .ToList();
+    }
+
+    /// <summary>
+    /// Makes the floppy drive settings from the diskette drive object and its media.
+    /// </summary>
+    /// <param name="parts">The device objects.</param>
+    /// <returns>The floppy drive, or null when the virtual machine has no floppy drive (generation 2).</returns>
+    private static FloppyDriveSettings? BuildFloppy(DeviceParts parts)
+    {
+        if (parts.FloppyDrive is not { } drive)
+        {
+            return null;
+        }
+
+        string drivePath = drive.Path.RelativePath;
+        ManagementObject? media = parts.Media.FirstOrDefault(m =>
+            ReadString(m, "ResourceSubType") == FloppyMediaType
+            && string.Equals(RelativePath(ReadString(m, "Parent")), drivePath, StringComparison.OrdinalIgnoreCase));
+        return new FloppyDriveSettings(drive.Path.Path, media?.Path.Path, media is null ? string.Empty : ReadFirst(media, "HostResource"));
     }
 
     /// <summary>
@@ -552,6 +572,9 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
         /// <summary>The COM ports.</summary>
         public List<ComPortSettings> ComPorts { get; } = new();
 
+        /// <summary>The diskette (floppy) drive. Null when the virtual machine has none.</summary>
+        public ManagementObject? FloppyDrive { get; private set; }
+
         /// <summary>The GPU partition adapters.</summary>
         public List<ManagementObject> GpuPartitions { get; } = new();
 
@@ -590,7 +613,7 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
                     Connections[RelativePath(ReadString(item, "Parent"))] = Keep(item);
                     return;
                 case "Msvm_StorageAllocationSettingData":
-                    if (ReadString(item, "ResourceSubType") is HardDiskMediaType or DvdMediaType)
+                    if (ReadString(item, "ResourceSubType") is HardDiskMediaType or DvdMediaType or FloppyMediaType)
                     {
                         Media.Add(Keep(item));
                         return;
@@ -622,6 +645,9 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
                             return;
                         case DvdDriveType:
                             Drives.Add((Keep(item), DriveKind.Dvd));
+                            return;
+                        case FloppyDriveType when FloppyDrive is null:
+                            FloppyDrive = Keep(item);
                             return;
                     }
 

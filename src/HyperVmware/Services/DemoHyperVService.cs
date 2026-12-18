@@ -19,6 +19,15 @@ public sealed class DemoHyperVService : IHyperVService
     /// <summary>The power states that the demo power service set, by GUID. They replace the sample states.</summary>
     private static readonly Dictionary<string, VmState> States = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The virtual machines that the demo migration service moved, by GUID, with the key of their new host.</summary>
+    private static readonly Dictionary<string, (string HostKey, VirtualMachine Machine)> Relocated = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The names that the demo rename service set, by GUID. They replace the sample names.</summary>
+    private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The GUIDs of the virtual machines that the demo delete service removed.</summary>
+    private static readonly HashSet<string> Removed = new(StringComparer.OrdinalIgnoreCase);
+
     private static readonly DateTime Started = DateTime.UtcNow;
     private readonly HostConnection _connection;
 
@@ -41,10 +50,15 @@ public sealed class DemoHyperVService : IHyperVService
         {
             Added[machine.Id] = machine;
         }
+
+        lock (States)
+        {
+            Removed.Remove(machine.Id);
+        }
     }
 
     /// <summary>
-    /// Removes a virtual machine that <see cref="AddMachine"/> added.
+    /// Removes a virtual machine from the demo list: one that <see cref="AddMachine"/> added, or a sample.
     /// </summary>
     /// <param name="id">The GUID.</param>
     public static void RemoveMachine(string id)
@@ -52,6 +66,24 @@ public sealed class DemoHyperVService : IHyperVService
         lock (Added)
         {
             Added.Remove(id);
+        }
+
+        lock (States)
+        {
+            Removed.Add(id);
+        }
+    }
+
+    /// <summary>
+    /// Gives a new name to a virtual machine of the demo list, so that the next read gives the new name.
+    /// </summary>
+    /// <param name="id">The GUID.</param>
+    /// <param name="name">The new name.</param>
+    public static void RenameMachine(string id, string name)
+    {
+        lock (States)
+        {
+            Names[id] = name;
         }
     }
 
@@ -69,23 +101,65 @@ public sealed class DemoHyperVService : IHyperVService
     }
 
     /// <summary>
-    /// Applies the power states that <see cref="SetState"/> set. A virtual machine that is not running has no uptime.
+    /// Moves a sample virtual machine to a different demo host, so that the next read of each host shows the move.
+    /// </summary>
+    /// <param name="machine">The virtual machine, as the old host gave it.</param>
+    /// <param name="destinationHost">The name of the new host.</param>
+    public static void Relocate(VirtualMachine machine, string destinationHost)
+    {
+        lock (Relocated)
+        {
+            Relocated[machine.Id] = (HostConnection.KeyOf(destinationHost), machine);
+        }
+    }
+
+    /// <summary>
+    /// Applies the moves that <see cref="Relocate"/> made: removes the virtual machines that moved away from this host,
+    /// and adds the virtual machines that moved to this host.
+    /// </summary>
+    /// <param name="machines">The sample virtual machines of this host.</param>
+    /// <returns>The virtual machines that are on this host now, sorted by name.</returns>
+    private IReadOnlyList<VirtualMachine> WithRelocations(IReadOnlyList<VirtualMachine> machines)
+    {
+        lock (Relocated)
+        {
+            if (Relocated.Count == 0)
+            {
+                return machines;
+            }
+
+            string key = _connection.Key;
+            var ids = new HashSet<string>(machines.Select(m => m.Id), StringComparer.OrdinalIgnoreCase);
+            return machines
+                .Where(m => !Relocated.TryGetValue(m.Id, out var moved) || moved.HostKey == key)
+                .Concat(Relocated.Values.Where(r => r.HostKey == key && !ids.Contains(r.Machine.Id)).Select(r => r.Machine))
+                .OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase)
+                .ToList();
+        }
+    }
+
+    /// <summary>
+    /// Applies the changes of the demo services: the power states that <see cref="SetState"/> set,
+    /// the names that <see cref="RenameMachine"/> set and the removals of <see cref="RemoveMachine"/>.
+    /// A virtual machine that is not running has no uptime.
     /// </summary>
     /// <param name="machines">The sample virtual machines.</param>
-    /// <returns>The virtual machines with their current power states.</returns>
+    /// <returns>The virtual machines with their current states and names.</returns>
     private static IReadOnlyList<VirtualMachine> WithStates(IReadOnlyList<VirtualMachine> machines)
     {
         lock (States)
         {
-            if (States.Count == 0)
+            if (States.Count == 0 && Names.Count == 0 && Removed.Count == 0)
             {
                 return machines;
             }
 
             return machines
+                .Where(m => !Removed.Contains(m.Id))
                 .Select(m => States.TryGetValue(m.Id, out VmState state) && state != m.State
                     ? m with { State = state, Uptime = TimeSpan.Zero }
                     : m)
+                .Select(m => Names.TryGetValue(m.Id, out string? name) ? m with { Name = name } : m)
                 .ToList();
         }
     }
@@ -115,7 +189,7 @@ public sealed class DemoHyperVService : IHyperVService
         TimeSpan elapsed = DateTime.UtcNow - Started;
         if (!_connection.IsLocal)
         {
-            return Task.FromResult(WithReplication(WithStates(RemoteSamples(HostDisplayName, elapsed))));
+            return Task.FromResult(WithReplication(WithStates(WithRelocations(RemoteSamples(HostDisplayName, elapsed)))));
         }
 
         IReadOnlyList<VirtualMachine> list = new[]
@@ -137,7 +211,7 @@ public sealed class DemoHyperVService : IHyperVService
             }
         }
 
-        return Task.FromResult(WithReplication(WithStates(list)));
+        return Task.FromResult(WithReplication(WithStates(WithRelocations(list))));
     }
 
     /// <summary>

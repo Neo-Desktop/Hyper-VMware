@@ -30,6 +30,7 @@
     <Compile Include="$(AppSource)Services\Power\IVmPowerService.cs" LinkBase="App\Services\Power" />
     <Compile Include="$(AppSource)Services\ServiceGuard.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Services\IHyperVService.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\HyperVServiceException.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Services\HostConnection.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Services\DemoHyperVService.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)ViewModels\ObservableObject.cs" LinkBase="App\ViewModels" />

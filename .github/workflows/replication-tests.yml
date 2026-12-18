@@ -22,6 +22,7 @@ on:
       - src/HyperVmware/Services/Power/IVmPowerService.cs
       - src/HyperVmware/Services/ServiceGuard.cs
       - src/HyperVmware/Services/IHyperVService.cs
+      - src/HyperVmware/Services/HyperVServiceException.cs
       - src/HyperVmware/Services/HostConnection.cs
       - src/HyperVmware/Services/DemoHyperVService.cs
       - src/HyperVmware/ViewModels/ObservableObject.cs

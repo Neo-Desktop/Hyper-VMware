@@ -15,6 +15,8 @@ public sealed partial class WmiVmSettingsService
     private const string DvdDriveType = "Microsoft:Hyper-V:Synthetic DVD Drive";
     private const string HardDiskMediaType = "Microsoft:Hyper-V:Virtual Hard Disk";
     private const string DvdMediaType = "Microsoft:Hyper-V:Virtual CD/DVD Disk";
+    private const string FloppyDriveType = "Microsoft:Hyper-V:Synthetic Diskette Drive";
+    private const string FloppyMediaType = "Microsoft:Hyper-V:Virtual Floppy Disk";
     private const string SyntheticPortType = "Microsoft:Hyper-V:Synthetic Ethernet Port";
     private const string EmulatedPortType = "Microsoft:Hyper-V:Emulated Ethernet Port";
     private const string ConnectionType = "Microsoft:Hyper-V:Ethernet Connection";
@@ -170,6 +172,7 @@ public sealed partial class WmiVmSettingsService
             AddControllers(service);
             AddDrives(service);
             ChangeDrives(service);
+            ChangeFloppy(service);
             AddAdapters(service);
             ChangeAdapters(service);
             ApplyPassthrough(service);
@@ -387,7 +390,7 @@ public sealed partial class WmiVmSettingsService
 
                 if (drive.MediaPath.Length > 0)
                 {
-                    AddMedia(service, drive.Kind, drivePath, drive.MediaPath);
+                    AddMedia(service, Media.Of(drive.Kind), drivePath, drive.MediaPath);
                 }
             }
         }
@@ -400,23 +403,7 @@ public sealed partial class WmiVmSettingsService
         {
             foreach ((DriveSettings old, DriveSettings now) in _plan.ChangedDrives)
             {
-                if (!string.Equals(old.MediaPath, now.MediaPath, StringComparison.OrdinalIgnoreCase))
-                {
-                    if (old.MediaId is null && now.MediaPath.Length > 0)
-                    {
-                        AddMedia(service, now.Kind, now.Id, now.MediaPath);
-                    }
-                    else if (old.MediaId is not null && now.MediaPath.Length == 0)
-                    {
-                        Remove(service, new[] { old.MediaId }, "Remove the media");
-                    }
-                    else if (old.MediaId is not null)
-                    {
-                        using ManagementObject media = Get(_scope, old.MediaId);
-                        Write(media, "HostResource", new[] { now.MediaPath });
-                        Call(_scope, service, "ModifyResourceSettings", p => p["ResourceSettings"] = new[] { Text(media) }, "Change the media", _token);
-                    }
-                }
+                ChangeMedia(service, Media.Of(now.Kind), now.Id, old.MediaId, old.MediaPath, now.MediaPath);
 
                 if (now.Kind == DriveKind.HardDisk && now.ExpandToBytes > 0 && now.MediaPath.Length > 0)
                 {
@@ -433,6 +420,65 @@ public sealed partial class WmiVmSettingsService
                         "Expand the virtual disk",
                         _token);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Changes the virtual floppy disk of the floppy drive. For a new disk, the method makes the .vfd file first.
+        /// Hyper-V accepts this change while the virtual machine runs.
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        private void ChangeFloppy(ManagementObject service)
+        {
+            if (_plan.ChangedFloppy is not { } change)
+            {
+                return;
+            }
+
+            (FloppyDriveSettings old, FloppyDriveSettings now) = change;
+
+            if (now.CreateNew && now.MediaPath.Length > 0)
+            {
+                using ManagementObject images = Single(_scope, "SELECT * FROM Msvm_ImageManagementService", "the image management service");
+                Call(_scope, images, "CreateVirtualFloppyDisk", p => p["Path"] = now.MediaPath, "Create the virtual floppy disk", _token);
+            }
+
+            ChangeMedia(service, Media.Floppy, now.Id, old.MediaId, old.MediaPath, now.MediaPath);
+        }
+
+        /// <summary>
+        /// Inserts, replaces or removes the media of one drive. The DVD drives, the hard disks and the floppy drive use this method.
+        /// The method does nothing when the path did not change.
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        /// <param name="kind">The media type.</param>
+        /// <param name="drivePath">The WMI path of the drive.</param>
+        /// <param name="oldMediaId">The WMI path of the media settings now. Null when the drive is empty.</param>
+        /// <param name="oldPath">The file path now. Empty when the drive is empty.</param>
+        /// <param name="newPath">The new file path. Empty to make the drive empty.</param>
+        private void ChangeMedia(ManagementObject service, Media kind, string drivePath, string? oldMediaId, string oldPath, string newPath)
+        {
+            if (string.Equals(oldPath, newPath, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            if (oldMediaId is null)
+            {
+                if (newPath.Length > 0)
+                {
+                    AddMedia(service, kind, drivePath, newPath);
+                }
+            }
+            else if (newPath.Length == 0)
+            {
+                Remove(service, new[] { oldMediaId }, "Remove the media");
+            }
+            else
+            {
+                using ManagementObject media = Get(_scope, oldMediaId);
+                Write(media, "HostResource", new[] { newPath });
+                Call(_scope, service, "ModifyResourceSettings", p => p["ResourceSettings"] = new[] { Text(media) }, "Change the media", _token);
             }
         }
 
@@ -607,18 +653,18 @@ public sealed partial class WmiVmSettingsService
         }
 
         /// <summary>
-        /// Puts the disk or ISO file into a drive.
+        /// Puts the disk, ISO or floppy file into a drive.
         /// </summary>
         /// <param name="service">The management service.</param>
-        /// <param name="kind">The drive type.</param>
+        /// <param name="kind">The media type.</param>
         /// <param name="drivePath">The WMI path of the drive.</param>
         /// <param name="mediaPath">The file path on the host.</param>
-        private void AddMedia(ManagementObject service, DriveKind kind, string drivePath, string mediaPath)
+        private void AddMedia(ManagementObject service, Media kind, string drivePath, string mediaPath)
         {
-            using ManagementObject media = GetDefault(_scope, "Msvm_StorageAllocationSettingData", kind == DriveKind.HardDisk ? HardDiskMediaType : DvdMediaType);
+            using ManagementObject media = GetDefault(_scope, "Msvm_StorageAllocationSettingData", kind.SubType);
             Write(media, "Parent", drivePath);
             Write(media, "HostResource", new[] { mediaPath });
-            AddResource(service, media, kind == DriveKind.HardDisk ? "Attach the virtual disk" : "Insert the ISO file");
+            AddResource(service, media, kind.InsertAction);
         }
 
         /// <summary>
@@ -748,5 +794,29 @@ public sealed partial class WmiVmSettingsService
                 Call(_scope, service, "RemoveResourceSettings", p => p["ResourceSettings"] = list, step, _token);
             }
         }
+    }
+
+    /// <summary>
+    /// A type of media file: the WMI resource subtype and the name of the insert step for error messages.
+    /// </summary>
+    /// <param name="SubType">The ResourceSubType of the Msvm_StorageAllocationSettingData object.</param>
+    /// <param name="InsertAction">The text of the insert step, for example "Insert the ISO file".</param>
+    private sealed record Media(string SubType, string InsertAction)
+    {
+        /// <summary>A VHD or VHDX file in a hard disk drive.</summary>
+        public static readonly Media HardDisk = new(HardDiskMediaType, "Attach the virtual disk");
+
+        /// <summary>An ISO file in a DVD drive.</summary>
+        public static readonly Media Dvd = new(DvdMediaType, "Insert the ISO file");
+
+        /// <summary>A .vfd file in the floppy drive.</summary>
+        public static readonly Media Floppy = new(FloppyMediaType, "Insert the virtual floppy disk");
+
+        /// <summary>
+        /// Gives the media type of a drive type.
+        /// </summary>
+        /// <param name="kind">The drive type.</param>
+        /// <returns>The media type.</returns>
+        public static Media Of(DriveKind kind) => kind == DriveKind.HardDisk ? HardDisk : Dvd;
     }
 }

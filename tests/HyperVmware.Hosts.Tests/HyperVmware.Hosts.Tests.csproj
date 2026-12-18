@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <Compile Include="$(AppSource)Services\HostConnection.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\AtomicFile.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Services\Hosts\*.cs" LinkBase="App\Services\Hosts" />
     <Compile Include="$(AppSource)ViewModels\CollectionMerger.cs" LinkBase="App\ViewModels" />
   </ItemGroup>

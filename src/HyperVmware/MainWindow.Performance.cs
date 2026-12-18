@@ -47,21 +47,98 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Reads one sample for the virtual machine of the open tab. A tick is skipped while the last read is not complete.
+    /// Reads the performance data for the open tab: one full sample for a virtual machine tab, or the CPU and memory
+    /// of all running virtual machines for the Home tab. A tick is skipped while the last read is not complete.
     /// A failed read is ignored: the graphs are not necessary, and the next tick tries again.
     /// </summary>
     /// <param name="sender">The timer.</param>
     /// <param name="e">Not used.</param>
     private async void OnPerformanceTick(object? sender, EventArgs e)
     {
-        if (_sampling
-            || _viewModel.SelectedTab is not VmItemViewModel { IsRunning: true } vm
-            || vm.Host is not { IsConnected: true } host)
+        if (_sampling)
         {
             return;
         }
 
         _sampling = true;
+        try
+        {
+            if (ReferenceEquals(_viewModel.SelectedTab, _viewModel.Home))
+            {
+                await SampleOverviewAsync();
+            }
+            else if (_viewModel.SelectedTab is VmItemViewModel { IsRunning: true, Host: { IsConnected: true } host } vm)
+            {
+                await SampleTabAsync(vm, host);
+            }
+        }
+        finally
+        {
+            _sampling = false;
+        }
+    }
+
+    /// <summary>
+    /// Reads the CPU and the memory of all running virtual machines of all connected hosts, for the graphs of the Home list.
+    /// Each host gets one request, and the hosts are read at the same time. A host that fails does not stop the other hosts.
+    /// </summary>
+    /// <returns>A task that completes when all the hosts answered.</returns>
+    private Task SampleOverviewAsync()
+    {
+        var reads = new List<Task>();
+        foreach (HostViewModel host in _viewModel.Hosts)
+        {
+            if (!host.IsConnected)
+            {
+                continue;
+            }
+
+            Dictionary<string, VmItemViewModel> running = host.VirtualMachines
+                .Where(v => v.IsRunning)
+                .ToDictionary(v => v.Id.ToUpperInvariant(), StringComparer.Ordinal);
+            if (running.Count > 0)
+            {
+                reads.Add(SampleHostOverviewAsync(host, running));
+            }
+        }
+
+        return Task.WhenAll(reads);
+    }
+
+    /// <summary>
+    /// Reads the CPU and the memory of the running virtual machines of one host and adds them to their graphs.
+    /// </summary>
+    /// <param name="host">The connected host.</param>
+    /// <param name="running">The running virtual machines, keyed by GUID in upper case.</param>
+    /// <returns>A task that completes when the host answered.</returns>
+    private static async Task SampleHostOverviewAsync(HostViewModel host, Dictionary<string, VmItemViewModel> running)
+    {
+        try
+        {
+            IReadOnlyDictionary<string, VmPerformanceSample> samples =
+                await App.GetPerformanceService(host.Connection).GetOverviewSamplesAsync(running.Keys);
+            foreach ((string id, VmPerformanceSample sample) in samples)
+            {
+                // The state can change during the read. A stopped virtual machine keeps empty graphs.
+                if (running.TryGetValue(id, out VmItemViewModel? vm) && vm.IsRunning)
+                {
+                    vm.Performance.AddOverview(sample);
+                }
+            }
+        }
+        catch (HyperVServiceException)
+        {
+        }
+    }
+
+    /// <summary>
+    /// Reads one full sample for the virtual machine of the open tab: the graphs of the summary page and, with each fifth sample, the guest data.
+    /// </summary>
+    /// <param name="vm">The running virtual machine.</param>
+    /// <param name="host">Its connected host.</param>
+    /// <returns>A task that completes when the sample is added.</returns>
+    private async Task SampleTabAsync(VmItemViewModel vm, HostViewModel host)
+    {
         try
         {
             bool guestData = !vm.Performance.HasSamples || _sampleCount % GuestDataEvery == 0;
@@ -77,10 +154,6 @@ public partial class MainWindow
         catch (HyperVServiceException)
         {
         }
-        finally
-        {
-            _sampling = false;
-        }
     }
 
     /// <summary>
@@ -94,7 +167,7 @@ public partial class MainWindow
         // WPF asks during InitializeComponent, before the constructor sets the view model.
         e.CanExecute = _viewModel is not null
             && !_capturing
-            && SnapshotTarget() is { IsShielded: false, State: VmState.Running or VmState.Paused or VmState.Saved } target
+            && TargetVm(e.OriginalSource) is { IsShielded: false, State: VmState.Running or VmState.Paused or VmState.Saved } target
             && (target.Host?.Service ?? _viewModel.Service) is not null;
     }
 
@@ -103,10 +176,10 @@ public partial class MainWindow
     /// The picture is read before the dialog opens, so that it shows the screen at the time of the command.
     /// </summary>
     /// <param name="sender">The window.</param>
-    /// <param name="e">Not used.</param>
+    /// <param name="e">The command data.</param>
     private async void OnCaptureScreenExecuted(object sender, ExecutedRoutedEventArgs e)
     {
-        if (SnapshotTarget() is not { } vm || (vm.Host?.Service ?? _viewModel.Service) is not { } service)
+        if (TargetVm(e.OriginalSource) is not { } vm || (vm.Host?.Service ?? _viewModel.Service) is not { } service)
         {
             return;
         }

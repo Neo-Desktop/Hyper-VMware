@@ -33,7 +33,7 @@ The main window has these parts:
 
 | Part | Function |
 |---|---|
-| Menu bar | Gives the commands File, View, VM and Help. VM > Install Guest Additions puts the Guest Additions CD into the virtual machine. VM > Shared Folders and Drag and Drop, VM > Copy Files to Guest and VM > Open Files from Guest are the file functions. |
+| Menu bar | Gives the commands File, Edit, View, VM and Help. Edit > Preferences changes the default folder, the notification area icon, the hotkeys and the update check. VM > Install Guest Additions puts the Guest Additions CD into the virtual machine. VM > Shared Folders and Drag and Drop, VM > Copy Files to Guest and VM > Open Files from Guest are the file functions. |
 | Toolbar | Gives the power buttons, the library button and the refresh button. The power buttons are not available in this version. |
 | Library | Shows each host with its folders and virtual machines in a tree, and a "Tags" node for each host that has tags. A colored dot shows the power state. |
 | Tabs | Shows the Home tab and one tab for each virtual machine that you open. |
@@ -164,6 +164,8 @@ The application reads all the hosts again. A host with an error tries to connect
 
 For the procedures, the import types and the limits, see [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 
+To import a VMware virtual machine (.vmx), an OVF or OVA package, or a VMware disk (.vmdk), click File > Import VMware or OVF Virtual Machine, or the "Import VMware or OVF" tile on the Home tab. See [VMWARE-IMPORT.md](VMWARE-IMPORT.md).
+
 ### 4.12 Install the Guest Additions
 
 1. Select the virtual machine, or open its tab.
@@ -186,7 +188,7 @@ For the full procedures, see [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
 3. On the Hardware tab or the Options tab, select an item and change its settings.
 4. Click OK.
 
-You can change memory, processors, hard disks, CD/DVD drives, network adapters, SCSI controllers, serial ports, GPU partitions, assigned PCI devices, firmware, secure boot, TPM, integration services, snapshots and the automatic start and stop actions. Some settings are read-only while the virtual machine is on. For all the settings, see [VM-SETTINGS.md](VM-SETTINGS.md).
+You can change memory, processors, hard disks, CD/DVD drives, the floppy drive, network adapters, SCSI controllers, serial ports, GPU partitions, assigned PCI devices, firmware, secure boot, TPM, integration services, snapshots and the automatic start and stop actions. Some settings are read-only while the virtual machine is on. For all the settings, see [VM-SETTINGS.md](VM-SETTINGS.md).
 
 ### 4.15 Encrypt or shield a virtual machine
 
@@ -239,7 +241,7 @@ A linked clone is fast and small, but it needs the source and its snapshot. A fu
 
 ### 4.22 Power on, suspend or power off a virtual machine
 
-Use the toolbar, the VM > Power menu or the power link on the virtual machine tab. The command applies to the virtual machine of the open tab. On the Home tab, it applies to the selected virtual machine.
+Use the toolbar, the VM > Power menu, the Power submenu of the context menu or the power link on the virtual machine tab. The command applies to the virtual machine of the open tab. On the Home tab, it applies to the selected virtual machine. In the context menu, it applies to the virtual machine that you right-clicked.
 
 | Command | Toolbar | Function | Available when the virtual machine is |
 |---|---|---|---|
@@ -253,19 +255,59 @@ Power Off and Reset do not shut down the guest operating system. Unsaved data in
 
 During a state change (for example "Starting" or "Saving"), the commands are not available. The list refreshes after each command.
 
-### 4.23 See the live performance and the IP addresses
+### 4.23 Change the preferences and run in the background
 
-When a virtual machine is powered on, its summary page shows CPU, memory, disk and network graphs for the last 2 minutes. The "Virtual Machine Details" list shows the IP addresses and the operating system that the guest reports. The guest must have the data exchange integration service. For the details, see [PERFORMANCE.md](PERFORMANCE.md).
+Click Edit > Preferences (Ctrl+P). You can set the default folder for new virtual machines, the notification area icon, the hotkeys and the update check.
 
-### 4.24 Save a picture of the guest screen
+By default, the close button hides the window in the notification area. Click the icon to open the window again. To close the application, use File > Exit or Exit on the icon menu.
+
+For the details and the Help menu, see [PREFERENCES.md](PREFERENCES.md).
+
+### 4.24 Move a virtual machine to a different host or folder
+
+1. Connect to the source host and to the destination host.
+2. Select the virtual machine, then click VM > Manage > Migrate. You can also drag the virtual machine to the node of a different host in the library.
+3. Select the migration type: change the host and the storage, change the host only, or change the storage only.
+4. Select the destination host and type the destination folder. Click Check Compatibility to do a check first.
+5. Click Migrate.
+
+A running virtual machine moves while it runs (live migration). The library of the new host gets its tags and its folder. If live migration is off on a host, the dialog shows a note. Click Turn On Live Migration to turn it on. For the host requirements and the troubleshooting, see [MIGRATION.md](MIGRATION.md).
+
+### 4.25 Power on or power off a group of virtual machines (teams)
+
+- To power on or power off all the virtual machines of a folder, a host or a tag, right-click the node in the library and point to Power.
+- To make a team, right-click a folder, then click Team Settings. A team starts its members in a start order, with a delay between two starts. It stops them in the opposite order.
+
+For the procedures and the rules, see [TEAMS.md](TEAMS.md).
+
+### 4.26 Rename or delete a virtual machine
+
+- To rename a virtual machine, select it in the library or in the Home list and push F2. You can also use the context menu, VM > Manage > Rename, or the link on its tab.
+- To delete a virtual machine and its disks, turn it off or suspend it, select it and push Delete. You can also use the context menu or VM > Manage > Delete from Disk. You cannot undo this operation. Disks that another virtual machine uses, for example the parent disk of a linked clone, are kept.
+
+Right-click a virtual machine to see all its commands: Power, Snapshot, Capture Screen, Move to Folder, Edit Tags, Rename, Manage (Clone and Delete from Disk), Remote Console Access and Settings. For the details, see [MANAGE-VMS.md](MANAGE-VMS.md).
+
+### 4.27 See the live performance and the IP addresses
+
+When a virtual machine is powered on, its summary page shows CPU, memory, disk and network graphs for the last 2 minutes. The Home list also shows small CPU and memory graphs for each powered-on virtual machine. The "Virtual Machine Details" list shows the IP addresses and the operating system that the guest reports. The guest must have the data exchange integration service. For the details, see [PERFORMANCE.md](PERFORMANCE.md).
+
+### 4.28 Save a picture of the guest screen
 
 Click VM > Capture Screen, or the camera button on the console bar. Then type a file name and click Save. The application writes a PNG file at the display resolution of the guest. For the details, see [PERFORMANCE.md](PERFORMANCE.md).
 
-### 4.25 Map, compact or convert a virtual disk
+### 4.29 Map, compact or convert a virtual disk
 
 Click VM > Manage > Virtual Disk Utilities. You can mount a disk on the host to open its files, compact a disk to make its file smaller, and convert a disk to a different format (VHD or VHDX) or type (dynamically expanding or fixed size). The virtual machine must be off. For the procedures and the limits, see [DISK-UTILITIES.md](DISK-UTILITIES.md).
 
-### 4.26 Replicate a virtual machine to a second server (Hyper-V Replica)
+### 4.30 Change the Hyper-V settings of a host
+
+1. Click Edit > Hyper-V Settings, or right-click a host node in the library and click Hyper-V Settings.
+2. Select a setting in the list: Virtual Hard Disks, Virtual Machines, NUMA Spanning, Live Migrations, Storage Migrations or Enhanced Session Mode Policy.
+3. Change the values, then click OK.
+
+For each setting, see [HOST-SETTINGS.md](HOST-SETTINGS.md).
+
+### 4.31 Replicate a virtual machine to a second server (Hyper-V Replica)
 
 Click Edit > Replica Server Settings on the server that keeps the copies, and enable it as a Replica server. Then select the virtual machine on the primary server and click VM > Manage > Replication to enable replication. The same dialog does test failover, planned failover, failover and reverse replication. For the procedures, see [REPLICATION.md](REPLICATION.md).
 
@@ -277,6 +319,7 @@ Click Edit > Replica Server Settings on the server that keeps the copies, and en
 | "Access to Hyper-V on ... is denied." | Your account does not have Hyper-V permissions. | Start the application as administrator, or add your account to the "Hyper-V Administrators" group. Then sign out and sign in again. |
 | "... The next try is in ..." | A host that was connected is not available now. | The application tries again automatically. The wait doubles after each failure, to a maximum of 5 minutes. Push F5 to try immediately. |
 | "Cannot connect to Hyper-V on ..." | The network, the firewall or the credentials are not correct. | Make sure that the host is on. Make sure that the firewall lets WMI (DCOM) through. Make sure that the user name and password are correct. |
+| "Cannot connect to GitHub." or "GitHub refused the request ..." | The update check cannot read the release list. | Make sure that the computer is connected to the internet. GitHub accepts 60 requests each hour from one network without a sign-in. Try again later. |
 | "The guest operating system does not answer shut down requests." | The shutdown integration service is off, or the guest does not have it. | Turn on the service in VM > Settings > Integration Services, or use Power Off. |
 
 ## 6. Limits of this version

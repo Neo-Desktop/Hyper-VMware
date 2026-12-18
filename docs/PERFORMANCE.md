@@ -21,6 +21,14 @@ Each graph shows 60 samples. The application reads one sample each 2 seconds, so
 
 The application reads samples only for the virtual machine of the open tab. When you select a different tab, the graphs of the old tab stop. When the virtual machine is not powered on, the graphs are empty.
 
+### 1.1 Graphs in the Home list
+
+The Home tab list has two more columns: "CPU usage" and "Memory usage". For each powered-on virtual machine, a column shows a small graph of the last 2 minutes and the newest value. For other virtual machines, the columns are empty.
+
+While the Home tab is open, the application reads the CPU and the memory of all powered-on virtual machines each 2 seconds. Each host gets one request for all its virtual machines (`GetSummaryInformation` with all the settings paths), so the cost does not grow with the number of virtual machines. The hosts are read at the same time, and a host that fails does not stop the other hosts.
+
+These samples go into the same CPU and memory graphs as the summary page. The disk and network graphs do not change.
+
 ## 2. Guest data
 
 The "Virtual Machine Details" list on the summary page shows these items:
@@ -60,7 +68,7 @@ The command is available when the virtual machine is powered on, paused or suspe
 | `WmiVmPerformanceService` | `src/HyperVmware/Services/Performance` | Reads Hyper-V. See 4.2. |
 | `DemoVmPerformanceService` | `src/HyperVmware/Services/Performance` | Gives smooth sample values for demo mode. The values are the same for the same virtual machine and time. |
 | `PerformanceGraphView` | `src/HyperVmware/Views` | Draws a `PerformanceGraph`. See 4.3. |
-| `MainWindow` (`MainWindow.Performance.cs`) | `src/HyperVmware` | The sample timer and `CaptureScreenCommand`. |
+| `MainWindow` (`MainWindow.Performance.cs`) | `src/HyperVmware` | The sample timer (the open virtual machine tab, or all running virtual machines for the Home tab) and `CaptureScreenCommand`. |
 
 The `Performance` folder has no WPF and no WMI dependency. `tests/HyperVmware.Performance.Tests` compiles it directly, so the tests run on Linux and Windows.
 

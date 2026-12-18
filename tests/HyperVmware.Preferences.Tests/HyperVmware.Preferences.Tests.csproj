@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Unit tests for the parts of Edit > Preferences, the notification area icon and the update check that do not need WPF:
+    the preferences file, the hotkeys, the icon rules, the state change notifications, the version rules and the release choice.
+    The project compiles those source files directly (it does not reference the WPF project),
+    so the tests run on Windows and on Linux.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>HyperVmware.Preferences.Tests</RootNamespace>
+    <AppSource>..\..\src\HyperVmware\</AppSource>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(AppSource)Preferences\*.cs" LinkBase="App\Preferences" />
+    <Compile Include="$(AppSource)Services\Updates\*.cs" LinkBase="App\Services\Updates" />
+    <Compile Include="$(AppSource)Services\AtomicFile.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Models\VmState.cs" LinkBase="App\Models" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

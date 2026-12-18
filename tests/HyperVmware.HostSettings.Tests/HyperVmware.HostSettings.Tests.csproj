@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Unit tests for the host settings of Hyper-V: the rules, the service base with the demo service, the view model of the
+    Hyper-V Settings dialog and the live migration offer of the Migrate dialog. The project compiles those source files
+    directly (it does not reference the WPF project), so the tests run on Windows and on Linux.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <AppSource>..\..\src\HyperVmware\</AppSource>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(AppSource)Models\HostSettings.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\VmTransferOptions.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Services\HostPaths.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\HostConnection.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\HostOperationServiceBase.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\HyperVServiceException.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\HostSettings\IHostSettingsService.cs" LinkBase="App\Services\HostSettings" />
+    <Compile Include="$(AppSource)Services\HostSettings\HostSettingsServiceBase.cs" LinkBase="App\Services\HostSettings" />
+    <Compile Include="$(AppSource)Services\HostSettings\DemoHostSettingsService.cs" LinkBase="App\Services\HostSettings" />
+    <Compile Include="$(AppSource)ViewModels\ObservableObject.cs" LinkBase="App\ViewModels" />
+    <Compile Include="$(AppSource)ViewModels\ILiveMigrationSetup.cs" LinkBase="App\ViewModels" />
+    <Compile Include="$(AppSource)ViewModels\LiveMigrationStatus.cs" LinkBase="App\ViewModels" />
+    <Compile Include="$(AppSource)ViewModels\Settings\SettingsPageBase.cs" LinkBase="App\ViewModels\Settings" />
+    <Compile Include="$(AppSource)ViewModels\Settings\SettingsDialogViewModelBase.cs" LinkBase="App\ViewModels\Settings" />
+    <Compile Include="$(AppSource)ViewModels\Settings\DelegateCommand.cs" LinkBase="App\ViewModels\Settings" />
+    <Compile Include="$(AppSource)ViewModels\HostSettings\*.cs" LinkBase="App\ViewModels\HostSettings" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+  </ItemGroup>
+
+</Project>
