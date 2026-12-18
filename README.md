@@ -12,4 +12,6 @@ Click Edit > Virtual Network Editor to make, change and remove virtual switches:
 
 The New Virtual Machine wizard creates virtual machines, with Easy Install (unattended setup) for Windows, Ubuntu and the Red Hat family. See [docs/NEW-VM-WIZARD.md](docs/NEW-VM-WIZARD.md).
 
+File > Import VMware or OVF Virtual Machine imports VMware virtual machines (.vmx), OVF and OVA packages, and VMware disks (.vmdk). It converts the disks to VHDX and maps the hardware. See [docs/VMWARE-IMPORT.md](docs/VMWARE-IMPORT.md).
+
 For full instructions, see [docs/USER-GUIDE.md](docs/USER-GUIDE.md). For the Guest Additions, see [docs/GUEST-ADDITIONS.md](docs/GUEST-ADDITIONS.md). For shared folders and drag and drop, see [docs/SHARING.md](docs/SHARING.md). For the design, see [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

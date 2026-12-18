@@ -164,6 +164,8 @@ The application reads all the hosts again. A host with an error tries to connect
 
 For the procedures, the import types and the limits, see [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 
+To import a VMware virtual machine (.vmx), an OVF or OVA package, or a VMware disk (.vmdk), click File > Import VMware or OVF Virtual Machine, or the "Import VMware or OVF" tile on the Home tab. See [VMWARE-IMPORT.md](VMWARE-IMPORT.md).
+
 ### 4.12 Install the Guest Additions
 
 1. Select the virtual machine, or open its tab.

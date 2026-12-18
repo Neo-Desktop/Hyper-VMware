@@ -6,7 +6,9 @@ using System.Windows.Threading;
 using HyperVmware;
 using HyperVmware.Library;
 using HyperVmware.Services;
+using HyperVmware.Services.Provisioning;
 using HyperVmware.ViewModels;
+using HyperVmware.Views;
 
 namespace Screenshot;
 
@@ -74,6 +76,21 @@ public static class Program
         vm.Library.SearchText = "tag:windows -is:off";
         Pump();
         Render(window, Path.Combine(outDir, "library-search.png"));
+
+        // The Import VMware or OVF dialog with the demo source.
+        var import = new ForeignImportDialogViewModel(new DemoForeignVmImporter(TimeSpan.Zero)) { SourcePath = @"D:\VMware\Web Server 2022\Web Server 2022.vmx" };
+        Wait(import.ReadAsync());
+        var dialog = new ForeignImportDialog(import)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = -20000,
+            ShowActivated = false,
+        };
+        dialog.Show();
+        Pump();
+        Render(dialog, Path.Combine(outDir, "import-vmware.png"));
+        dialog.Close();
 
         window.Close();
     }

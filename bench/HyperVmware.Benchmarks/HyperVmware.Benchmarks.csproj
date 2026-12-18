@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Synthetic benchmarks for the multi-host list merge. They are not in the solution, so CI does not build or run them.
-    Run it with the command in docs/REMOTE-HOSTS.md.
+    Synthetic benchmarks for the multi-host list merge and the VMDK to VHDX conversion. They are not in the solution,
+    so CI does not build or run them. Run them with the commands in docs/REMOTE-HOSTS.md and docs/VMWARE-IMPORT-DETAILS.md.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -19,6 +19,10 @@
 
   <ItemGroup>
     <PackageReference Include="BenchmarkDotNet" Version="0.15.8" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\HyperVmware.Conversion\HyperVmware.Conversion.csproj" />
   </ItemGroup>
 
 </Project>

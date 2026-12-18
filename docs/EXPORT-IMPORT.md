@@ -4,6 +4,8 @@ This document is written in ASD-STE100 Simplified Technical English.
 
 It gives the procedures to export and import virtual machines, and the design of the function.
 
+To import a VMware virtual machine or an OVF package, see [VMWARE-IMPORT.md](VMWARE-IMPORT.md).
+
 ## 1. Paths are on the host
 
 All paths in the Export and Import dialogs are paths on the Hyper-V host. They are not paths on the computer that shows the UI.
