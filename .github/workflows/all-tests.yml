@@ -23,3 +23,5 @@ jobs:
     uses: ./.github/workflows/guest-additions.yml
   manage:
     uses: ./.github/workflows/manage-tests.yml
+  performance:
+    uses: ./.github/workflows/performance-tests.yml

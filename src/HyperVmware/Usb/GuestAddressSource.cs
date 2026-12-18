@@ -35,33 +35,19 @@ public sealed class WmiGuestAddressSource : IGuestAddressSource
     {
         return Task.Run<IReadOnlyList<IPAddress>>(() =>
         {
-            string prefix = $@"Microsoft:GuestNetwork\{vmId}\";
-            var result = new List<IPAddress>();
-
             try
             {
                 ManagementScope scope = WmiHost.Connect(connection, connection.Host);
-                using ManagementObjectCollection items = WmiHost.Query(scope, "SELECT InstanceID, IPAddresses FROM Msvm_GuestNetworkAdapterConfiguration");
-                foreach (ManagementBaseObject item in items)
+                var result = new List<IPAddress>();
+                foreach (string text in ReadAddressTexts(scope, vmId, cancellationToken))
                 {
-                    using (item)
+                    if (IPAddress.TryParse(text, out IPAddress? address))
                     {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        if (item["InstanceID"] is not string id || !id.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
-                            || item["IPAddresses"] is not string[] addresses)
-                        {
-                            continue;
-                        }
-
-                        foreach (string text in addresses)
-                        {
-                            if (IPAddress.TryParse(text, out IPAddress? address))
-                            {
-                                result.Add(address);
-                            }
-                        }
+                        result.Add(address);
                     }
                 }
+
+                return result;
             }
             catch (Exception ex) when (ex is HyperVServiceException or ManagementException or UnauthorizedAccessException
                 or System.Runtime.InteropServices.COMException)
@@ -69,9 +55,36 @@ public sealed class WmiGuestAddressSource : IGuestAddressSource
                 // The addresses only improve the defaults. Without them, the user selects the host address.
                 return Array.Empty<IPAddress>();
             }
-
-            return result;
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Reads the IP addresses of a virtual machine as the guest reports them, without a check.
+    /// The USB window and the performance service use this method.
+    /// </summary>
+    /// <param name="scope">The connected virtualization scope.</param>
+    /// <param name="vmId">The virtual machine GUID.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    /// <returns>The address texts of all adapters. Empty when the guest does not report them.</returns>
+    public static IReadOnlyList<string> ReadAddressTexts(ManagementScope scope, string vmId, CancellationToken cancellationToken = default)
+    {
+        string prefix = $@"Microsoft:GuestNetwork\{vmId}\";
+        var result = new List<string>();
+        using ManagementObjectCollection items = WmiHost.Query(scope, "SELECT InstanceID, IPAddresses FROM Msvm_GuestNetworkAdapterConfiguration");
+        foreach (ManagementBaseObject item in items)
+        {
+            using (item)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (item["InstanceID"] is string id && id.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+                    && item["IPAddresses"] is string[] addresses)
+                {
+                    result.AddRange(addresses);
+                }
+            }
+        }
+
+        return result;
     }
 }
 

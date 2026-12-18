@@ -193,6 +193,23 @@ public sealed class WmiHostSession
     }
 
     /// <summary>
+    /// Gives true when a file is on the host. A network path (\\server\share) is always false,
+    /// because WMI cannot see it. Hyper-V gives an error later when the file is there.
+    /// </summary>
+    /// <param name="path">The full file path on the host.</param>
+    /// <returns>True when the file is there.</returns>
+    public bool HostFileExists(string path)
+    {
+        foreach (ManagementObject item in Query(CimScope, $"SELECT Name FROM CIM_DataFile WHERE Name = {WmiText.Quote(path)}"))
+        {
+            item.Dispose();
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Gives the full paths of the files in one folder on the host, for example the .vmcx files in "Virtual Machines".
     /// </summary>
     /// <param name="folder">The full folder path on the host. It must start with a drive letter.</param>

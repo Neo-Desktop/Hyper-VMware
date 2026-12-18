@@ -52,6 +52,9 @@ This document is written in ASD-STE100 Simplified Technical English.
 | `tests/HyperVmware.Display.Tests` | Unit tests for `src/HyperVmware/Displays`. They run on Linux and Windows. |
 | `docs` | Documentation. |
 | `tests/HyperVmware.Hosts.Tests` | Unit tests for the multi-host parts that do not need WPF. They run on Windows and Linux. |
+| `src/HyperVmware/Performance` | Platform-neutral performance logic: value history, graphs, scales, text formats and guest address list. See [PERFORMANCE.md](PERFORMANCE.md). |
+| `src/HyperVmware/Services/Performance` | `IVmPerformanceService`, `WmiVmPerformanceService` and `DemoVmPerformanceService`. |
+| `tests/HyperVmware.Performance.Tests` | Unit tests for `src/HyperVmware/Performance` and the demo performance service. They run on Linux and Windows. |
 | `bench/HyperVmware.Benchmarks` | Synthetic benchmarks. Not in the solution. |
 | `tools/Screenshot` | A tool that renders the main window in demo mode to PNG files. Run it on Windows: `dotnet run --project tools/Screenshot -- <folder>`. |
 
@@ -185,6 +188,7 @@ The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions C
 | `manage-tests.yml` | Pull requests that change `src/HyperVmware/Manage` or its tests, and each push to main | Runs the rename and delete rule tests on Linux. |
 | `hosts-tests.yml` | Pull requests that change the multi-host logic (`HostConnection`, `Services/Hosts`, `CollectionMerger`) or its tests, and each push to main | Runs the multi-host unit tests on Linux. |
 | `usb.yml` | Pull requests that change `src/HyperVmware.Usb` or its tests, and each push to main | Runs the USB unit tests on Linux. |
+| `performance-tests.yml` | Pull requests that change the performance logic (`Performance`, `Services/Performance`, `Models`) or its tests, and each push to main | Runs the performance unit tests on Linux. |
 | `all-tests.yml` | Called by `nightly.yml` and `release.yml` | Calls all the test workflows above, `hosts-tests.yml` included. |
 | `package.yml` | Called by `nightly.yml` and `release.yml`, pull requests that change the packaging, or by hand | Builds the application zip files and the Guest Additions ISO, and publishes them as a release. |
 | `nightly.yml` | Each day at 06:00 UTC when `main` has new commits, or by hand | Replaces the prerelease `nightly`. |
@@ -204,6 +208,8 @@ The settings dialog has four layers:
 | View model | `VmSettingsEditor` and the pages | Each page derives from `SettingsPageViewModel` (or `DevicePageViewModel`, `DrivePageViewModel`). A page validates its values and adds them to a `VmSettingsBuilder`. |
 
 The WMI service uses the WMI connection of `WmiHyperVService`. The service calls the methods of `Msvm_VirtualSystemManagementService` (`ModifySystemSettings`, `ModifyResourceSettings`, `AddResourceSettings`, `RemoveResourceSettings`, `AddFeatureSettings`, `ModifyFeatureSettings`, `RemoveFeatureSettings`), `Msvm_SecurityService.ModifySecuritySettings` and `Msvm_ImageManagementService` (`CreateVirtualHardDisk`, `ResizeVirtualHardDisk`, `GetVirtualHardDiskSettingData`). It waits for each `Msvm_ConcreteJob`. The network adapter port features (VLAN, bandwidth, security, offload) use one table of `PortFeature` entries, so one code path adds, changes and removes all of them.
+
+The passthrough devices use `Msvm_GpuPartitionSettingData` (GPU-P) and `Msvm_PciExpressSettingData` (DDA). The host lists come from `Msvm_PartitionableGpu` and `Msvm_PciExpress`. A host without these classes gives empty lists. `GpuPartitionPageViewModel` and `PciDevicePageViewModel` derive from `PassthroughDevicePageViewModel`, which locks the page while the virtual machine runs. `VmSettingsBuilder.Build` calls `PassthroughRequirements.Apply`, so that the stop action, the cache types and the MMIO space agree with the devices. The code is in `WmiVmSettingsService.Passthrough.cs` and `PassthroughPages.cs`. For the user procedures, see [GPU-AND-PCI-PASSTHROUGH.md](GPU-AND-PCI-PASSTHROUGH.md).
 
 For the user procedures, see [VM-SETTINGS.md](VM-SETTINGS.md).
 
@@ -275,3 +281,21 @@ For the user procedures, the saved data and the benchmark results, see [REMOTE-H
 - The context menu sets its command target to the clicked item, so that `TargetVm` gives the clicked virtual machine.
 
 For the procedures and the WMI calls, see [MANAGE-VMS.md](MANAGE-VMS.md).
+
+## 19. Live performance and screen capture
+
+- `VmItemViewModel.Performance` (`VmPerformance`) has the CPU, memory, disk and network graphs and the guest data (IP addresses, guest operating system). It is cleared when the virtual machine stops.
+- `MainWindow.Performance.cs` reads one sample each 2 seconds for the running virtual machine of the open tab, through `App.GetPerformanceService`. Each host connection keeps one service.
+- `MainWindow.CaptureScreenCommand` reads the guest screen at its display resolution and writes a PNG file with `ScreenshotStore.WritePng`.
+
+For the procedures, the WMI sources and the measurements, see [PERFORMANCE.md](PERFORMANCE.md).
+
+## 20. Virtual disk utilities
+
+- `VirtualDiskRules` (in `Models/Disks`) has the pure rules: which disks can be compacted, converted and mounted, the 2040 GB limit of VHD, the first proposed conversion and the name of the new file. Each check gives null or the text for the user. The dialog and the services use the same rules.
+- `IVirtualDiskService` has `GetInfoAsync`, `CompactAsync`, `ConvertAsync`, `MountAsync` and `UnmountAsync`. `VirtualDiskServiceBase` checks the path, reads the disk, applies the rules before each change and changes unexpected errors to `HyperVServiceException` through `ServiceGuard`. A subclass does only the host work.
+- `WmiVirtualDiskService` uses `Msvm_ImageManagementService`: `GetVirtualHardDiskSettingData` and `GetVirtualHardDiskState` (read), `CompactVirtualHardDisk` (mode 0, full; a VHDX disk is mounted read-only during the operation), `ConvertVirtualHardDisk` (the settings come from `WmiDiskProvisioner.DiskSettings`, which the clone and import code also uses) and `AttachVirtualHardDisk`. `Msvm_MountedStorageImage.DetachVirtualHardDisk` removes a mounted disk. On this computer, the service finds the new drive letters.
+- `DemoVirtualDiskService` keeps sample disk data in memory.
+- `DiskUtilitiesViewModel` reads the hard disks of the virtual machine from `IVmSettingsService`. To let the virtual machine use a converted disk, it changes the media path of the drive through `IVmSettingsService.ApplyAsync`, so no new write code was necessary.
+
+For the user procedures, see [DISK-UTILITIES.md](DISK-UTILITIES.md).

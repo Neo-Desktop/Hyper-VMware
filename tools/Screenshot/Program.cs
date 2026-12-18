@@ -5,8 +5,18 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using HyperVmware;
 using HyperVmware.Library;
+using HyperVmware.Models;
+using HyperVmware.Models.Settings;
+using HyperVmware.Performance;
 using HyperVmware.Services;
+using HyperVmware.Services.Disks;
+using HyperVmware.Services.Performance;
+using HyperVmware.Services.Settings;
 using HyperVmware.ViewModels;
+using HyperVmware.ViewModels.Disks;
+using HyperVmware.ViewModels.Settings;
+using HyperVmware.Views.Disks;
+using HyperVmware.Views.Settings;
 
 namespace Screenshot;
 
@@ -57,7 +67,9 @@ public static class Program
         Render(window, Path.Combine(outDir, "home.png"));
 
         vm.OpenVmCommand.Execute(vm.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu")));
-        vm.OpenVmCommand.Execute(vm.VirtualMachines.First(v => v.Name.StartsWith("Domain")));
+        VmItemViewModel domainController = vm.VirtualMachines.First(v => v.Name.StartsWith("Domain"));
+        vm.OpenVmCommand.Execute(domainController);
+        FillPerformance(domainController);
         Pump();
         Render(window, Path.Combine(outDir, "vm-tab.png"));
 
@@ -75,7 +87,84 @@ public static class Program
         Pump();
         Render(window, Path.Combine(outDir, "library-search.png"));
 
+        // The Virtual Disk Utilities dialog for a virtual machine that is off.
+        VmItemViewModel off = local.VirtualMachines.First(v => v.State == VmState.Off);
+        var disks = new DiskUtilitiesViewModel(
+            new DemoVirtualDiskService(TimeSpan.Zero), VmSettingsServiceFactory.Create(local.Service)!, off.Id, off.Name, off.State);
+        var dialog = new DiskUtilitiesDialog(disks)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = -20000,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+        };
+        dialog.Show();
+        Pump();
+        Wait(disks.LoadAsync());
+        Pump();
+        Render(dialog, Path.Combine(outDir, "disk-utilities.png"));
+        dialog.Close();
+
+        RenderPassthroughSettings(outDir);
         window.Close();
+    }
+
+    /// <summary>
+    /// Opens the settings dialog of a demo virtual machine that is off, adds a GPU partition and a PCI device,
+    /// and writes a PNG file for each page.
+    /// </summary>
+    /// <param name="outDir">The output folder.</param>
+    private static void RenderPassthroughSettings(string outDir)
+    {
+        var source = new DemoHyperVService();
+        Task<IReadOnlyList<VirtualMachine>> list = source.GetVirtualMachinesAsync();
+        Wait(list);
+        VirtualMachine off = list.Result.First(v => v.State == VmState.Off && v.Generation == 2);
+
+        var model = new VmSettingsDialogViewModel(new DemoVmSettingsService(source.GetVirtualMachinesAsync), off.Id, off.Name);
+        var dialog = new VmSettingsDialog(model)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = -20000,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+        };
+        dialog.Show();
+
+        // The dialog loads the settings when it shows.
+        for (int i = 0; i < 100 && model.Editor is null; i++)
+        {
+            Pump();
+        }
+
+        VmSettingsEditor editor = model.Editor ?? throw new InvalidOperationException("The demo settings did not load.");
+        var gpu = (GpuPartitionPageViewModel)editor.Add(AddableDevice.GpuPartition);
+        gpu.GpuPath = gpu.GpuChoices[^1].Value;
+        gpu.CustomResources = true;
+        gpu.UseGpuDefaults();
+        Pump();
+        Render(dialog, Path.Combine(outDir, "settings-gpu-partition.png"));
+
+        editor.Add(AddableDevice.PciDevice);
+        Pump();
+        Render(dialog, Path.Combine(outDir, "settings-pci-device.png"));
+        dialog.Close();
+    }
+
+    /// <summary>
+    /// Fills the performance graphs of a virtual machine with two minutes of demo samples, so that the summary page shows full graphs.
+    /// The window timer adds one sample each 2 seconds, which is too slow for the screenshot tool.
+    /// </summary>
+    /// <param name="machine">The virtual machine.</param>
+    private static void FillPerformance(VmItemViewModel machine)
+    {
+        DateTime now = DateTime.UtcNow;
+        for (int i = VmPerformance.Capacity - 1; i >= 0; i--)
+        {
+            machine.Performance.Add(DemoVmPerformanceService.Sample(machine.Id, now.AddSeconds(-2 * i), includeGuestData: i == 0));
+        }
     }
 
     /// <summary>

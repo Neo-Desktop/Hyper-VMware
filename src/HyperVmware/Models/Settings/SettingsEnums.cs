@@ -134,4 +134,10 @@ public enum AddableDevice
 
     /// <summary>A SCSI controller.</summary>
     ScsiController,
+
+    /// <summary>A GPU partition adapter (GPU-P): a part of a host GPU.</summary>
+    GpuPartition,
+
+    /// <summary>A host PCI Express device, with Discrete Device Assignment (DDA).</summary>
+    PciDevice,
 }
