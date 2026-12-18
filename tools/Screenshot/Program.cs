@@ -5,10 +5,12 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using HyperVmware;
 using HyperVmware.Library;
-using HyperVmware.Models;
 using HyperVmware.Models.Settings;
-using HyperVmware.Services;
+using HyperVmware.Models;
+using HyperVmware.Performance;
+using HyperVmware.Services.Performance;
 using HyperVmware.Services.Settings;
+using HyperVmware.Services;
 using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.Settings;
 using HyperVmware.Views.Settings;
@@ -62,7 +64,9 @@ public static class Program
         Render(window, Path.Combine(outDir, "home.png"));
 
         vm.OpenVmCommand.Execute(vm.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu")));
-        vm.OpenVmCommand.Execute(vm.VirtualMachines.First(v => v.Name.StartsWith("Domain")));
+        VmItemViewModel domainController = vm.VirtualMachines.First(v => v.Name.StartsWith("Domain"));
+        vm.OpenVmCommand.Execute(domainController);
+        FillPerformance(domainController);
         Pump();
         Render(window, Path.Combine(outDir, "vm-tab.png"));
 
@@ -125,6 +129,20 @@ public static class Program
         Pump();
         Render(dialog, Path.Combine(outDir, "settings-pci-device.png"));
         dialog.Close();
+    }
+
+    /// <summary>
+    /// Fills the performance graphs of a virtual machine with two minutes of demo samples, so that the summary page shows full graphs.
+    /// The window timer adds one sample each 2 seconds, which is too slow for the screenshot tool.
+    /// </summary>
+    /// <param name="machine">The virtual machine.</param>
+    private static void FillPerformance(VmItemViewModel machine)
+    {
+        DateTime now = DateTime.UtcNow;
+        for (int i = VmPerformance.Capacity - 1; i >= 0; i--)
+        {
+            machine.Performance.Add(DemoVmPerformanceService.Sample(machine.Id, now.AddSeconds(-2 * i), includeGuestData: i == 0));
+        }
     }
 
     /// <summary>
