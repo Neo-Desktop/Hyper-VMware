@@ -64,7 +64,6 @@
                 <MenuItem Header="Power _On" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.PowerOn}" />
                 <MenuItem Header="_Shut Down Guest" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.ShutDown}" />
                 <MenuItem Header="S_uspend" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Suspend}" />
-                <MenuItem Header="_Pause" InputGestureText="Ctrl+Shift+P" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Pause}" />
                 <Separator />
                 <MenuItem Header="Power O_ff" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.PowerOff}" />
                 <MenuItem Header="_Reset" Command="{x:Static local:MainWindow.PowerCommand}" CommandParameter="{x:Static models:VmPowerAction.Reset}" />
@@ -489,6 +488,12 @@
                                 <TextBlock Text="Manage snapshots" />
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource LinkButton}" Click="OnReplicationClick">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8F7;" Margin="0,0,8,0" />
+                                <TextBlock Text="Manage replication..." />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource LinkButton}" CommandParameter="{Binding}"
                                 Command="{Binding DataContext.Sharing.SharedFoldersCommand, RelativeSource={RelativeSource AncestorType=Window}}">
                             <StackPanel Orientation="Horizontal">
@@ -626,6 +631,7 @@
                                     <RowDefinition />
                                     <RowDefinition />
                                     <RowDefinition />
+                                    <RowDefinition />
                                 </Grid.RowDefinitions>
                                 <TextBlock Grid.Row="0" Text="State:" Style="{StaticResource DetailLabel}" />
                                 <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding StateText}" Style="{StaticResource DetailValue}" />
@@ -654,6 +660,8 @@
                                          ToolTip="The addresses that the guest reports through the data exchange integration service" />
                                 <TextBlock Grid.Row="11" Text="Guest OS:" Style="{StaticResource DetailLabel}" />
                                 <TextBlock Grid.Row="11" Grid.Column="1" Text="{Binding Performance.GuestOperatingSystemText}" Style="{StaticResource DetailValue}" />
+                                <TextBlock Grid.Row="12" Text="Replication:" Style="{StaticResource DetailLabel}" />
+                                <TextBlock Grid.Row="12" Grid.Column="1" Text="{Binding ReplicationText}" Style="{StaticResource DetailValue}" TextWrapping="Wrap" />
                             </Grid>
                         </Border>
                     </StackPanel>
@@ -683,6 +691,7 @@
             <MenuItem Header="_Edit">
                 <MenuItem Header="Virtual _Network Editor..." Click="OnNetworkEditorClick" IsEnabled="{Binding IsConnected}" />
                 <MenuItem Header="_Hyper-V Settings..." Click="OnHostSettingsClick" IsEnabled="{Binding IsConnected}" />
+                <MenuItem Header="Re_plica Server Settings..." Click="OnReplicaServerSettingsClick" IsEnabled="{Binding IsConnected}" />
                 <Separator />
                 <MenuItem Header="_Preferences..." Click="OnPreferencesClick" InputGestureText="Ctrl+P" />
             </MenuItem>
@@ -747,6 +756,7 @@
                     <MenuItem Header="Re_name..." Command="{x:Static local:MainWindow.RenameVmCommand}" InputGestureText="F2" />
                     <MenuItem Header="_Delete from Disk..." Command="{x:Static local:MainWindow.DeleteVmCommand}" InputGestureText="Del" />
                     <MenuItem Header="Virtual _Disk Utilities..." Click="OnDiskUtilitiesClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
+                    <MenuItem Header="_Replication..." Click="OnReplicationClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
                 </MenuItem>
                 <MenuItem Header="S_ettings..." Click="OnVmSettingsClick" InputGestureText="Ctrl+D" />
                 <Separator />

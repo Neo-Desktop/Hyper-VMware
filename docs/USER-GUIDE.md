@@ -316,6 +316,10 @@ For each setting, see [HOST-SETTINGS.md](HOST-SETTINGS.md).
 
 The application uses the same theme as Windows. To use the dark theme, open the Windows settings, go to Personalization > Colors and select Dark in "Choose your default app mode". The open windows change immediately. For the details, see [THEMES.md](THEMES.md).
 
+### 4.32 Replicate a virtual machine to a second server (Hyper-V Replica)
+
+Click Edit > Replica Server Settings on the server that keeps the copies, and enable it as a Replica server. Then select the virtual machine on the primary server and click VM > Manage > Replication to enable replication. The same dialog does test failover, planned failover, failover and reverse replication. For the procedures, see [REPLICATION.md](REPLICATION.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |

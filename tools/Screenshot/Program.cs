@@ -13,7 +13,9 @@ using HyperVmware.Services.Disks;
 using HyperVmware.Services.HostSettings;
 using HyperVmware.Services.Migration;
 using HyperVmware.Services.Performance;
+using HyperVmware.Services.Power;
 using HyperVmware.Services.Provisioning;
+using HyperVmware.Services.Replication;
 using HyperVmware.Services.Settings;
 using HyperVmware.Services.Updates;
 using HyperVmware.Themes;
@@ -22,10 +24,12 @@ using HyperVmware.ViewModels.Disks;
 using HyperVmware.ViewModels.HostSettings;
 using HyperVmware.ViewModels.Library;
 using HyperVmware.ViewModels.Preferences;
+using HyperVmware.ViewModels.Replication;
 using HyperVmware.ViewModels.Settings;
 using HyperVmware.Views;
 using HyperVmware.Views.Disks;
 using HyperVmware.Views.Preferences;
+using HyperVmware.Views.Replication;
 using HyperVmware.Views.Settings;
 
 namespace Screenshot;
@@ -153,6 +157,7 @@ public static class Program
 
         RenderDiskUtilities(local, outDir, string.Empty);
         RenderPassthroughSettings(outDir, string.Empty);
+        RenderReplication(outDir, local);
 
         // The same views in the dark theme. The open window changes its colors at once, as it does when the Windows theme changes.
         new ThemeManager(app).Apply(AppTheme.Dark);
@@ -195,6 +200,72 @@ public static class Program
         Wait(disks.LoadAsync());
         Pump();
         Render(dialog, Path.Combine(outDir, $"disk-utilities{suffix}.png"));
+        dialog.Close();
+    }
+
+    /// <summary>
+    /// Renders the Hyper-V Replica dialogs with the demo replication data: the Replication dialog of the sample primary
+    /// virtual machine, the Enable Replication settings of a virtual machine without replication, and the Replica Server
+    /// Settings of this computer.
+    /// </summary>
+    /// <param name="outDir">The output folder.</param>
+    /// <param name="local">The host of this computer.</param>
+    private static void RenderReplication(string outDir, HostViewModel local)
+    {
+        var replicaHost = new HostConnection(DemoReplicaWorld.SampleReplicaServer);
+        IReplicationService localReplication = DemoReplication(HostConnection.Local);
+        var peer = new ReplicaPeer(replicaHost.DisplayName, DemoReplication(replicaHost), new DemoVmPowerService(TimeSpan.Zero, replicaHost));
+        var prompt = new MessageBoxPrompt(() => null);
+
+        VmItemViewModel primary = local.VirtualMachines.First(v => v.Name == "Windows 11 Test");
+        var replication = new ReplicationViewModel(localReplication, primary.Id, primary.Name, prompt, _ => peer);
+        RenderDialog(new ReplicationDialog(replication), replication.LoadAsync, Path.Combine(outDir, "replication-primary.png"));
+
+        VmItemViewModel other = local.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu", StringComparison.Ordinal));
+        var enable = new ReplicationViewModel(localReplication, other.Id, other.Name, prompt, _ => null)
+        {
+            ReplicaServer = DemoReplicaWorld.SampleReplicaServer,
+            RecoveryPoints = 4,
+        };
+        RenderDialog(new ReplicationDialog(enable), enable.LoadAsync, Path.Combine(outDir, "replication-enable.png"));
+
+        var server = new ReplicaServerSettingsViewModel(localReplication, local.DisplayName);
+        RenderDialog(new ReplicaServerSettingsDialog(server), server.LoadAsync, Path.Combine(outDir, "replica-server-settings.png"));
+    }
+
+    /// <summary>
+    /// Makes the demo replication service of a host with the shared demo data.
+    /// </summary>
+    /// <param name="host">The host.</param>
+    /// <returns>The service.</returns>
+    private static IReplicationService DemoReplication(HostConnection host)
+    {
+        var machines = new DemoHyperVService(host);
+        return new DemoReplicationService(
+            host,
+            DemoReplicaWorld.Shared,
+            async (id, token) => (await machines.GetVirtualMachinesAsync(token)).FirstOrDefault(v => v.Id == id),
+            TimeSpan.Zero);
+    }
+
+    /// <summary>
+    /// Shows a dialog without a modal loop and out of view, renders it to a PNG file, then closes it.
+    /// </summary>
+    /// <param name="dialog">The dialog.</param>
+    /// <param name="load">Loads the data of the dialog.</param>
+    /// <param name="path">The PNG file path.</param>
+    private static void RenderDialog(Window dialog, Func<Task> load, string path)
+    {
+        dialog.WindowStartupLocation = WindowStartupLocation.Manual;
+        dialog.Left = -20000;
+        dialog.Top = -20000;
+        dialog.ShowInTaskbar = false;
+        dialog.ShowActivated = false;
+        dialog.Show();
+        Pump();
+        Wait(load());
+        Pump();
+        Render(dialog, path);
         dialog.Close();
     }
 
