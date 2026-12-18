@@ -37,6 +37,7 @@ public sealed class RdpVmConsole : VmConsoleBase
 
     private readonly HostConnection _connection;
     private readonly RdpClientDriver _driver;
+    private readonly RdpConsoleSurface _surface;
     private readonly WindowsFormsHost _host;
     private string? _notice;
     private readonly DispatcherTimer _autofit;
@@ -60,13 +61,16 @@ public sealed class RdpVmConsole : VmConsoleBase
         _driver = new RdpClientDriver(connection, RdpEndpoint.VmConnect(connection, vmId, enhanced: false));
         _driver.StateChanged += (_, _) => OnDriverStateChanged();
         _driver.FullScreenExited += (_, _) => OnFullScreenExited();
-        _driver.Control.AllowDrop = true;
-        _driver.Control.DragEnter += OnDragEnter;
-        _driver.Control.DragDrop += OnDragDrop;
-        _driver.Control.SizeChanged += (_, _) => ScheduleAutofit();
+
+        // AxHost throws NotSupportedException when a handler is added to its drag-and-drop events.
+        // Thus a panel holds the ActiveX host and gets the drag-and-drop events and the size changes.
+        _surface = new RdpConsoleSurface(_driver.Control);
+        _surface.DragEnter += OnDragEnter;
+        _surface.DragDrop += OnDragDrop;
+        _surface.SizeChanged += (_, _) => ScheduleAutofit();
         _autofit = new DispatcherTimer { Interval = AutofitDelay };
         _autofit.Tick += (_, _) => Autofit();
-        _host = new WindowsFormsHost { Child = _driver.Control };
+        _host = new WindowsFormsHost { Child = _surface };
         _host.Loaded += (_, _) => _driver.TryConnectPending();
     }
 
@@ -194,6 +198,7 @@ public sealed class RdpVmConsole : VmConsoleBase
             _autofit.Stop();
             _host.Child = null;
             _driver.Dispose();
+            _surface.Dispose();
             _host.Dispose();
         }
         else
@@ -208,8 +213,9 @@ public sealed class RdpVmConsole : VmConsoleBase
     /// <summary>
     /// Shows the copy cursor when the user drags files from the host over the console.
     /// The WPF drop events do not reach a Windows Forms control, so the console handles the drop itself.
+    /// The panel that holds the ActiveX host gets the drop, because OLE gives a drop to the nearest parent window that accepts drops.
     /// </summary>
-    /// <param name="sender">The ActiveX host.</param>
+    /// <param name="sender">The panel that holds the ActiveX host.</param>
     /// <param name="e">The drag data.</param>
     private void OnDragEnter(object? sender, System.Windows.Forms.DragEventArgs e)
     {
@@ -221,7 +227,7 @@ public sealed class RdpVmConsole : VmConsoleBase
     /// <summary>
     /// Raises <see cref="VmConsoleBase.FilesDropped"/> with the dropped paths.
     /// </summary>
-    /// <param name="sender">The ActiveX host.</param>
+    /// <param name="sender">The panel that holds the ActiveX host.</param>
     /// <param name="e">The drop data.</param>
     private void OnDragDrop(object? sender, System.Windows.Forms.DragEventArgs e)
     {

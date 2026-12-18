@@ -101,12 +101,26 @@ public sealed record AppPreferences
     public DateTimeOffset? LastUpdateCheck { get; init; }
 
     /// <summary>
+    /// True to write unexpected errors, with their stack traces, to the error log in <c>%LOCALAPPDATA%\HyperVmware\Logs</c>.
+    /// Null uses the default of the running build: a Debug build writes the log, and other builds do not.
+    /// The error handler shows a message for each unexpected error, with or without the log.
+    /// </summary>
+    public bool? WriteErrorLog { get; init; }
+
+    /// <summary>
     /// Gives the update channel to use.
     /// </summary>
     /// <param name="runningIsNightly">True when the running build is a nightly build.</param>
     /// <returns><see cref="UpdateChannel"/>, or the channel of the running build when it is null.</returns>
     public UpdateChannel EffectiveChannel(bool runningIsNightly) =>
         UpdateChannel ?? (runningIsNightly ? Preferences.UpdateChannel.Nightly : Preferences.UpdateChannel.Stable);
+
+    /// <summary>
+    /// Tells if the application writes the error log.
+    /// </summary>
+    /// <param name="isDebugBuild">True when the running build is a Debug build.</param>
+    /// <returns><see cref="WriteErrorLog"/>, or <paramref name="isDebugBuild"/> when it is null.</returns>
+    public bool EffectiveWriteErrorLog(bool isDebugBuild) => WriteErrorLog ?? isDebugBuild;
 
     /// <summary>
     /// Gives a copy with good values. Unknown enum values go back to their defaults, a hotkey without both Ctrl and

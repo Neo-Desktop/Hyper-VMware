@@ -1,3 +1,4 @@
+using System.Globalization;
 using HyperVmware.Models.Settings;
 using HyperVmware.Services.Settings;
 using Xunit;
@@ -64,15 +65,51 @@ public sealed class HelperTests
     }
 
     /// <summary>
-    /// Sizes format in MB, GB and TB.
+    /// Sizes format in MB, GB and TB. The test uses fixed cultures without the user overrides of Windows,
+    /// so that the result does not change with the number format of the computer.
     /// </summary>
     [Fact]
     public void SizesFormat()
     {
-        Assert.Equal("512 MB", HyperVmware.ViewModels.Settings.SizeText.FromMegabytes(512));
-        Assert.Equal("4 GB", HyperVmware.ViewModels.Settings.SizeText.FromMegabytes(4096));
-        Assert.Equal("1.5 GB", HyperVmware.ViewModels.Settings.SizeText.FromMegabytes(1536));
-        Assert.Equal("127 GB", HyperVmware.ViewModels.Settings.SizeText.FromBytes(127L << 30));
-        Assert.Equal("2 TB", HyperVmware.ViewModels.Settings.SizeText.FromBytes(2048L << 30));
+        WithCulture("en-US", () =>
+        {
+            Assert.Equal("512 MB", HyperVmware.ViewModels.Settings.SizeText.FromMegabytes(512));
+            Assert.Equal("4 GB", HyperVmware.ViewModels.Settings.SizeText.FromMegabytes(4096));
+            Assert.Equal("1.5 GB", HyperVmware.ViewModels.Settings.SizeText.FromMegabytes(1536));
+            Assert.Equal("127 GB", HyperVmware.ViewModels.Settings.SizeText.FromBytes(127L << 30));
+            Assert.Equal("2 TB", HyperVmware.ViewModels.Settings.SizeText.FromBytes(2048L << 30));
+        });
+    }
+
+    /// <summary>
+    /// The size texts are for the user, so they use the decimal separator of the current culture.
+    /// </summary>
+    [Fact]
+    public void SizesUseCultureDecimalSeparator()
+    {
+        WithCulture("de-DE", () =>
+        {
+            Assert.Equal("1,5 GB", HyperVmware.ViewModels.Settings.SizeText.FromMegabytes(1536));
+            Assert.Equal("1,5 TB", HyperVmware.ViewModels.Settings.SizeText.FromBytes(1536L << 30));
+        });
+    }
+
+    /// <summary>
+    /// Runs an action with a fixed current culture, without the user overrides of Windows, and then sets the old culture again.
+    /// </summary>
+    /// <param name="name">The culture name, for example "en-US".</param>
+    /// <param name="action">The action.</param>
+    private static void WithCulture(string name, Action action)
+    {
+        CultureInfo old = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = new CultureInfo(name, useUserOverride: false);
+        try
+        {
+            action();
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = old;
+        }
     }
 }

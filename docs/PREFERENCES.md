@@ -18,8 +18,11 @@ The application keeps the preferences in `%LOCALAPPDATA%\HyperVmware\preferences
 | Show tray icon | When the icon shows in the notification area: Always, When a virtual machine is powered on, or Never. | Always |
 | Keep Hyper-VMware running in the background when the window closes | The close button hides the window in the notification area. It is not available when "Show tray icon" is Never. | On |
 | Show a notification when a virtual machine changes its power state | Shows a notification when a virtual machine goes on, off, suspended or paused. Notifications show only while the window is hidden. | On |
+| Write unexpected errors to a log file | Writes each unexpected error, with its stack trace, to `%LOCALAPPDATA%\HyperVmware\Logs\errors-YYYY-MM-DD.log`. The folder keeps the newest 10 files. | On in Debug builds. Off in other builds. |
 
 The Clone wizard uses the folder of the last clone first. Then it uses the default location.
+
+The application always catches unexpected errors, in all builds. An error on the UI thread shows a message, and the application continues to run. The message gives the path of the log file when the log is on. An error on a background thread stops the application, but the log gets the error first.
 
 ## 3. Hotkeys page
 
