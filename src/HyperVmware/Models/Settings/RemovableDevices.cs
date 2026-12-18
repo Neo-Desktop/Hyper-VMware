@@ -1,9 +1,9 @@
-using System.IO;
+using HyperVmware.Services;
 
 namespace HyperVmware.Models.Settings;
 
 /// <summary>
-/// The changes of the VM > Removable Devices menu: insert or eject the disc image of a DVD drive, and
+/// The changes of the VM > Removable Devices menu: insert or eject the disc image of a DVD drive or the floppy disk, and
 /// connect or disconnect a network adapter, as the Media menu of Virtual Machine Connection and the
 /// Removable Devices menu of VMware Workstation do. Hyper-V accepts these changes while the virtual machine runs.
 /// Each method gives a changed copy of the settings, for <see cref="Services.Settings.IVmSettingsService.ApplyAsync"/>.
@@ -42,8 +42,19 @@ public static class RemovableDevices
     {
         ArgumentNullException.ThrowIfNull(drive);
         string place = ControllerOf(settings, drive) is { } controller ? $" ({controller.DisplayName}:{drive.Location})" : string.Empty;
-        string media = drive.MediaPath.Length == 0 ? EmptyText : Path.GetFileName(drive.MediaPath);
+        string media = drive.MediaPath.Length == 0 ? EmptyText : HostPaths.FileName(drive.MediaPath);
         return $"CD/DVD{place}: {media}";
+    }
+
+    /// <summary>
+    /// Gives the menu text of the floppy drive, for example "Floppy: drivers.vfd".
+    /// </summary>
+    /// <param name="drive">The floppy drive.</param>
+    /// <returns>The text.</returns>
+    public static string FloppyText(FloppyDriveSettings drive)
+    {
+        ArgumentNullException.ThrowIfNull(drive);
+        return $"Floppy: {(drive.MediaPath.Length == 0 ? EmptyText : HostPaths.FileName(drive.MediaPath))}";
     }
 
     /// <summary>
@@ -73,6 +84,24 @@ public static class RemovableDevices
         var drives = settings.Drives.ToArray();
         drives[index] = drives[index] with { MediaPath = isoPath.Trim() };
         return settings with { Drives = drives };
+    }
+
+    /// <summary>
+    /// Gives settings where the floppy drive has another virtual floppy disk, a new blank disk, or no disk.
+    /// </summary>
+    /// <param name="settings">The settings of the virtual machine.</param>
+    /// <param name="vfdPath">The path of the .vfd file on the host. Empty to eject the disk.</param>
+    /// <param name="createNew">True to make a new blank floppy disk file at the path first.</param>
+    /// <returns>The changed settings.</returns>
+    /// <exception cref="ArgumentException">The virtual machine has no floppy drive (generation 2).</exception>
+    public static VmHardwareSettings WithFloppyMedia(VmHardwareSettings settings, string vfdPath, bool createNew = false)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(vfdPath);
+        FloppyDriveSettings drive = settings.Floppy
+            ?? throw new ArgumentException("The floppy drive is not in the settings of the virtual machine.", nameof(settings));
+        string path = vfdPath.Trim();
+        return settings with { Floppy = drive with { MediaPath = path, CreateNew = createNew && path.Length > 0 } };
     }
 
     /// <summary>

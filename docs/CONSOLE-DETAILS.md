@@ -52,7 +52,7 @@ Type Clipboard Text and Send Key use the Hyper-V keyboard device (`Msvm_Keyboard
 
 ## Removable devices
 
-`RemovableDevices` makes a changed copy of `VmHardwareSettings`. The menu gives the original and the copy to `IVmSettingsService.ApplyAsync`, as the settings dialog does. The service changes only the DVD media path or the switch connection, and Hyper-V accepts these changes while the virtual machine runs. The menu reads the settings each time it opens.
+`RemovableDevices` makes a changed copy of `VmHardwareSettings`. The menu gives the original and the copy to `IVmSettingsService.ApplyAsync`, as the settings dialog does. The service changes only the DVD media path, the floppy disk (`WithFloppyMedia`, which can also ask for a new blank .vfd file) or the switch connection, and Hyper-V accepts these changes while the virtual machine runs. The menu reads the settings each time it opens.
 
 ## Pause
 
@@ -65,4 +65,3 @@ Type Clipboard Text and Send Key use the Hyper-V keyboard device (`Msvm_Keyboard
 | Zoom levels (25% to 200%) of VMConnect | The console is a Windows Forms control in WPF. WPF cannot scale or clip it in a scroll area. "Fit to window" and "Real size" cover the usual cases. |
 | Resize the guest in a basic session | The basic session has no display control channel. A later version can set the resolution of a generation 2 guest with `Msvm_SyntheticDisplayControllerSettingData`, but that needs a restart of the guest. |
 | Selected drives and Plug and Play devices | The control needs the non-scriptable drive and device collections. USB devices use VM > Removable Devices > USB Devices. |
-| Floppy disk images | The settings model does not have floppy drives yet. |
