@@ -43,6 +43,11 @@ public sealed class VmSettingsEditor : ObservableObject
             }
         }
 
+        if (original.Floppy is { } floppy)
+        {
+            HardwarePages.Add(new FloppyDrivePageViewModel(original, floppy));
+        }
+
         foreach (NetworkAdapterSettings adapter in original.NetworkAdapters)
         {
             HardwarePages.Add(new NetworkAdapterPageViewModel(original, adapter));

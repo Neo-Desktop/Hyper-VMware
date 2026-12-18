@@ -274,6 +274,26 @@
         </StackPanel>
     </DataTemplate>
 
+    <!-- Floppy drive (generation 1 only). -->
+    <DataTemplate DataType="{x:Type s:FloppyDrivePageViewModel}">
+        <GroupBox Header="Connection" Style="{StaticResource Group}">
+            <StackPanel>
+                <RadioButton Content="Empty (no media)" IsChecked="{Binding IsEmpty}" GroupName="{Binding Id}" />
+                <RadioButton Content="Use floppy image file:" IsChecked="{Binding HasMedia}" GroupName="{Binding Id}" />
+                <StackPanel Margin="20,2,0,0" IsEnabled="{Binding HasMedia}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}" Click="OnBrowseMediaClick" Tag="{Binding ElementName=FloppyBox}"
+                                IsEnabled="{Binding CanBrowse}" />
+                        <TextBox x:Name="FloppyBox" Text="{Binding MediaPath, UpdateSourceTrigger=PropertyChanged}" />
+                    </DockPanel>
+                    <CheckBox Content="Create a new blank floppy image (1.44 MB)" IsChecked="{Binding CreateNew}" Margin="0,6,0,0" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource Note}" Margin="20,2,0,0"
+                           Text="The path is on the Hyper-V host. You can change the media while the virtual machine runs. The guest must format a new floppy image." />
+            </StackPanel>
+        </GroupBox>
+    </DataTemplate>
+
     <!-- Network adapter. -->
     <DataTemplate DataType="{x:Type s:NetworkAdapterPageViewModel}">
         <StackPanel>

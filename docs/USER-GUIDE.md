@@ -188,7 +188,7 @@ For the full procedures, see [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
 3. On the Hardware tab or the Options tab, select an item and change its settings.
 4. Click OK.
 
-You can change memory, processors, hard disks, CD/DVD drives, network adapters, SCSI controllers, serial ports, GPU partitions, assigned PCI devices, firmware, secure boot, TPM, integration services, snapshots and the automatic start and stop actions. Some settings are read-only while the virtual machine is on. For all the settings, see [VM-SETTINGS.md](VM-SETTINGS.md).
+You can change memory, processors, hard disks, CD/DVD drives, the floppy drive, network adapters, SCSI controllers, serial ports, GPU partitions, assigned PCI devices, firmware, secure boot, TPM, integration services, snapshots and the automatic start and stop actions. Some settings are read-only while the virtual machine is on. For all the settings, see [VM-SETTINGS.md](VM-SETTINGS.md).
 
 ### 4.15 Encrypt or shield a virtual machine
 

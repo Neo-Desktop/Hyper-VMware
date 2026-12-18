@@ -169,6 +169,7 @@ public sealed class VmSettingsBuilder
         Processor = original.Processor;
         Memory = original.Memory;
         IntegrationServices = original.IntegrationServices;
+        Floppy = original.Floppy;
     }
 
     /// <summary>The general settings.</summary>
@@ -204,6 +205,9 @@ public sealed class VmSettingsBuilder
     /// <summary>The network adapters.</summary>
     public List<NetworkAdapterSettings> NetworkAdapters { get; } = new();
 
+    /// <summary>The floppy drive. The floppy page sets it. Null when the virtual machine has no floppy drive.</summary>
+    public FloppyDriveSettings? Floppy { get; set; }
+
     /// <summary>The COM ports.</summary>
     public List<ComPortSettings> ComPorts { get; } = new();
 
@@ -232,6 +236,7 @@ public sealed class VmSettingsBuilder
         Drives = Drives.ToList(),
         NetworkAdapters = NetworkAdapters.ToList(),
         ComPorts = ComPorts.ToList(),
+        Floppy = Floppy,
         GpuPartitions = GpuPartitions.ToList(),
         AssignedDevices = AssignedDevices.ToList(),
     });

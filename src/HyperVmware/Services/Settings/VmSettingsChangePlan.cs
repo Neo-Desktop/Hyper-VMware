@@ -65,6 +65,9 @@ public sealed class VmSettingsChangePlan
     /// <summary>The PCI Express devices to assign to the virtual machine.</summary>
     public IReadOnlyList<AssignedDeviceSettings> AddedAssignedDevices { get; private init; } = Array.Empty<AssignedDeviceSettings>();
 
+    /// <summary>The floppy drive before and after the edit. Null when the floppy drive did not change.</summary>
+    public (FloppyDriveSettings Old, FloppyDriveSettings New)? ChangedFloppy { get; private init; }
+
     /// <summary>The COM ports with a changed pipe path.</summary>
     public IReadOnlyList<ComPortSettings> ChangedComPorts { get; private init; } = Array.Empty<ComPortSettings>();
 
@@ -75,7 +78,7 @@ public sealed class VmSettingsChangePlan
         && RemovedControllers.Count == 0 && AddedControllers.Count == 0
         && RemovedDrives.Count == 0 && AddedDrives.Count == 0 && ChangedDrives.Count == 0
         && RemovedAdapters.Count == 0 && AddedAdapters.Count == 0 && ChangedAdapters.Count == 0
-        && ChangedComPorts.Count == 0
+        && ChangedComPorts.Count == 0 && ChangedFloppy is null
         && RemovedGpuPartitions.Count == 0 && AddedGpuPartitions.Count == 0 && ChangedGpuPartitions.Count == 0
         && RemovedAssignedDevices.Count == 0 && AddedAssignedDevices.Count == 0;
 
@@ -125,6 +128,7 @@ public sealed class VmSettingsChangePlan
             AddedAdapters = addedAdapters,
             ChangedAdapters = changedAdapters,
             ChangedComPorts = changedPorts.Select(p => p.New).ToList(),
+            ChangedFloppy = CompareFloppy(original.Floppy, edited.Floppy),
             RemovedGpuPartitions = removedGpus,
             AddedGpuPartitions = addedGpus,
             ChangedGpuPartitions = changedGpus,
@@ -132,6 +136,19 @@ public sealed class VmSettingsChangePlan
             AddedAssignedDevices = addedDevices,
         };
     }
+
+    /// <summary>
+    /// Compares the floppy drive before and after the edit. The drive is fixed hardware, so only a change of the
+    /// media or a request for a new disk file is a change. A drive that is not in both copies cannot change.
+    /// </summary>
+    /// <param name="before">The floppy drive that the service read.</param>
+    /// <param name="after">The floppy drive after the edit.</param>
+    /// <returns>The old and the new value, or null when there is no change.</returns>
+    private static (FloppyDriveSettings Old, FloppyDriveSettings New)? CompareFloppy(FloppyDriveSettings? before, FloppyDriveSettings? after)
+        => before is not null && after is not null && string.Equals(before.Id, after.Id, StringComparison.OrdinalIgnoreCase)
+            && (after.CreateNew || !string.Equals(before.MediaPath, after.MediaPath, StringComparison.OrdinalIgnoreCase))
+            ? (before, after)
+            : null;
 
     /// <summary>
     /// Compares two lists of devices by identifier. The method uses a dictionary, so the time is linear.

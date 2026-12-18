@@ -26,13 +26,13 @@ public partial class SettingsPageTemplates : ResourceDictionary
     /// <param name="e">Not used.</param>
     private void OnBrowseMediaClick(object sender, RoutedEventArgs e)
     {
-        if (sender is not Button { Tag: TextBox box, DataContext: DrivePageViewModel page } button)
+        if (sender is not Button { Tag: TextBox box, DataContext: IMediaFilePage page } button)
         {
             return;
         }
 
-        FileDialog dialog = page is HardDiskPageViewModel { CreateNew: true }
-            ? new SaveFileDialog { DefaultExt = ".vhdx", OverwritePrompt = true }
+        FileDialog dialog = page.BrowsesForNewFile
+            ? new SaveFileDialog { DefaultExt = page.DefaultExtension, OverwritePrompt = true }
             : new OpenFileDialog { CheckFileExists = true };
         dialog.Filter = page.BrowseFilter;
         dialog.FileName = box.Text;
