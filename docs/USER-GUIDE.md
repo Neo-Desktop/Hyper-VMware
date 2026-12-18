@@ -253,6 +253,10 @@ Power Off and Reset do not shut down the guest operating system. Unsaved data in
 
 During a state change (for example "Starting" or "Saving"), the commands are not available. The list refreshes after each command.
 
+### 4.23 Map, compact or convert a virtual disk
+
+Click VM > Manage > Virtual Disk Utilities. You can mount a disk on the host to open its files, compact a disk to make its file smaller, and convert a disk to a different format (VHD or VHDX) or type (dynamically expanding or fixed size). The virtual machine must be off. For the procedures and the limits, see [DISK-UTILITIES.md](DISK-UTILITIES.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |
@@ -267,3 +271,4 @@ During a state change (for example "Starting" or "Saving"), the commands are not
 
 - Import with copy does not copy a virtual machine that has snapshots. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 - The guest operating system name is not shown.
+

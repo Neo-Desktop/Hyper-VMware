@@ -5,8 +5,13 @@ using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using HyperVmware;
 using HyperVmware.Library;
+using HyperVmware.Models;
 using HyperVmware.Services;
+using HyperVmware.Services.Disks;
+using HyperVmware.Services.Settings;
 using HyperVmware.ViewModels;
+using HyperVmware.ViewModels.Disks;
+using HyperVmware.Views.Disks;
 
 namespace Screenshot;
 
@@ -74,6 +79,25 @@ public static class Program
         vm.Library.SearchText = "tag:windows -is:off";
         Pump();
         Render(window, Path.Combine(outDir, "library-search.png"));
+
+        // The Virtual Disk Utilities dialog for a virtual machine that is off.
+        VmItemViewModel off = local.VirtualMachines.First(v => v.State == VmState.Off);
+        var disks = new DiskUtilitiesViewModel(
+            new DemoVirtualDiskService(TimeSpan.Zero), VmSettingsServiceFactory.Create(local.Service)!, off.Id, off.Name, off.State);
+        var dialog = new DiskUtilitiesDialog(disks)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = -20000,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+        };
+        dialog.Show();
+        Pump();
+        Wait(disks.LoadAsync());
+        Pump();
+        Render(dialog, Path.Combine(outDir, "disk-utilities.png"));
+        dialog.Close();
 
         window.Close();
     }
