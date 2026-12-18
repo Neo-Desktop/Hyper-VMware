@@ -62,6 +62,9 @@ public sealed record VmHardwareSettings
     /// <summary>The hard disk drives and DVD drives on all controllers.</summary>
     public IReadOnlyList<DriveSettings> Drives { get; init; } = Array.Empty<DriveSettings>();
 
+    /// <summary>The floppy drive. Only a generation 1 virtual machine has one. Null for generation 2.</summary>
+    public FloppyDriveSettings? Floppy { get; init; }
+
     /// <summary>The network adapters.</summary>
     public IReadOnlyList<NetworkAdapterSettings> NetworkAdapters { get; init; } = Array.Empty<NetworkAdapterSettings>();
 
@@ -242,6 +245,25 @@ public sealed record DriveSettings(string Id, DriveKind Kind, string ControllerI
 
     /// <summary>The new virtual size in bytes, to expand the disk. Zero means no change.</summary>
     public long ExpandToBytes { get; init; }
+}
+
+/// <summary>
+/// The floppy drive of a generation 1 virtual machine. Hyper-V gives each generation 1 virtual machine one floppy
+/// drive. The drive cannot be added or removed, but its virtual floppy disk (.vfd file) can change while the virtual machine runs.
+/// </summary>
+/// <param name="Id">The WMI path of the drive settings.</param>
+/// <param name="MediaId">The WMI path of the media settings. Null when the drive is empty.</param>
+/// <param name="MediaPath">The path of the .vfd file on the host. Empty when the drive is empty.</param>
+public sealed record FloppyDriveSettings(string Id, string? MediaId, string MediaPath)
+{
+    /// <summary>The file name extension of a virtual floppy disk.</summary>
+    public const string Extension = ".vfd";
+
+    /// <summary>The size of a virtual floppy disk that Hyper-V makes: a 1.44 MB, 3.5 inch disk.</summary>
+    public const long DiskBytes = 1_474_560;
+
+    /// <summary>True to make a new blank virtual floppy disk file at <see cref="MediaPath"/> before Hyper-V inserts it.</summary>
+    public bool CreateNew { get; init; }
 }
 
 /// <summary>
