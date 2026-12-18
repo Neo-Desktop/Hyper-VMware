@@ -58,6 +58,10 @@ public sealed class WindowLibraryDialogs : ILibraryDialogs
     }
 
     /// <inheritdoc />
+    public bool ShowTeamSettings(TeamSettingsViewModel settings) =>
+        new TeamSettingsDialog(settings) { Owner = _owner }.ShowDialog() == true;
+
+    /// <inheritdoc />
     public void ShowError(string title, string message)
     {
         MessageBox.Show(_owner, message, title, MessageBoxButton.OK, MessageBoxImage.Warning);

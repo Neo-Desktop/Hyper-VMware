@@ -20,4 +20,11 @@ public interface ILibraryDialogs
     /// <param name="title">The window title.</param>
     /// <param name="message">The error text.</param>
     void ShowError(string title, string message);
+
+    /// <summary>
+    /// Shows the Team Settings dialog of a folder. The default implementation shows no dialog.
+    /// </summary>
+    /// <param name="settings">The view model of the dialog.</param>
+    /// <returns>True when the user pushes OK, false when the user cancels.</returns>
+    bool ShowTeamSettings(TeamSettingsViewModel settings) => false;
 }

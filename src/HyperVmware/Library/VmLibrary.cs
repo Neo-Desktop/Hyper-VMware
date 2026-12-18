@@ -12,7 +12,7 @@ namespace HyperVmware.Library;
 /// <item>A virtual machine or a folder that refers to a folder that is not there is at the top level.</item>
 /// </list>
 /// </remarks>
-public sealed class VmLibrary
+public sealed partial class VmLibrary
 {
     /// <summary>The text between the names in a folder path, for example "Lab / Web".</summary>
     public const string PathSeparator = " / ";
@@ -47,7 +47,13 @@ public sealed class VmLibrary
                 continue;
             }
 
-            _folders[folder.Id] = new LibraryFolder { Id = folder.Id, Name = folder.Name.Trim(), ParentId = folder.ParentId };
+            _folders[folder.Id] = new LibraryFolder
+            {
+                Id = folder.Id,
+                Name = folder.Name.Trim(),
+                ParentId = folder.ParentId,
+                Team = LibraryTeam.Normalize(folder.Team),
+            };
         }
 
         foreach (LibraryFolder folder in _folders.Values)
@@ -360,7 +366,7 @@ public sealed class VmLibrary
         var data = new LibraryData();
         foreach (LibraryFolder folder in _folders.Values.OrderBy(f => f.Id, StringComparer.Ordinal))
         {
-            data.Folders.Add(new LibraryFolder { Id = folder.Id, Name = folder.Name, ParentId = folder.ParentId });
+            data.Folders.Add(new LibraryFolder { Id = folder.Id, Name = folder.Name, ParentId = folder.ParentId, Team = folder.Team?.Clone() });
         }
 
         foreach ((string vmId, LibraryEntry entry) in _entries)

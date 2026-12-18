@@ -81,6 +81,7 @@
             <Separator />
             <MenuItem Header="M_anage">
                 <MenuItem Header="_Clone..." Click="OnCloneClick" />
+                <MenuItem Header="M_igrate..." Click="OnMigrateClick" />
                 <MenuItem Header="_Delete from Disk..." Command="{x:Static local:MainWindow.DeleteVmCommand}" InputGestureText="Del" />
             </MenuItem>
             <MenuItem Header="_Remote Console Access..." Click="OnRemoteAccessClick" />
@@ -91,6 +92,10 @@
         <!-- Context menu of the host node. -->
         <ContextMenu x:Key="HostContextMenu">
             <MenuItem Header="New _Folder..." Click="OnNewFolderClick" />
+            <MenuItem Header="_Power" SubmenuOpened="OnGroupPowerSubmenuOpened">
+                <!-- The handler puts the power operations for all virtual machines of the host here when the submenu opens. -->
+                <MenuItem Header="(no virtual machines)" IsEnabled="False" />
+            </MenuItem>
             <Separator />
             <MenuItem Header="_Connect" Click="OnHostConnectClick" />
             <MenuItem Header="Connect _As..." Click="OnConnectAsClick" />
@@ -105,6 +110,21 @@
             <MenuItem Header="Re_name..." Click="OnRenameFolderClick" InputGestureText="F2" />
             <MenuItem Header="_Delete Folder" Click="OnDeleteFolderClick" InputGestureText="Del"
                       ToolTip="Delete the folder. Its contents move to the parent folder. The virtual machines do not change." />
+            <Separator />
+            <MenuItem Header="_Power" SubmenuOpened="OnGroupPowerSubmenuOpened">
+                <!-- The handler puts the power operations for the folder or team here when the submenu opens. -->
+                <MenuItem Header="(no virtual machines)" IsEnabled="False" />
+            </MenuItem>
+            <MenuItem Header="_Team Settings..." Click="OnTeamSettingsClick"
+                      ToolTip="Make the folder a team, and set the start order and the delay between starts." />
+        </ContextMenu>
+
+        <!-- Context menu of a tag node. -->
+        <ContextMenu x:Key="TagContextMenu">
+            <MenuItem Header="_Power" SubmenuOpened="OnGroupPowerSubmenuOpened">
+                <!-- The handler puts the power operations for the virtual machines with the tag here when the submenu opens. -->
+                <MenuItem Header="(no virtual machines)" IsEnabled="False" />
+            </MenuItem>
         </ContextMenu>
 
         <!-- Tree item styles of the library: nodes bind the expanded state and get a context menu for their kind. -->
@@ -116,6 +136,9 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding Kind}" Value="{x:Static lib:LibraryNodeKind.Folder}">
                     <Setter Property="ContextMenu" Value="{StaticResource FolderContextMenu}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Kind}" Value="{x:Static lib:LibraryNodeKind.Tag}">
+                    <Setter Property="ContextMenu" Value="{StaticResource TagContextMenu}" />
                 </DataTrigger>
             </Style.Triggers>
         </Style>
@@ -640,6 +663,7 @@
                 <MenuItem Header="Capture Scree_n..." Command="{x:Static local:MainWindow.CaptureScreenCommand}" />
                 <MenuItem Header="_Manage">
                     <MenuItem Header="_Clone..." Click="OnCloneClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
+                    <MenuItem Header="M_igrate..." Click="OnMigrateClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
                     <MenuItem Header="Re_name..." Command="{x:Static local:MainWindow.RenameVmCommand}" InputGestureText="F2" />
                     <MenuItem Header="_Delete from Disk..." Command="{x:Static local:MainWindow.DeleteVmCommand}" InputGestureText="Del" />
                     <MenuItem Header="Virtual _Disk Utilities..." Click="OnDiskUtilitiesClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
@@ -699,6 +723,10 @@
             <Separator Visibility="{Binding Sharing.TransferText, Converter={StaticResource NullToCollapsed}}" />
             <StatusBarItem Visibility="{Binding Sharing.TransferText, Converter={StaticResource NullToCollapsed}}">
                 <TextBlock Text="{Binding Sharing.TransferText}" TextTrimming="CharacterEllipsis" />
+            </StatusBarItem>
+            <Separator Visibility="{Binding ActivityText, Converter={StaticResource NullToCollapsed}}" />
+            <StatusBarItem Visibility="{Binding ActivityText, Converter={StaticResource NullToCollapsed}}">
+                <TextBlock Text="{Binding ActivityText}" TextTrimming="CharacterEllipsis" />
             </StatusBarItem>
             <StatusBarItem HorizontalAlignment="Right">
                 <TextBlock Text="{Binding SummaryText}" Foreground="{StaticResource SubtleTextBrush}" />
