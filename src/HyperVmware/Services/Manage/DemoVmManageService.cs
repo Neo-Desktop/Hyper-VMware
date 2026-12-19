@@ -33,4 +33,12 @@ public sealed class DemoVmManageService : VmManageServiceBase
         DemoHyperVService.RemoveMachine(vmId);
         return VmDeleteResult.Empty;
     }
+
+    /// <inheritdoc />
+    protected override async Task<string> UpgradeCoreAsync(string vmId, CancellationToken cancellationToken)
+    {
+        await Task.Delay(_delay, cancellationToken);
+        DemoHyperVService.UpgradeMachine(vmId);
+        return DemoHyperVService.LatestConfigurationVersion;
+    }
 }

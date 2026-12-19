@@ -20,6 +20,26 @@ public static class VmManageRules
     public static bool CanDelete(VmState state) => state is VmState.Off or VmState.Saved;
 
     /// <summary>
+    /// Gives true when the configuration version of the virtual machine can be upgraded in the state.
+    /// Hyper-V needs the virtual machine to be off or saved.
+    /// </summary>
+    /// <param name="state">The power state of the virtual machine.</param>
+    /// <returns>True when the state is off or saved.</returns>
+    public static bool CanUpgrade(VmState state) => state is VmState.Off or VmState.Saved;
+
+    /// <summary>
+    /// Gives the message for the user after an upgrade of the configuration version.
+    /// </summary>
+    /// <param name="name">The name of the virtual machine.</param>
+    /// <param name="before">The version before the upgrade, for example "9.0".</param>
+    /// <param name="after">The version after the upgrade.</param>
+    /// <returns>The message.</returns>
+    public static string DescribeUpgrade(string name, string before, string after) =>
+        string.Equals(before, after, StringComparison.OrdinalIgnoreCase)
+            ? $"\"{name}\" already has the newest configuration version that this host supports ({after})."
+            : $"The configuration version of \"{name}\" is now {after}. It was {before}.";
+
+    /// <summary>
     /// Checks a new name for a virtual machine and removes the spaces at the start and at the end.
     /// </summary>
     /// <param name="name">The name that the user typed.</param>

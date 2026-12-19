@@ -141,3 +141,51 @@ public enum AddableDevice
     /// <summary>A host PCI Express device, with Discrete Device Assignment (DDA).</summary>
     PciDevice,
 }
+
+/// <summary>
+/// The VLAN mode of a network adapter port.
+/// The values are the same as Msvm_EthernetSwitchPortVlanSettingData.OperationMode.
+/// </summary>
+public enum VlanMode : uint
+{
+    /// <summary>The port sends and gets the frames of one VLAN (the access VLAN). An access VLAN of zero means no tagging.</summary>
+    Access = 1,
+
+    /// <summary>The port sends and gets the frames of a list of VLANs, and untagged frames go to the native VLAN.</summary>
+    Trunk = 2,
+
+    /// <summary>The port is in a private VLAN: a primary VLAN with secondary VLANs.</summary>
+    Private = 3,
+}
+
+/// <summary>
+/// The mode of a port in a private VLAN.
+/// The values are the same as Msvm_EthernetSwitchPortVlanSettingData.PvlanMode.
+/// </summary>
+public enum PrivateVlanMode : uint
+{
+    /// <summary>The port can communicate only with promiscuous ports.</summary>
+    Isolated = 1,
+
+    /// <summary>The port can communicate with ports in the same community and with promiscuous ports.</summary>
+    Community = 2,
+
+    /// <summary>The port can communicate with all the ports of the primary VLAN.</summary>
+    Promiscuous = 3,
+}
+
+/// <summary>
+/// How Hyper-V selects the screen resolutions that the guest can use.
+/// The values are the same as Msvm_SyntheticDisplayControllerSettingData.ResolutionType.
+/// </summary>
+public enum VideoResolutionMode : byte
+{
+    /// <summary>The guest can use all resolutions up to the maximum resolution.</summary>
+    Maximum = 2,
+
+    /// <summary>The guest can use only the one resolution.</summary>
+    Single = 3,
+
+    /// <summary>The guest uses the default resolution of Hyper-V.</summary>
+    Default = 4,
+}

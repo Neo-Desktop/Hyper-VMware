@@ -1,4 +1,5 @@
 using HyperVmware.Models.Settings;
+using HyperVmware.SettingsRules;
 
 namespace HyperVmware.ViewModels.Settings;
 
@@ -262,6 +263,9 @@ public sealed class HardDiskPageViewModel : DrivePageViewModel
     private double _newSizeGB;
     private bool _newDynamic;
     private double _expandToGB;
+    private bool _qosEnabled;
+    private long _minimumIops;
+    private long _maximumIops;
 
     /// <summary>
     /// Makes the page.
@@ -282,6 +286,9 @@ public sealed class HardDiskPageViewModel : DrivePageViewModel
         _createNew = createNew && IsNew;
         _newSizeGB = drive.NewDiskBytes > 0 ? drive.NewDiskBytes / BytesPerGB : 127;
         _newDynamic = drive.NewDiskDynamic;
+        _qosEnabled = drive.MinimumIops > 0 || drive.MaximumIops > 0;
+        _minimumIops = drive.MinimumIops;
+        _maximumIops = drive.MaximumIops;
         Refresh();
     }
 
@@ -364,12 +371,35 @@ public sealed class HardDiskPageViewModel : DrivePageViewModel
         set => Edit(ref _expandToGB, value);
     }
 
+    /// <summary>True when Storage QoS is on: the disk has a minimum or a maximum IOPS value.</summary>
+    public bool QosEnabled
+    {
+        get => _qosEnabled;
+        set => Edit(ref _qosEnabled, value);
+    }
+
+    /// <summary>The minimum (reserved) IOPS, in normalized 8 KB operations. Zero means no reservation.</summary>
+    public long MinimumIops
+    {
+        get => _minimumIops;
+        set => Edit(ref _minimumIops, value);
+    }
+
+    /// <summary>The maximum IOPS, in normalized 8 KB operations. Zero means no limit.</summary>
+    public long MaximumIops
+    {
+        get => _maximumIops;
+        set => Edit(ref _maximumIops, value);
+    }
+
     /// <inheritdoc />
     protected override DriveSettings Build() => base.Build() with
     {
         NewDiskBytes = CreateNew ? (long)Math.Round(NewSizeGB * BytesPerGB) : 0,
         NewDiskDynamic = NewDynamic,
         ExpandToBytes = CanExpand && ExpandToGB > 0 ? (long)Math.Round(ExpandToGB * BytesPerGB) : 0,
+        MinimumIops = QosEnabled ? MinimumIops : 0,
+        MaximumIops = QosEnabled ? MaximumIops : 0,
     };
 
     /// <inheritdoc />
@@ -385,6 +415,11 @@ public sealed class HardDiskPageViewModel : DrivePageViewModel
         if (path.Length > 0 && !vhd && !path.EndsWith(".vhdx", StringComparison.OrdinalIgnoreCase))
         {
             return "The virtual disk file must have the extension .vhdx or .vhd.";
+        }
+
+        if (QosEnabled && SettingsFieldRules.ValidateIops(MinimumIops, MaximumIops) is { } qos)
+        {
+            return qos;
         }
 
         if (CreateNew)
@@ -586,6 +621,16 @@ public sealed class NetworkAdapterPageViewModel : DevicePageViewModel
     private string _macAddress;
     private bool _vlanEnabled;
     private int _vlanId;
+    private VlanMode _vlanMode;
+    private int _nativeVlanId;
+    private string _trunkVlanIds;
+    private PrivateVlanMode _privateVlanMode;
+    private int _primaryVlanId;
+    private int _secondaryVlanId;
+    private string _secondaryVlanIds;
+    private int _bandwidthWeight;
+    private bool _deviceNaming;
+    private bool _protectedNetwork;
     private long _minimumMbps;
     private long _maximumMbps;
     private bool _macSpoofing;
@@ -609,8 +654,18 @@ public sealed class NetworkAdapterPageViewModel : DevicePageViewModel
         _switchName = adapter.SwitchName.Length == 0 ? NotConnected : adapter.SwitchName;
         _staticMac = adapter.StaticMac;
         _macAddress = MacAddress.Format(adapter.MacAddress);
-        _vlanEnabled = adapter.VlanId > 0;
+        _vlanEnabled = adapter.HasVlan;
+        _vlanMode = adapter.VlanMode;
         _vlanId = adapter.VlanId > 0 ? adapter.VlanId : 1;
+        _nativeVlanId = adapter.NativeVlanId > 0 ? adapter.NativeVlanId : 1;
+        _trunkVlanIds = adapter.TrunkVlanIds;
+        _privateVlanMode = adapter.PrivateVlanMode;
+        _primaryVlanId = adapter.PrimaryVlanId > 0 ? adapter.PrimaryVlanId : 1;
+        _secondaryVlanId = adapter.SecondaryVlanId > 0 ? adapter.SecondaryVlanId : 1;
+        _secondaryVlanIds = adapter.SecondaryVlanIds;
+        _bandwidthWeight = adapter.BandwidthWeight;
+        _deviceNaming = adapter.DeviceNaming;
+        _protectedNetwork = adapter.ProtectedNetwork;
         _minimumMbps = adapter.MinimumBandwidthMbps;
         _maximumMbps = adapter.MaximumBandwidthMbps;
         _macSpoofing = adapter.MacSpoofing;
@@ -630,6 +685,22 @@ public sealed class NetworkAdapterPageViewModel : DevicePageViewModel
 
         SwitchChoices = switches;
     }
+
+    /// <summary>The choices for the VLAN mode.</summary>
+    public static IReadOnlyList<Choice<VlanMode>> VlanModeChoices { get; } = new[]
+    {
+        new Choice<VlanMode>(VlanMode.Access, "Access (one VLAN)"),
+        new Choice<VlanMode>(VlanMode.Trunk, "Trunk (a list of VLANs)"),
+        new Choice<VlanMode>(VlanMode.Private, "Private VLAN"),
+    };
+
+    /// <summary>The choices for the private VLAN mode.</summary>
+    public static IReadOnlyList<Choice<PrivateVlanMode>> PrivateVlanModeChoices { get; } = new[]
+    {
+        new Choice<PrivateVlanMode>(PrivateVlanMode.Isolated, "Isolated"),
+        new Choice<PrivateVlanMode>(PrivateVlanMode.Community, "Community"),
+        new Choice<PrivateVlanMode>(PrivateVlanMode.Promiscuous, "Promiscuous"),
+    };
 
     /// <summary>The choices for port mirroring.</summary>
     public static IReadOnlyList<Choice<PortMirroringMode>> MirroringChoices { get; } = new[]
@@ -727,6 +798,109 @@ public sealed class NetworkAdapterPageViewModel : DevicePageViewModel
         set => Edit(ref _vlanId, value);
     }
 
+    /// <summary>The VLAN mode: access, trunk or private.</summary>
+    public VlanMode VlanMode
+    {
+        get => _vlanMode;
+        set
+        {
+            if (Edit(ref _vlanMode, value))
+            {
+                OnPropertyChanged(nameof(IsAccessMode));
+                OnPropertyChanged(nameof(IsTrunkMode));
+                OnPropertyChanged(nameof(IsPrivateMode));
+            }
+        }
+    }
+
+    /// <summary>True when the VLAN mode is access.</summary>
+    public bool IsAccessMode => VlanMode == VlanMode.Access;
+
+    /// <summary>True when the VLAN mode is trunk.</summary>
+    public bool IsTrunkMode => VlanMode == VlanMode.Trunk;
+
+    /// <summary>True when the VLAN mode is private.</summary>
+    public bool IsPrivateMode => VlanMode == VlanMode.Private;
+
+    /// <summary>The native VLAN identifier of a trunk port.</summary>
+    public int NativeVlanId
+    {
+        get => _nativeVlanId;
+        set => Edit(ref _nativeVlanId, value);
+    }
+
+    /// <summary>The allowed VLANs of a trunk port, for example "10,20,30-40".</summary>
+    public string TrunkVlanIds
+    {
+        get => _trunkVlanIds;
+        set => Edit(ref _trunkVlanIds, value ?? string.Empty);
+    }
+
+    /// <summary>The mode of a port in a private VLAN.</summary>
+    public PrivateVlanMode PrivateVlanMode
+    {
+        get => _privateVlanMode;
+        set
+        {
+            if (Edit(ref _privateVlanMode, value))
+            {
+                OnPropertyChanged(nameof(IsPromiscuous));
+                OnPropertyChanged(nameof(IsNotPromiscuous));
+            }
+        }
+    }
+
+    /// <summary>True when the private VLAN port is promiscuous. Then it has a list of secondary VLANs.</summary>
+    public bool IsPromiscuous => PrivateVlanMode == PrivateVlanMode.Promiscuous;
+
+    /// <summary>True when the private VLAN port is isolated or community. Then it has one secondary VLAN.</summary>
+    public bool IsNotPromiscuous => !IsPromiscuous;
+
+    /// <summary>The primary VLAN identifier of a private VLAN port.</summary>
+    public int PrimaryVlanId
+    {
+        get => _primaryVlanId;
+        set => Edit(ref _primaryVlanId, value);
+    }
+
+    /// <summary>The secondary VLAN identifier of an isolated or community port.</summary>
+    public int SecondaryVlanId
+    {
+        get => _secondaryVlanId;
+        set => Edit(ref _secondaryVlanId, value);
+    }
+
+    /// <summary>The secondary VLANs of a promiscuous port, for example "10,20,30-40".</summary>
+    public string SecondaryVlanIds
+    {
+        get => _secondaryVlanIds;
+        set => Edit(ref _secondaryVlanIds, value ?? string.Empty);
+    }
+
+    /// <summary>The relative bandwidth weight (0 to 100). Zero means the default flow of the switch.</summary>
+    public int BandwidthWeight
+    {
+        get => _bandwidthWeight;
+        set => Edit(ref _bandwidthWeight, value);
+    }
+
+    /// <summary>True when the guest sees the name of the adapter (device naming).</summary>
+    public bool DeviceNaming
+    {
+        get => _deviceNaming;
+        set => Edit(ref _deviceNaming, value);
+    }
+
+    /// <summary>True when a failover cluster moves the virtual machine if the network of this adapter fails.</summary>
+    public bool ProtectedNetwork
+    {
+        get => _protectedNetwork;
+        set => Edit(ref _protectedNetwork, value);
+    }
+
+    /// <summary>True when the adapter is synthetic. Device naming and the protected network are only for synthetic adapters.</summary>
+    public bool IsSynthetic => !_adapter.Legacy;
+
     /// <summary>The minimum bandwidth in Mbit/s. Zero means no reservation.</summary>
     public long MinimumBandwidthMbps
     {
@@ -797,7 +971,17 @@ public sealed class NetworkAdapterPageViewModel : DevicePageViewModel
         SwitchName = IsConnected ? SwitchName : string.Empty,
         StaticMac = StaticMac,
         MacAddress = StaticMac ? MacAddress.Normalize(MacAddressText) : _adapter.MacAddress,
-        VlanId = VlanEnabled ? VlanId : 0,
+        VlanMode = VlanEnabled ? VlanMode : VlanMode.Access,
+        VlanId = VlanEnabled && IsAccessMode ? VlanId : 0,
+        NativeVlanId = VlanEnabled && IsTrunkMode ? NativeVlanId : 0,
+        TrunkVlanIds = VlanEnabled && IsTrunkMode ? VlanIdList.Normalize(TrunkVlanIds) : string.Empty,
+        PrivateVlanMode = VlanEnabled && IsPrivateMode ? PrivateVlanMode : PrivateVlanMode.Isolated,
+        PrimaryVlanId = VlanEnabled && IsPrivateMode ? PrimaryVlanId : 0,
+        SecondaryVlanId = VlanEnabled && IsPrivateMode && !IsPromiscuous ? SecondaryVlanId : 0,
+        SecondaryVlanIds = VlanEnabled && IsPrivateMode && IsPromiscuous ? VlanIdList.Normalize(SecondaryVlanIds) : string.Empty,
+        BandwidthWeight = BandwidthWeight,
+        DeviceNaming = IsSynthetic && DeviceNaming,
+        ProtectedNetwork = !IsSynthetic || ProtectedNetwork,
         MinimumBandwidthMbps = MinimumBandwidthMbps,
         MaximumBandwidthMbps = MaximumBandwidthMbps,
         MacSpoofing = MacSpoofing,
@@ -822,9 +1006,14 @@ public sealed class NetworkAdapterPageViewModel : DevicePageViewModel
             return "Type a MAC address with 12 hexadecimal digits, for example 00-15-5D-01-02-03. It cannot be a multicast address.";
         }
 
-        if (VlanEnabled && Range(VlanId, 1, 4094, "The VLAN identifier") is { } vlan)
+        if (VlanEnabled && ValidateVlan() is { } vlan)
         {
             return vlan;
+        }
+
+        if (SettingsFieldRules.ValidateBandwidthWeight(BandwidthWeight) is { } weight)
+        {
+            return weight;
         }
 
         if (MinimumBandwidthMbps < 0 || MaximumBandwidthMbps < 0)
@@ -835,5 +1024,28 @@ public sealed class NetworkAdapterPageViewModel : DevicePageViewModel
         return MaximumBandwidthMbps > 0 && MinimumBandwidthMbps > MaximumBandwidthMbps
             ? "The minimum bandwidth cannot be more than the maximum bandwidth."
             : null;
+    }
+
+    /// <summary>
+    /// Checks the VLAN values of the selected mode. A legacy adapter supports only access mode.
+    /// </summary>
+    /// <returns>The first error, or null when the values are correct.</returns>
+    private string? ValidateVlan()
+    {
+        if (IsLegacy && !IsAccessMode)
+        {
+            return "A legacy network adapter supports only access mode.";
+        }
+
+        return VlanMode switch
+        {
+            VlanMode.Trunk => SettingsFieldRules.ValidateVlanId(NativeVlanId, "The native VLAN identifier")
+                ?? VlanIdList.TryParse(TrunkVlanIds, out _),
+            VlanMode.Private => SettingsFieldRules.ValidateVlanId(PrimaryVlanId, "The primary VLAN identifier")
+                ?? (IsPromiscuous
+                    ? VlanIdList.TryParse(SecondaryVlanIds, out ushort[] ids) ?? (ids.Length == 0 ? "Type one or more secondary VLAN identifiers." : null)
+                    : SettingsFieldRules.ValidateVlanId(SecondaryVlanId, "The secondary VLAN identifier")),
+            _ => SettingsFieldRules.ValidateVlanId(VlanId, "The VLAN identifier"),
+        };
     }
 }

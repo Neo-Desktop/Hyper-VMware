@@ -188,6 +188,9 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
                 AssignedDevices = BuildAssignedDevices(scope, parts.PciDevices, pciDevices),
                 AvailableGpus = gpus,
                 AvailablePciDevices = pciDevices,
+                HostNuma = ReadHostNuma(scope),
+                Video = parts.Display is { } display ? ReadVideo(display) : null,
+                Battery = parts.Battery is { } battery ? new BatterySettings(battery.Path.Path, true) : ReadBatterySupport(scope),
             };
         }
         finally
@@ -209,7 +212,11 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
         ReadBool(cpu, "LimitProcessorFeatures"),
         ReadBool(cpu, "ExposeVirtualizationExtensions"),
         (int)ReadLong(cpu, "HwThreadsPerCore"),
-        ReadBool(cpu, "EnableHostResourceProtection"));
+        ReadBool(cpu, "EnableHostResourceProtection"))
+    {
+        NumaProcessorsPerNode = (int)ReadLong(cpu, "MaxProcessorsPerNumaNode"),
+        NumaNodesPerSocket = (int)ReadLong(cpu, "MaxNumaNodesPerSocket"),
+    };
 
     /// <summary>
     /// Reads the memory settings.
@@ -222,7 +229,72 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
         ReadLong(mem, "Reservation"),
         ReadLong(mem, "Limit"),
         (int)ReadLong(mem, "TargetMemoryBuffer"),
-        (int)ReadLong(mem, "Weight"));
+        (int)ReadLong(mem, "Weight"))
+    {
+        NumaMemoryPerNodeMB = ReadLong(mem, "MaxMemoryBlocksPerNumaNode"),
+    };
+
+    /// <summary>
+    /// Reads the virtual NUMA topology that matches the hardware of the host. Hyper-V puts these values into the default
+    /// processor and memory settings. The "Use Hardware Topology" buttons of the dialog use them.
+    /// </summary>
+    /// <param name="scope">The connected WMI scope.</param>
+    /// <returns>The topology, or null when the host does not give it.</returns>
+    private static NumaTopology? ReadHostNuma(ManagementScope scope)
+    {
+        try
+        {
+            using ManagementObject? cpu = First(scope, "SELECT * FROM Msvm_ProcessorSettingData WHERE InstanceID LIKE '%Default'");
+            using ManagementObject? mem = First(scope, "SELECT * FROM Msvm_MemorySettingData WHERE InstanceID LIKE '%Default'");
+            if (cpu is null || mem is null)
+            {
+                return null;
+            }
+
+            var topology = new NumaTopology(
+                (int)ReadLong(cpu, "MaxProcessorsPerNumaNode"),
+                (int)ReadLong(cpu, "MaxNumaNodesPerSocket"),
+                ReadLong(mem, "MaxMemoryBlocksPerNumaNode"));
+            return topology.ProcessorsPerNode > 0 && topology.NodesPerSocket > 0 && topology.MemoryPerNodeMB > 0 ? topology : null;
+        }
+        catch (Exception ex) when (ex is ManagementException or System.Runtime.InteropServices.COMException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Reads the screen resolution of the synthetic display controller.
+    /// </summary>
+    /// <param name="display">The Msvm_SyntheticDisplayControllerSettingData object.</param>
+    /// <returns>The display settings.</returns>
+    private static VideoSettings ReadVideo(ManagementObject display)
+    {
+        long type = ReadLong(display, "ResolutionType");
+        var mode = Enum.IsDefined(typeof(VideoResolutionMode), (byte)type) ? (VideoResolutionMode)type : VideoResolutionMode.Maximum;
+        int width = (int)ReadLong(display, "HorizontalResolution");
+        int height = (int)ReadLong(display, "VerticalResolution");
+        return new VideoSettings(display.Path.Path, mode, width > 0 ? width : 1024, height > 0 ? height : 768);
+    }
+
+    /// <summary>
+    /// Tells if the host can give a virtual battery to a virtual machine. Windows 10 version 1709 and later have the
+    /// Msvm_BatterySettingData class with a default object.
+    /// </summary>
+    /// <param name="scope">The connected WMI scope.</param>
+    /// <returns>A battery that is off when the host supports it, or null when it does not.</returns>
+    private static BatterySettings? ReadBatterySupport(ManagementScope scope)
+    {
+        try
+        {
+            using ManagementObject? template = First(scope, "SELECT * FROM Msvm_BatterySettingData WHERE InstanceID LIKE '%Default'");
+            return template is null ? null : new BatterySettings(null, false);
+        }
+        catch (Exception ex) when (ex is ManagementException or System.Runtime.InteropServices.COMException)
+        {
+            return null;
+        }
+    }
 
     /// <summary>
     /// Reads the automatic start delay. Hyper-V keeps it as a DMTF time interval.
@@ -405,11 +477,14 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
             string path = media is null ? string.Empty : ReadFirst(media, "HostResource");
             int location = int.TryParse(ReadString(drive, "AddressOnParent"), out int l) ? l : 0;
 
+            bool disk = kind == DriveKind.HardDisk;
             var settings = new DriveSettings(drive.Path.Path, kind, controller.Id, location, media?.Path.Path, path)
             {
-                CapacityBytes = kind == DriveKind.HardDisk && images is not null && path.Length > 0
+                CapacityBytes = disk && images is not null && path.Length > 0
                     ? ReadDiskCapacity(scope, images, path, cancellationToken)
                     : 0,
+                MinimumIops = disk && media is not null ? ReadLong(media, "IOPSReservation") : 0,
+                MaximumIops = disk && media is not null ? ReadLong(media, "IOPSLimit") : 0,
             };
             result.Add((controller, settings));
         }
@@ -485,6 +560,8 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
         {
             StaticMac = ReadBool(port, "StaticMacAddress"),
             MacAddress = ReadString(port, "Address"),
+            DeviceNaming = !adapter.Legacy && ReadBool(port, "DeviceNamingEnabled"),
+            ProtectedNetwork = adapter.Legacy || Read(port, "ClusterMonitored") is not false,
         };
 
         return connection is null ? result : ReadPortFeatures(connection, result);
@@ -505,14 +582,12 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
             {
                 adapter = feature.ClassPath.ClassName switch
                 {
-                    VlanClass => adapter with
-                    {
-                        VlanId = ReadLong(feature, "OperationMode") == 1 ? (int)ReadLong(feature, "AccessVlanId") : 0,
-                    },
+                    VlanClass => ReadVlan(feature, adapter),
                     BandwidthClass => adapter with
                     {
                         MinimumBandwidthMbps = ReadLong(feature, "Reservation") / BitsPerMegabit,
                         MaximumBandwidthMbps = ReadLong(feature, "Limit") / BitsPerMegabit,
+                        BandwidthWeight = (int)ReadLong(feature, "Weight"),
                     },
                     SecurityClass => adapter with
                     {
@@ -533,6 +608,29 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
         }
 
         return adapter;
+    }
+
+    /// <summary>
+    /// Reads the VLAN feature of a switch port: access, trunk or private mode.
+    /// </summary>
+    /// <param name="feature">The Msvm_EthernetSwitchPortVlanSettingData object.</param>
+    /// <param name="adapter">The adapter settings without the VLAN values.</param>
+    /// <returns>The adapter settings with the VLAN values.</returns>
+    private static NetworkAdapterSettings ReadVlan(ManagementBaseObject feature, NetworkAdapterSettings adapter)
+    {
+        var mode = (VlanMode)ReadLong(feature, "OperationMode");
+        var privateMode = (PrivateVlanMode)ReadLong(feature, "PvlanMode");
+        return adapter with
+        {
+            VlanMode = Enum.IsDefined(mode) ? mode : VlanMode.Access,
+            VlanId = mode == VlanMode.Access ? (int)ReadLong(feature, "AccessVlanId") : 0,
+            NativeVlanId = (int)ReadLong(feature, "NativeVlanId"),
+            TrunkVlanIds = SettingsRules.VlanIdList.Format(Read(feature, "TrunkVlanIdArray") as ushort[]),
+            PrivateVlanMode = Enum.IsDefined(privateMode) ? privateMode : PrivateVlanMode.Isolated,
+            PrimaryVlanId = (int)ReadLong(feature, "PrimaryVlanId"),
+            SecondaryVlanId = (int)ReadLong(feature, "SecondaryVlanId"),
+            SecondaryVlanIds = SettingsRules.VlanIdList.Format(Read(feature, "SecondaryVlanIdArray") as ushort[]),
+        };
     }
 
     /// <summary>
@@ -581,6 +679,12 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
         /// <summary>The assigned PCI Express devices.</summary>
         public List<ManagementObject> PciDevices { get; } = new();
 
+        /// <summary>The synthetic display controller. Null when the virtual machine has none.</summary>
+        public ManagementObject? Display { get; private set; }
+
+        /// <summary>The virtual battery. Null when the virtual machine has none.</summary>
+        public ManagementObject? Battery { get; private set; }
+
         /// <summary>
         /// Sorts one object into the correct list, or releases it when the dialog does not use it.
         /// </summary>
@@ -625,6 +729,12 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
                     return;
                 case PciExpressClass:
                     PciDevices.Add(Keep(item));
+                    return;
+                case "Msvm_SyntheticDisplayControllerSettingData" when Display is null:
+                    Display = Keep(item);
+                    return;
+                case "Msvm_BatterySettingData" when Battery is null:
+                    Battery = Keep(item);
                     return;
                 case "Msvm_SerialPortSettingData":
                     string name = ReadString(item, "ElementName");

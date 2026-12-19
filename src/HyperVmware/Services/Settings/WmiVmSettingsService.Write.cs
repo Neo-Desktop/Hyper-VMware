@@ -36,21 +36,21 @@ public sealed partial class WmiVmSettingsService
     {
         new(
             VlanClass,
-            n => n.VlanId > 0,
-            (a, b) => a.VlanId != b.VlanId,
-            (o, n) =>
-            {
-                Write(o, "OperationMode", 1);
-                Write(o, "AccessVlanId", n.VlanId);
-            }),
+            n => n.HasVlan,
+            (a, b) => a.VlanMode != b.VlanMode || a.VlanId != b.VlanId || a.NativeVlanId != b.NativeVlanId || a.TrunkVlanIds != b.TrunkVlanIds
+                || a.PrivateVlanMode != b.PrivateVlanMode || a.PrimaryVlanId != b.PrimaryVlanId || a.SecondaryVlanId != b.SecondaryVlanId
+                || a.SecondaryVlanIds != b.SecondaryVlanIds,
+            FillVlan),
         new(
             BandwidthClass,
-            n => n.MinimumBandwidthMbps > 0 || n.MaximumBandwidthMbps > 0,
-            (a, b) => a.MinimumBandwidthMbps != b.MinimumBandwidthMbps || a.MaximumBandwidthMbps != b.MaximumBandwidthMbps,
+            n => n.MinimumBandwidthMbps > 0 || n.MaximumBandwidthMbps > 0 || n.BandwidthWeight > 0,
+            (a, b) => a.MinimumBandwidthMbps != b.MinimumBandwidthMbps || a.MaximumBandwidthMbps != b.MaximumBandwidthMbps
+                || a.BandwidthWeight != b.BandwidthWeight,
             (o, n) =>
             {
                 Write(o, "Reservation", n.MinimumBandwidthMbps * BitsPerMegabit);
                 Write(o, "Limit", n.MaximumBandwidthMbps * BitsPerMegabit);
+                TryWrite(o, "Weight", n.BandwidthWeight);
             }),
         new(
             SecurityClass,
@@ -98,6 +98,48 @@ public sealed partial class WmiVmSettingsService
                 throw new HyperVServiceException($"Cannot change the settings on {_hostName}: {ex.Message}", ex);
             }
         }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Puts the VLAN values of an adapter into a VLAN feature object. Each mode writes only its own values,
+    /// and the values of the other modes go back to zero, so that Hyper-V does not refuse the object.
+    /// </summary>
+    /// <param name="feature">The Msvm_EthernetSwitchPortVlanSettingData object.</param>
+    /// <param name="adapter">The adapter settings.</param>
+    private static void FillVlan(ManagementBaseObject feature, NetworkAdapterSettings adapter)
+    {
+        VlanMode mode = adapter.VlanMode;
+        Write(feature, "OperationMode", (uint)mode);
+        Write(feature, "AccessVlanId", (ushort)(mode == VlanMode.Access ? adapter.VlanId : 0));
+        Write(feature, "NativeVlanId", (ushort)(mode == VlanMode.Trunk ? adapter.NativeVlanId : 0));
+        Write(feature, "TrunkVlanIdArray", mode == VlanMode.Trunk ? VlanIds(adapter.TrunkVlanIds) : Array.Empty<ushort>());
+
+        bool isPrivate = mode == VlanMode.Private;
+        bool promiscuous = isPrivate && adapter.PrivateVlanMode == PrivateVlanMode.Promiscuous;
+        Write(feature, "PvlanMode", isPrivate ? (uint)adapter.PrivateVlanMode : 0u);
+        Write(feature, "PrimaryVlanId", (ushort)(isPrivate ? adapter.PrimaryVlanId : 0));
+        Write(feature, "SecondaryVlanId", (ushort)(isPrivate && !promiscuous ? adapter.SecondaryVlanId : 0));
+        Write(feature, "SecondaryVlanIdArray", promiscuous ? VlanIds(adapter.SecondaryVlanIds) : Array.Empty<ushort>());
+    }
+
+    /// <summary>
+    /// Reads a VLAN list text that the dialog validated.
+    /// </summary>
+    /// <param name="text">The list text, for example "10,20,30-40".</param>
+    /// <returns>The identifiers.</returns>
+    /// <exception cref="HyperVServiceException">The text is not a correct list.</exception>
+    private static ushort[] VlanIds(string text) =>
+        SettingsRules.VlanIdList.TryParse(text, out ushort[] ids) is { } error ? throw new HyperVServiceException(error) : ids;
+
+    /// <summary>
+    /// Puts the Storage QoS values of a hard disk into its media object.
+    /// </summary>
+    /// <param name="media">The Msvm_StorageAllocationSettingData object.</param>
+    /// <param name="drive">The drive settings.</param>
+    private static void FillIops(ManagementBaseObject media, DriveSettings drive)
+    {
+        Write(media, "IOPSReservation", (ulong)drive.MinimumIops);
+        Write(media, "IOPSLimit", (ulong)drive.MaximumIops);
     }
 
     /// <summary>
@@ -169,6 +211,7 @@ public sealed partial class WmiVmSettingsService
             ModifyEach(service, _plan.ChangedIntegrationServices, s => s.Id, (o, s) => Write(o, "EnabledState", s.Enabled ? EnabledStateOn : EnabledStateOff), "Change the integration services");
             ModifyEach(service, _plan.ChangedComPorts, p => p.Id, (o, p) => Write(o, "Connection", new[] { p.PipePath }), "Change the COM ports");
 
+            ApplyDisplayAndBattery(service);
             AddControllers(service);
             AddDrives(service);
             ChangeDrives(service);
@@ -262,6 +305,12 @@ public sealed partial class WmiVmSettingsService
                 TryWrite(item, "ExposeVirtualizationExtensions", cpu.NestedVirtualization);
                 TryWrite(item, "HwThreadsPerCore", cpu.ThreadsPerCore);
                 TryWrite(item, "EnableHostResourceProtection", cpu.HostResourceProtection);
+                if (cpu.NumaProcessorsPerNode > 0 && cpu.NumaNodesPerSocket > 0)
+                {
+                    TryWrite(item, "MaxProcessorsPerNumaNode", (ulong)cpu.NumaProcessorsPerNode);
+                    TryWrite(item, "MaxNumaNodesPerSocket", (ulong)cpu.NumaNodesPerSocket);
+                }
+
                 texts.Add(Text(item));
             }
 
@@ -277,6 +326,11 @@ public sealed partial class WmiVmSettingsService
                 Write(item, "Limit", mem.DynamicMemory ? mem.MaximumMB : mem.StartupMB);
                 Write(item, "TargetMemoryBuffer", mem.BufferPercent);
                 Write(item, "Weight", mem.Weight);
+                if (mem.NumaMemoryPerNodeMB > 0)
+                {
+                    TryWrite(item, "MaxMemoryBlocksPerNumaNode", (ulong)mem.NumaMemoryPerNodeMB);
+                }
+
                 texts.Add(Text(item));
             }
 
@@ -355,6 +409,43 @@ public sealed partial class WmiVmSettingsService
         }
 
         /// <summary>
+        /// Changes the video resolution, and adds or removes the virtual battery. Both changes need a virtual machine that is off.
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        private void ApplyDisplayAndBattery(ManagementObject service)
+        {
+            if (_plan.ChangedVideo is { } video)
+            {
+                ModifyEach(
+                    service,
+                    new[] { video },
+                    v => v.Id,
+                    (o, v) =>
+                    {
+                        TryWrite(o, "ResolutionType", (byte)v.Mode);
+                        Write(o, "HorizontalResolution", (ushort)v.Width);
+                        Write(o, "VerticalResolution", (ushort)v.Height);
+                    },
+                    "Change the video resolution");
+            }
+
+            if (_plan.ChangedBattery is not { } battery)
+            {
+                return;
+            }
+
+            if (battery.Enabled)
+            {
+                using ManagementObject template = GetDefault(_scope, "Msvm_BatterySettingData", null);
+                AddResource(service, template, "Add the battery");
+            }
+            else if (_original.Battery?.Id is { } id)
+            {
+                Remove(service, new[] { id }, "Remove the battery");
+            }
+        }
+
+        /// <summary>
         /// Adds the new SCSI controllers and keeps the paths that the host gives.
         /// </summary>
         /// <param name="service">The management service.</param>
@@ -390,7 +481,8 @@ public sealed partial class WmiVmSettingsService
 
                 if (drive.MediaPath.Length > 0)
                 {
-                    AddMedia(service, Media.Of(drive.Kind), drivePath, drive.MediaPath);
+                    bool qos = drive.Kind == DriveKind.HardDisk && (drive.MinimumIops > 0 || drive.MaximumIops > 0);
+                    AddMedia(service, Media.Of(drive.Kind), drivePath, drive.MediaPath, qos ? m => FillIops(m, drive) : null);
                 }
             }
         }
@@ -403,7 +495,8 @@ public sealed partial class WmiVmSettingsService
         {
             foreach ((DriveSettings old, DriveSettings now) in _plan.ChangedDrives)
             {
-                ChangeMedia(service, Media.Of(now.Kind), now.Id, old.MediaId, old.MediaPath, now.MediaPath);
+                bool qosChanged = now.Kind == DriveKind.HardDisk && (old.MinimumIops != now.MinimumIops || old.MaximumIops != now.MaximumIops);
+                ChangeMedia(service, Media.Of(now.Kind), now.Id, old.MediaId, old.MediaPath, now.MediaPath, qosChanged ? m => FillIops(m, now) : null);
 
                 if (now.Kind == DriveKind.HardDisk && now.ExpandToBytes > 0 && now.MediaPath.Length > 0)
                 {
@@ -456,9 +549,12 @@ public sealed partial class WmiVmSettingsService
         /// <param name="oldMediaId">The WMI path of the media settings now. Null when the drive is empty.</param>
         /// <param name="oldPath">The file path now. Empty when the drive is empty.</param>
         /// <param name="newPath">The new file path. Empty to make the drive empty.</param>
-        private void ChangeMedia(ManagementObject service, Media kind, string drivePath, string? oldMediaId, string oldPath, string newPath)
+        /// <param name="fill">Puts more values into the media object, for example the Storage QoS values. Null when there are none.</param>
+        private void ChangeMedia(
+            ManagementObject service, Media kind, string drivePath, string? oldMediaId, string oldPath, string newPath, Action<ManagementBaseObject>? fill = null)
         {
-            if (string.Equals(oldPath, newPath, StringComparison.OrdinalIgnoreCase))
+            bool samePath = string.Equals(oldPath, newPath, StringComparison.OrdinalIgnoreCase);
+            if (samePath && fill is null)
             {
                 return;
             }
@@ -467,7 +563,7 @@ public sealed partial class WmiVmSettingsService
             {
                 if (newPath.Length > 0)
                 {
-                    AddMedia(service, kind, drivePath, newPath);
+                    AddMedia(service, kind, drivePath, newPath, fill);
                 }
             }
             else if (newPath.Length == 0)
@@ -477,7 +573,12 @@ public sealed partial class WmiVmSettingsService
             else
             {
                 using ManagementObject media = Get(_scope, oldMediaId);
-                Write(media, "HostResource", new[] { newPath });
+                if (!samePath)
+                {
+                    Write(media, "HostResource", new[] { newPath });
+                }
+
+                fill?.Invoke(media);
                 Call(_scope, service, "ModifyResourceSettings", p => p["ResourceSettings"] = new[] { Text(media) }, "Change the media", _token);
             }
         }
@@ -518,7 +619,8 @@ public sealed partial class WmiVmSettingsService
         {
             foreach ((NetworkAdapterSettings old, NetworkAdapterSettings now) in _plan.ChangedAdapters)
             {
-                if (old.Name != now.Name || old.StaticMac != now.StaticMac || !string.Equals(old.MacAddress, now.MacAddress, StringComparison.OrdinalIgnoreCase))
+                if (old.Name != now.Name || old.StaticMac != now.StaticMac || !string.Equals(old.MacAddress, now.MacAddress, StringComparison.OrdinalIgnoreCase)
+                    || old.DeviceNaming != now.DeviceNaming || old.ProtectedNetwork != now.ProtectedNetwork)
                 {
                     using ManagementObject port = Get(_scope, now.Id);
                     Write(port, "ElementName", now.Name);
@@ -659,11 +761,13 @@ public sealed partial class WmiVmSettingsService
         /// <param name="kind">The media type.</param>
         /// <param name="drivePath">The WMI path of the drive.</param>
         /// <param name="mediaPath">The file path on the host.</param>
-        private void AddMedia(ManagementObject service, Media kind, string drivePath, string mediaPath)
+        /// <param name="fill">Puts more values into the media object, for example the Storage QoS values. Null when there are none.</param>
+        private void AddMedia(ManagementObject service, Media kind, string drivePath, string mediaPath, Action<ManagementBaseObject>? fill = null)
         {
             using ManagementObject media = GetDefault(_scope, "Msvm_StorageAllocationSettingData", kind.SubType);
             Write(media, "Parent", drivePath);
             Write(media, "HostResource", new[] { mediaPath });
+            fill?.Invoke(media);
             AddResource(service, media, kind.InsertAction);
         }
 
@@ -684,6 +788,7 @@ public sealed partial class WmiVmSettingsService
 
         /// <summary>
         /// Sets the MAC address values of an adapter port. Hyper-V keeps the address as 12 hexadecimal digits.
+        /// A synthetic adapter also gets device naming and the protected network value. Older hosts do not have them.
         /// </summary>
         /// <param name="port">The port object.</param>
         /// <param name="adapter">The adapter settings.</param>
@@ -693,6 +798,12 @@ public sealed partial class WmiVmSettingsService
             if (adapter.StaticMac)
             {
                 Write(port, "Address", MacAddress.Normalize(adapter.MacAddress));
+            }
+
+            if (!adapter.Legacy)
+            {
+                TryWrite(port, "DeviceNamingEnabled", adapter.DeviceNaming);
+                TryWrite(port, "ClusterMonitored", adapter.ProtectedNetwork);
             }
         }
 

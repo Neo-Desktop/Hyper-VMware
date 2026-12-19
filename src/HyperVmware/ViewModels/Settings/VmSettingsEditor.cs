@@ -58,6 +58,16 @@ public sealed class VmSettingsEditor : ObservableObject
             HardwarePages.Add(new ComPortPageViewModel(original, port));
         }
 
+        if (original.Video is { } video)
+        {
+            HardwarePages.Add(new DisplayPageViewModel(original, video));
+        }
+
+        if (original.Battery is { } battery)
+        {
+            HardwarePages.Add(new BatteryPageViewModel(original, battery));
+        }
+
         foreach (GpuPartitionSettings gpu in original.GpuPartitions)
         {
             HardwarePages.Add(new GpuPartitionPageViewModel(original, gpu));

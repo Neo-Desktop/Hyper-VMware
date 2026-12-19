@@ -166,6 +166,18 @@
                     </DockPanel>
                 </StackPanel>
             </GroupBox>
+
+            <GroupBox Header="NUMA" Style="{StaticResource Group}" Visibility="{Binding HasNuma, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel IsEnabled="{Binding CanEditNuma}">
+                    <TextBlock Style="{StaticResource Note}" Text="The guest sees virtual NUMA nodes of this size. Virtual NUMA is not available with dynamic memory." />
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="Maximum memory in a NUMA node:" Style="{StaticResource FieldLabel}" />
+                        <TextBox Width="110" Text="{Binding NumaMemoryPerNodeMB, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Text="MB" Style="{StaticResource FieldLabel}" Margin="6,4,0,4" />
+                    </StackPanel>
+                    <Button Content="Use Hardware Topology" Command="{Binding UseHardwareTopologyCommand}" HorizontalAlignment="Left" Padding="10,3" Margin="0,4,0,0" />
+                </StackPanel>
+            </GroupBox>
         </StackPanel>
     </DataTemplate>
 
@@ -220,6 +232,27 @@
                     <CheckBox Content="Virtualize Intel VT-x/EPT or AMD-V/RVI (nested virtualization)" IsChecked="{Binding NestedVirtualization}" />
                     <CheckBox Content="Migrate to a physical computer with a different processor version" IsChecked="{Binding CompatibilityForMigration}" />
                     <CheckBox Content="Enable host resource protection" IsChecked="{Binding HostResourceProtection}" />
+                </StackPanel>
+            </GroupBox>
+
+            <GroupBox Header="NUMA" Style="{StaticResource Group}" Visibility="{Binding HasNuma, Converter={StaticResource BoolToVisibility}}">
+                <StackPanel IsEnabled="{Binding CanEditTopology}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="90" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition />
+                            <RowDefinition />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Maximum processors in a NUMA node:" Style="{StaticResource FieldLabel}" />
+                        <TextBox Grid.Column="1" Text="{Binding NumaProcessorsPerNode, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="1" Text="Maximum NUMA nodes in a socket:" Style="{StaticResource FieldLabel}" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding NumaNodesPerSocket, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding NumaSummary}" />
+                    <Button Content="Use Hardware Topology" Command="{Binding UseHardwareTopologyCommand}" HorizontalAlignment="Left" Padding="10,3" />
                 </StackPanel>
             </GroupBox>
         </StackPanel>
@@ -296,6 +329,30 @@
                 </StackPanel>
             </GroupBox>
 
+            <GroupBox Header="Quality of Service" Style="{StaticResource Group}">
+                <StackPanel>
+                    <CheckBox Content="Enable Quality of Service management" IsChecked="{Binding QosEnabled}" />
+                    <Grid IsEnabled="{Binding QosEnabled}" Margin="20,4,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="110" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition />
+                            <RowDefinition />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Minimum:" Style="{StaticResource FieldLabel}" />
+                        <TextBox Grid.Column="1" Text="{Binding MinimumIops, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Column="2" Text="IOPS (0 = no reservation)" Style="{StaticResource FieldLabel}" Margin="6,4,0,4" />
+                        <TextBlock Grid.Row="1" Text="Maximum:" Style="{StaticResource FieldLabel}" />
+                        <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding MaximumIops, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="1" Grid.Column="2" Text="IOPS (0 = no limit)" Style="{StaticResource FieldLabel}" Margin="6,4,0,4" />
+                    </Grid>
+                    <TextBlock Style="{StaticResource Note}" Text="Hyper-V counts IOPS in 8 KB operations. You can change these values while the virtual machine runs." />
+                </StackPanel>
+            </GroupBox>
+
             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource DeviceNodeTemplate}" />
         </StackPanel>
     </DataTemplate>
@@ -362,7 +419,66 @@
                 </Grid>
             </GroupBox>
 
-            <GroupBox Header="VLAN and bandwidth" Style="{StaticResource Group}">
+            <GroupBox Header="VLAN" Style="{StaticResource Group}">
+                <StackPanel>
+                    <StackPanel Orientation="Horizontal">
+                        <CheckBox Content="Enable VLAN identification" IsChecked="{Binding VlanEnabled}" Margin="0,4,12,4" VerticalAlignment="Center" />
+                        <ComboBox Width="190" ItemsSource="{x:Static s:NetworkAdapterPageViewModel.VlanModeChoices}" SelectedValuePath="Value"
+                                  SelectedValue="{Binding VlanMode}" IsEnabled="{Binding VlanEnabled}" />
+                    </StackPanel>
+                    <StackPanel IsEnabled="{Binding VlanEnabled}" Margin="20,2,0,0">
+                        <StackPanel Orientation="Horizontal" Visibility="{Binding IsAccessMode, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="VLAN identifier:" Style="{StaticResource FieldLabel}" />
+                            <TextBox Width="90" Text="{Binding VlanId, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="1 to 4094" Style="{StaticResource FieldLabel}" Margin="6,4,0,4" Foreground="{DynamicResource SubtleTextBrush}" />
+                        </StackPanel>
+                        <Grid Visibility="{Binding IsTrunkMode, Converter={StaticResource BoolToVisibility}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition />
+                                <RowDefinition />
+                                <RowDefinition />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Native VLAN:" Style="{StaticResource FieldLabel}" />
+                            <TextBox Grid.Column="1" Width="90" HorizontalAlignment="Left" Text="{Binding NativeVlanId, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Row="1" Text="Allowed VLANs:" Style="{StaticResource FieldLabel}" />
+                            <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding TrunkVlanIds, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource Note}" Text="For example 10,20,30-40. Untagged frames go to the native VLAN." />
+                        </Grid>
+                        <Grid Visibility="{Binding IsPrivateMode, Converter={StaticResource BoolToVisibility}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition />
+                                <RowDefinition />
+                                <RowDefinition />
+                                <RowDefinition />
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Mode:" Style="{StaticResource FieldLabel}" />
+                            <ComboBox Grid.Column="1" Width="130" HorizontalAlignment="Left" ItemsSource="{x:Static s:NetworkAdapterPageViewModel.PrivateVlanModeChoices}"
+                                      SelectedValuePath="Value" SelectedValue="{Binding PrivateVlanMode}" />
+                            <TextBlock Grid.Row="1" Text="Primary VLAN:" Style="{StaticResource FieldLabel}" />
+                            <TextBox Grid.Row="1" Grid.Column="1" Width="90" HorizontalAlignment="Left" Text="{Binding PrimaryVlanId, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Grid.Row="2" Text="Secondary VLAN:" Style="{StaticResource FieldLabel}" />
+                            <Grid Grid.Row="2" Grid.Column="1">
+                                <TextBox Width="90" HorizontalAlignment="Left" Text="{Binding SecondaryVlanId, UpdateSourceTrigger=PropertyChanged}"
+                                         Visibility="{Binding IsNotPromiscuous, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBox Text="{Binding SecondaryVlanIds, UpdateSourceTrigger=PropertyChanged}"
+                                         Visibility="{Binding IsPromiscuous, Converter={StaticResource BoolToVisibility}}" />
+                            </Grid>
+                            <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource Note}" Text="A promiscuous port has a list of secondary VLANs, for example 10,20,30-40."
+                                       Visibility="{Binding IsPromiscuous, Converter={StaticResource BoolToVisibility}}" />
+                        </Grid>
+                    </StackPanel>
+                </StackPanel>
+            </GroupBox>
+
+            <GroupBox Header="Bandwidth management" Style="{StaticResource Group}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
@@ -374,15 +490,15 @@
                         <RowDefinition />
                         <RowDefinition />
                     </Grid.RowDefinitions>
-                    <CheckBox Content="Enable VLAN identification:" IsChecked="{Binding VlanEnabled}" Margin="0,4,12,4" VerticalAlignment="Center" />
-                    <TextBox Grid.Column="1" Text="{Binding VlanId, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding VlanEnabled}" />
-                    <TextBlock Grid.Column="2" Text="1 to 4094" Style="{StaticResource FieldLabel}" Margin="6,4,0,4" Foreground="{DynamicResource SubtleTextBrush}" />
-                    <TextBlock Grid.Row="1" Text="Minimum bandwidth:" Style="{StaticResource FieldLabel}" />
-                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding MinimumBandwidthMbps, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBlock Grid.Row="1" Grid.Column="2" Text="Mbps (0 = no reservation)" Style="{StaticResource FieldLabel}" Margin="6,4,0,4" />
-                    <TextBlock Grid.Row="2" Text="Maximum bandwidth:" Style="{StaticResource FieldLabel}" />
-                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding MaximumBandwidthMbps, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBlock Grid.Row="2" Grid.Column="2" Text="Mbps (0 = no limit)" Style="{StaticResource FieldLabel}" Margin="6,4,0,4" />
+                    <TextBlock Text="Minimum bandwidth:" Style="{StaticResource FieldLabel}" />
+                    <TextBox Grid.Column="1" Text="{Binding MinimumBandwidthMbps, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Grid.Column="2" Text="Mbps (0 = no reservation)" Style="{StaticResource FieldLabel}" Margin="6,4,0,4" />
+                    <TextBlock Grid.Row="1" Text="Maximum bandwidth:" Style="{StaticResource FieldLabel}" />
+                    <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding MaximumBandwidthMbps, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Grid.Row="1" Grid.Column="2" Text="Mbps (0 = no limit)" Style="{StaticResource FieldLabel}" Margin="6,4,0,4" />
+                    <TextBlock Grid.Row="2" Text="Bandwidth weight:" Style="{StaticResource FieldLabel}" />
+                    <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding BandwidthWeight, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Grid.Row="2" Grid.Column="2" Text="0 to 100. Only for a switch in weight mode." Style="{StaticResource FieldLabel}" Margin="6,4,0,4" />
                 </Grid>
             </GroupBox>
 
@@ -404,6 +520,10 @@
                     <CheckBox Content="Allow this adapter to be part of a team in the guest" IsChecked="{Binding AllowTeaming}" />
                     <CheckBox Content="Enable virtual machine queue (VMQ)" IsChecked="{Binding VmqEnabled}" />
                     <CheckBox Content="Enable SR-IOV" IsChecked="{Binding SriovEnabled}" />
+                    <CheckBox Content="Enable device naming (the guest sees the adapter name)" IsChecked="{Binding DeviceNaming}"
+                              Visibility="{Binding IsSynthetic, Converter={StaticResource BoolToVisibility}}" />
+                    <CheckBox Content="Protected network (a cluster moves the virtual machine when this network fails)" IsChecked="{Binding ProtectedNetwork}"
+                              Visibility="{Binding IsSynthetic, Converter={StaticResource BoolToVisibility}}" />
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Port mirroring mode:" Style="{StaticResource FieldLabel}" />
                         <ComboBox Width="130" ItemsSource="{x:Static s:NetworkAdapterPageViewModel.MirroringChoices}"
@@ -505,6 +625,33 @@
 
             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource PassthroughRequirementsTemplate}" />
         </StackPanel>
+    </DataTemplate>
+
+    <!-- Display. -->
+    <DataTemplate DataType="{x:Type s:DisplayPageViewModel}">
+        <GroupBox Header="Display" Style="{StaticResource Group}">
+            <StackPanel IsEnabled="{Binding IsEditable}">
+                <TextBlock Style="{StaticResource Note}" Text="Select the screen resolutions of the synthetic display. Hyper-V can change this value only while the virtual machine is off." />
+                <ComboBox Width="300" HorizontalAlignment="Left" ItemsSource="{x:Static s:DisplayPageViewModel.ModeChoices}"
+                          SelectedValuePath="Value" SelectedValue="{Binding Mode}" />
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0" IsEnabled="{Binding UsesSize}">
+                    <TextBlock Text="Resolution:" Style="{StaticResource FieldLabel}" />
+                    <ComboBox Width="150" IsEditable="True" ItemsSource="{x:Static s:DisplayPageViewModel.SizePresets}"
+                              Text="{Binding SizeText, UpdateSourceTrigger=LostFocus}" />
+                </StackPanel>
+                <TextBlock Style="{StaticResource Note}" Text="Type a size as width x height, for example 1920 x 1080. The width is 640 to 7680 and the height is 480 to 4320." />
+            </StackPanel>
+        </GroupBox>
+    </DataTemplate>
+
+    <!-- Battery. -->
+    <DataTemplate DataType="{x:Type s:BatteryPageViewModel}">
+        <GroupBox Header="Battery" Style="{StaticResource Group}">
+            <StackPanel IsEnabled="{Binding IsEditable}">
+                <CheckBox Content="Pass through the battery of the host" IsChecked="{Binding Enabled}" />
+                <TextBlock Style="{StaticResource Note}" Text="The guest shows the battery state of this host, for example on a laptop. Hyper-V can change this value only while the virtual machine is off." />
+            </StackPanel>
+        </GroupBox>
     </DataTemplate>
 
     <!-- General. -->

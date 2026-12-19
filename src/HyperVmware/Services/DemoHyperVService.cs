@@ -25,6 +25,12 @@ public sealed class DemoHyperVService : IHyperVService
     /// <summary>The names that the demo rename service set, by GUID. They replace the sample names.</summary>
     private static readonly Dictionary<string, string> Names = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>The configuration versions that the demo upgrade service set, by GUID. They replace the sample versions.</summary>
+    private static readonly Dictionary<string, string> Versions = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The newest configuration version of the demo host.</summary>
+    public const string LatestConfigurationVersion = "12.0";
+
     /// <summary>The GUIDs of the virtual machines that the demo delete service removed.</summary>
     private static readonly HashSet<string> Removed = new(StringComparer.OrdinalIgnoreCase);
 
@@ -84,6 +90,19 @@ public sealed class DemoHyperVService : IHyperVService
         lock (States)
         {
             Names[id] = name;
+        }
+    }
+
+    /// <summary>
+    /// Upgrades the configuration version of a virtual machine of the demo list to <see cref="LatestConfigurationVersion"/>,
+    /// so that the next read gives the new version.
+    /// </summary>
+    /// <param name="id">The GUID.</param>
+    public static void UpgradeMachine(string id)
+    {
+        lock (States)
+        {
+            Versions[id] = LatestConfigurationVersion;
         }
     }
 
@@ -149,7 +168,7 @@ public sealed class DemoHyperVService : IHyperVService
     {
         lock (States)
         {
-            if (States.Count == 0 && Names.Count == 0 && Removed.Count == 0)
+            if (States.Count == 0 && Names.Count == 0 && Removed.Count == 0 && Versions.Count == 0)
             {
                 return machines;
             }
@@ -160,6 +179,7 @@ public sealed class DemoHyperVService : IHyperVService
                     ? m with { State = state, Uptime = TimeSpan.Zero }
                     : m)
                 .Select(m => Names.TryGetValue(m.Id, out string? name) ? m with { Name = name } : m)
+                .Select(m => Versions.TryGetValue(m.Id, out string? version) ? m with { ConfigurationVersion = version } : m)
                 .ToList();
         }
     }

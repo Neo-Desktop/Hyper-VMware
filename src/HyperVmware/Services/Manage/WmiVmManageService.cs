@@ -54,6 +54,35 @@ public sealed class WmiVmManageService : VmManageServiceBase
         }, cancellationToken);
 
     /// <inheritdoc />
+    protected override Task<string> UpgradeCoreAsync(string vmId, CancellationToken cancellationToken) =>
+        Task.Run(() =>
+        {
+            var session = new WmiHostSession(_connection);
+            using ManagementObject system = session.GetVirtualMachine(vmId);
+            using (ManagementObject settings = session.GetSystemSettings(system))
+            using (ManagementObject service = session.GetSingleton("Msvm_VirtualSystemManagementService"))
+            {
+                WmiMethodRunner.Invoke(
+                    service,
+                    "UpgradeSystemVersion",
+                    new Dictionary<string, object?>
+                    {
+                        ["ComputerSystem"] = system.Path.Path,
+                        ["UpgradeSettingData"] = settings.GetText(TextFormat.WmiDtd20),
+                    },
+                    "Upgrade the configuration version",
+                    null,
+                    0,
+                    100,
+                    cancellationToken).Dispose();
+            }
+
+            // Read the settings again: the host gives the new version.
+            using ManagementObject upgraded = session.GetSystemSettings(system);
+            return upgraded["Version"] as string ?? string.Empty;
+        }, cancellationToken);
+
+    /// <inheritdoc />
     protected override Task<VmDeleteResult> DeleteCoreAsync(string vmId, CancellationToken cancellationToken) =>
         Task.Run(() =>
         {

@@ -1,4 +1,5 @@
 using HyperVmware.Models.Settings;
+using HyperVmware.SettingsRules;
 
 namespace HyperVmware.ViewModels.Settings;
 
@@ -19,6 +20,7 @@ public sealed class MemoryPageViewModel : SettingsPageViewModel
     private long _maximumMB;
     private int _bufferPercent;
     private int _weight;
+    private long _numaMemoryMB;
 
     /// <summary>
     /// Makes the page.
@@ -34,6 +36,11 @@ public sealed class MemoryPageViewModel : SettingsPageViewModel
         _maximumMB = m.MaximumMB;
         _bufferPercent = m.BufferPercent;
         _weight = m.Weight;
+        _numaMemoryMB = m.NumaMemoryPerNodeMB > 0 ? m.NumaMemoryPerNodeMB : original.HostNuma?.MemoryPerNodeMB ?? 0;
+        HasNuma = _numaMemoryMB > 0;
+        UseHardwareTopologyCommand = new DelegateCommand(
+            _ => NumaMemoryPerNodeMB = Original.HostNuma!.MemoryPerNodeMB,
+            _ => CanEditNuma && Original.HostNuma is not null);
     }
 
     /// <summary>The sizes in the drop-down lists, in megabytes.</summary>
@@ -65,8 +72,32 @@ public sealed class MemoryPageViewModel : SettingsPageViewModel
     public bool DynamicMemory
     {
         get => _dynamic;
-        set => Edit(ref _dynamic, value);
+        set
+        {
+            if (Edit(ref _dynamic, value))
+            {
+                OnPropertyChanged(nameof(CanEditNuma));
+            }
+        }
     }
+
+    /// <summary>True when the host gives the virtual NUMA values. Then the page shows the NUMA group.</summary>
+    public bool HasNuma { get; }
+
+    /// <summary>
+    /// The most memory in one virtual NUMA node, in megabytes. Hyper-V uses virtual NUMA only with static memory.
+    /// </summary>
+    public long NumaMemoryPerNodeMB
+    {
+        get => _numaMemoryMB;
+        set => Edit(ref _numaMemoryMB, value);
+    }
+
+    /// <summary>True when the NUMA value can change: the virtual machine is off and dynamic memory is off.</summary>
+    public bool CanEditNuma => !IsRunning && !DynamicMemory;
+
+    /// <summary>Sets the NUMA value to the value that matches the hardware of the host.</summary>
+    public DelegateCommand UseHardwareTopologyCommand { get; }
 
     /// <summary>The minimum memory in megabytes.</summary>
     public long MinimumMemoryMB
@@ -106,14 +137,21 @@ public sealed class MemoryPageViewModel : SettingsPageViewModel
 
     /// <inheritdoc />
     public override void Contribute(VmSettingsBuilder builder) =>
-        builder.Memory = new MemorySettings(StartupMB, DynamicMemory, MinimumMemoryMB, MaximumMemoryMB, BufferPercent, Weight);
+        builder.Memory = new MemorySettings(StartupMB, DynamicMemory, MinimumMemoryMB, MaximumMemoryMB, BufferPercent, Weight)
+        {
+            // An unchanged value stays as Hyper-V gave it, so that the plan does not see a change.
+            NumaMemoryPerNodeMB = NumaMemoryPerNodeMB == (Original.HostNuma?.MemoryPerNodeMB ?? 0) && Original.Memory.NumaMemoryPerNodeMB == 0
+                ? 0
+                : NumaMemoryPerNodeMB,
+        };
 
     /// <inheritdoc />
     protected override string? Validate()
     {
         string? error = Range(StartupMB, MinimumMB, MaximumMB, "The memory (MB)")
             ?? (StartupMB % 2 != 0 ? "The memory must be a multiple of 2 MB." : null)
-            ?? Range(Weight, 0, 10000, "The memory weight");
+            ?? Range(Weight, 0, 10000, "The memory weight")
+            ?? (HasNuma && !DynamicMemory ? SettingsFieldRules.ValidateNumaMemory(NumaMemoryPerNodeMB) : null);
         if (error is not null || !DynamicMemory)
         {
             return error;
@@ -139,6 +177,8 @@ public sealed class ProcessorPageViewModel : SettingsPageViewModel
     private bool _nested;
     private int _threadsPerCore;
     private bool _hostProtection;
+    private int _numaProcessors;
+    private int _numaNodes;
 
     /// <summary>
     /// Makes the page.
@@ -147,6 +187,18 @@ public sealed class ProcessorPageViewModel : SettingsPageViewModel
     public ProcessorPageViewModel(VmHardwareSettings original)
         : base(original)
     {
+        NumaTopology? host = original.HostNuma;
+        _numaProcessors = original.Processor.NumaProcessorsPerNode > 0 ? original.Processor.NumaProcessorsPerNode : host?.ProcessorsPerNode ?? 0;
+        _numaNodes = original.Processor.NumaNodesPerSocket > 0 ? original.Processor.NumaNodesPerSocket : host?.NodesPerSocket ?? 0;
+        HasNuma = _numaProcessors > 0 && _numaNodes > 0;
+        UseHardwareTopologyCommand = new DelegateCommand(
+            _ =>
+            {
+                NumaProcessorsPerNode = Original.HostNuma!.ProcessorsPerNode;
+                NumaNodesPerSocket = Original.HostNuma.NodesPerSocket;
+            },
+            _ => CanEditTopology && Original.HostNuma is not null);
+
         ProcessorSettings p = original.Processor;
         _count = p.Count;
         _reserve = p.ReservePercent;
@@ -188,7 +240,13 @@ public sealed class ProcessorPageViewModel : SettingsPageViewModel
     public int Count
     {
         get => _count;
-        set => Edit(ref _count, value);
+        set
+        {
+            if (Edit(ref _count, value))
+            {
+                OnPropertyChanged(nameof(NumaSummary));
+            }
+        }
     }
 
     /// <summary>The percent of the host resources that is kept for the virtual machine.</summary>
@@ -243,9 +301,68 @@ public sealed class ProcessorPageViewModel : SettingsPageViewModel
     /// <summary>True when the processor count and features can change. Hyper-V needs the virtual machine to be off.</summary>
     public bool CanEditTopology => !IsRunning;
 
+    /// <summary>True when the host gives the virtual NUMA values. Then the page shows the NUMA group.</summary>
+    public bool HasNuma { get; }
+
+    /// <summary>The most virtual processors in one virtual NUMA node.</summary>
+    public int NumaProcessorsPerNode
+    {
+        get => _numaProcessors;
+        set
+        {
+            if (Edit(ref _numaProcessors, value))
+            {
+                OnPropertyChanged(nameof(NumaSummary));
+            }
+        }
+    }
+
+    /// <summary>The most virtual NUMA nodes in one virtual socket.</summary>
+    public int NumaNodesPerSocket
+    {
+        get => _numaNodes;
+        set
+        {
+            if (Edit(ref _numaNodes, value))
+            {
+                OnPropertyChanged(nameof(NumaSummary));
+            }
+        }
+    }
+
+    /// <summary>
+    /// The virtual NUMA topology that the guest sees with these values and the memory that the service read,
+    /// for example "With the current memory, the guest sees 2 NUMA nodes in 1 socket.".
+    /// </summary>
+    public string NumaSummary
+    {
+        get
+        {
+            MemorySettings memory = Original.Memory;
+            long memoryPerNode = memory.NumaMemoryPerNodeMB > 0 ? memory.NumaMemoryPerNodeMB : Original.HostNuma?.MemoryPerNodeMB ?? 0;
+            int nodes = SettingsFieldRules.NumaNodeCount(Count, memory.StartupMB, NumaProcessorsPerNode, memoryPerNode);
+            int sockets = NumaNodesPerSocket > 0 ? (nodes + NumaNodesPerSocket - 1) / NumaNodesPerSocket : 1;
+            return $"With the current memory, the guest sees {nodes} NUMA node{(nodes == 1 ? string.Empty : "s")} in {sockets} socket{(sockets == 1 ? string.Empty : "s")}.";
+        }
+    }
+
+    /// <summary>Sets the NUMA values to the values that match the hardware of the host.</summary>
+    public DelegateCommand UseHardwareTopologyCommand { get; }
+
     /// <inheritdoc />
-    public override void Contribute(VmSettingsBuilder builder) => builder.Processor = new ProcessorSettings(
-        Count, ReservePercent, LimitPercent, Weight, CompatibilityForMigration, NestedVirtualization, ThreadsPerCore, HostResourceProtection);
+    public override void Contribute(VmSettingsBuilder builder)
+    {
+        // Unchanged values stay as Hyper-V gave them, so that the plan does not see a change.
+        ProcessorSettings original = Original.Processor;
+        bool numaChanged = NumaProcessorsPerNode != (original.NumaProcessorsPerNode > 0 ? original.NumaProcessorsPerNode : Original.HostNuma?.ProcessorsPerNode ?? 0)
+            || NumaNodesPerSocket != (original.NumaNodesPerSocket > 0 ? original.NumaNodesPerSocket : Original.HostNuma?.NodesPerSocket ?? 0);
+        builder.Processor = new ProcessorSettings(
+            Count, ReservePercent, LimitPercent, Weight, CompatibilityForMigration, NestedVirtualization, ThreadsPerCore, HostResourceProtection)
+        {
+            NumaProcessorsPerNode = numaChanged ? NumaProcessorsPerNode : original.NumaProcessorsPerNode,
+            NumaNodesPerSocket = numaChanged ? NumaNodesPerSocket : original.NumaNodesPerSocket,
+        };
+    }
 
     /// <inheritdoc />
     protected override string? Validate() =>
@@ -254,7 +371,8 @@ public sealed class ProcessorPageViewModel : SettingsPageViewModel
         ?? Range(LimitPercent, 0, 100, "The limit (%)")
         ?? (ReservePercent > LimitPercent ? "The reserve cannot be more than the limit." : null)
         ?? Range(Weight, 1, 10000, "The relative weight")
-        ?? Range(ThreadsPerCore, 0, 2, "The threads per core");
+        ?? Range(ThreadsPerCore, 0, 2, "The threads per core")
+        ?? (HasNuma ? SettingsFieldRules.ValidateNumaProcessors(NumaProcessorsPerNode, NumaNodesPerSocket) : null);
 }
 
 /// <summary>

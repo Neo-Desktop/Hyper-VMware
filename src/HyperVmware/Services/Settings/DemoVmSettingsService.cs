@@ -32,6 +32,9 @@ public sealed class DemoVmSettingsService : IVmSettingsService
         new("demo:pci:gpu", "NVIDIA RTX A2000", "PCIROOT(0)#PCI(0300)#PCI(0000)", @"PCI\VEN_10DE&DEV_2531\4&2B3C4D5E&0&0018"),
     };
 
+    /// <summary>The virtual NUMA topology of the sample host: one socket with 16 logical processors and 64 GB of memory.</summary>
+    private static readonly NumaTopology HostNuma = new(16, 1, 65536);
+
     private readonly object _lock = new();
     private readonly Dictionary<string, VmHardwareSettings> _store = new(StringComparer.OrdinalIgnoreCase);
     private readonly Func<CancellationToken, Task<IReadOnlyList<VirtualMachine>>> _source;
@@ -164,6 +167,11 @@ public sealed class DemoVmSettingsService : IVmSettingsService
             }).ToList(),
             AssignedDevices = edited.AssignedDevices.Select(d => d with { Id = Fix(d.Id) }).ToList(),
 
+            // The host gives a path to a new battery, and removes the path of a removed battery.
+            Battery = edited.Battery is { } battery
+                ? battery with { Id = battery.Enabled ? battery.Id ?? $"demo:{Interlocked.Increment(ref _nextId)}" : null }
+                : null,
+
             // The host makes the new .vfd file, then keeps only the path.
             Floppy = edited.Floppy is { } floppy
                 ? floppy with
@@ -233,8 +241,15 @@ public sealed class DemoVmSettingsService : IVmSettingsService
             Checkpoints = new CheckpointSettings(CheckpointType.Production, false, root),
             Firmware = new FirmwareSettings(boot, gen2, SecureBootTemplates.MicrosoftWindows, true),
             Security = DemoSecurity(gen2, vm.Protection),
-            Processor = new ProcessorSettings(vm.ProcessorCount, 0, 100, 100, false, false, 0, false),
-            Memory = new MemorySettings(vm.MemoryMB, vm.DynamicMemory, 512, vm.DynamicMemory ? vm.MemoryMB * 2 : 1048576, 20, 5000),
+            Processor = new ProcessorSettings(vm.ProcessorCount, 0, 100, 100, false, false, 0, false)
+            {
+                NumaProcessorsPerNode = HostNuma.ProcessorsPerNode,
+                NumaNodesPerSocket = HostNuma.NodesPerSocket,
+            },
+            Memory = new MemorySettings(vm.MemoryMB, vm.DynamicMemory, 512, vm.DynamicMemory ? vm.MemoryMB * 2 : 1048576, 20, 5000)
+            {
+                NumaMemoryPerNodeMB = HostNuma.MemoryPerNodeMB,
+            },
             IntegrationServices = Enum.GetValues<IntegrationServiceKind>()
                 .Select(k => new IntegrationServiceSetting(Id(k.ToString()), k, k != IntegrationServiceKind.GuestServices))
                 .ToList(),
@@ -255,6 +270,9 @@ public sealed class DemoVmSettingsService : IVmSettingsService
             },
             AvailableGpus = Gpus,
             AvailablePciDevices = PciDevices,
+            HostNuma = HostNuma,
+            Video = new VideoSettings(Id("video"), VideoResolutionMode.Maximum, 1920, 1080),
+            Battery = new BatterySettings(null, false),
         };
     }
 

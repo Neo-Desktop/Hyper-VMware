@@ -1,6 +1,6 @@
-# Rename and Delete a Virtual Machine
+# Rename, Delete and Upgrade a Virtual Machine
 
-This document gives the procedures to rename a virtual machine and to delete a virtual machine from the disk, the context menu of a virtual machine, and the design of these functions.
+This document gives the procedures to rename a virtual machine, to delete a virtual machine from the disk and to upgrade its configuration version, the context menu of a virtual machine, and the design of these functions.
 
 ## 1. The context menu of a virtual machine
 
@@ -17,6 +17,7 @@ Right-click a virtual machine in the library or in the Home list. The commands a
 | Rename (F2) | Gives a new name to the virtual machine. See section 2. |
 | Manage > Clone | Opens the Clone Virtual Machine Wizard. See [CLONE.md](CLONE.md). |
 | Manage > Delete from Disk (Del) | Removes the virtual machine and deletes its disks. See section 3. |
+| Manage > Upgrade Configuration Version | Gives the virtual machine the newest configuration version of its host. See section 3.2. |
 | Remote Console Access | Shows the Remote Desktop and VNC access of the virtual machine. |
 | Settings (Ctrl+D) | Opens the Virtual Machine Settings dialog. |
 
@@ -61,6 +62,18 @@ The application also does not delete these files:
 
 When disks are kept, or a disk cannot be deleted, a message gives the paths. Delete the files on the host if you do not need them.
 
+### 3.2 Upgrade the configuration version
+
+A virtual machine that you made on an older version of Hyper-V keeps its old configuration version. With an old version, some features are not available, for example hot add of memory or a virtual TPM on some hosts. The General page of the settings dialog shows the version.
+
+> **WARNING:** You cannot undo the upgrade. After the upgrade, hosts with an older version of Hyper-V cannot run or import the virtual machine.
+
+1. Shut down the virtual machine, or suspend it.
+2. Right-click the virtual machine and click Manage > Upgrade Configuration Version. You can also click VM > Manage > Upgrade Configuration Version.
+3. Read the message, then click Yes.
+
+A message gives the new version. When the virtual machine already has the newest version of its host, the message tells you this.
+
 ## 4. Troubleshooting
 
 | Message | Cause | Remedy |
@@ -68,6 +81,7 @@ When disks are kept, or a disk cannot be deleted, a message gives the paths. Del
 | "Type a name for the virtual machine." or "The name must have 100 characters or less." | The name is not correct. | Type a different name. |
 | "Cannot delete the virtual machine: Remove the virtual machine failed: ..." | Hyper-V cannot remove the virtual machine. For example, it is in a state change, or a backup uses it. | Wait for the state change, then try again. |
 | "These disks could not be deleted." | A different program uses the disk, or your account cannot delete the file. | Close the program, then delete the file on the host. |
+| "Cannot upgrade the configuration version: ..." | The virtual machine is not off or saved, or the host cannot upgrade it. | Shut down the virtual machine, then try again. |
 
 ## 5. Design
 
@@ -75,14 +89,14 @@ When disks are kept, or a disk cannot be deleted, a message gives the paths. Del
 
 | Class | Function |
 |---|---|
-| `Manage/VmManageRules` | The pure rules: the states that accept Delete from Disk (off and suspended), and the name check. |
+| `Manage/VmManageRules` | The pure rules: the states that accept Delete from Disk and Upgrade Configuration Version (off and suspended), the name check and the upgrade message. |
 | `Manage/VmDiskCleanupPlan` | The pure disk choice. It walks the parent chain of each disk of the other virtual machines one time, and splits the disks of the deleted virtual machine into "delete" and "keep". |
 | `Manage/VmDeleteResult` | The deleted, kept and failed files, and the text for the user. |
-| `IVmManageService` | The interface: `RenameAsync` and `DeleteAsync`. |
+| `IVmManageService` | The interface: `RenameAsync`, `DeleteAsync` and `UpgradeConfigurationAsync`. |
 | `VmManageServiceBase` | Checks the GUID and the name, and changes unexpected errors to `HyperVServiceException` through `ServiceGuard`. A subclass does only the hypervisor work. |
 | `WmiVmManageService` | The WMI implementation (see 5.2). |
 | `DemoVmManageService` | Changes the sample list of `DemoHyperVService` for `--demo`. |
-| `MainWindow.Manage` | The routed commands `RenameVmCommand` and `DeleteVmCommand`, the keys F2 and Delete, the command target of the context menu, and `RunVmOperationAsync`, which the power commands also use. |
+| `MainWindow.Manage` | The routed commands `RenameVmCommand`, `DeleteVmCommand` and `UpgradeVmCommand`, the keys F2 and Delete, the command target of the context menu, and `RunVmOperationAsync`, which the power commands also use. |
 
 The `Manage` folder does not use WPF or WMI. The test project `tests/HyperVmware.Manage.Tests` compiles its files directly and runs on Linux.
 
@@ -95,6 +109,7 @@ The `Manage` folder does not use WPF or WMI. The test project `tests/HyperVmware
 | Other disks | All `Msvm_StorageAllocationSettingData` with `ResourceType = 31` that are not in the own disks (compared by `InstanceID`). |
 | Parent disks | `Msvm_ImageManagementService.GetVirtualHardDiskSettingData`, property `ParentPath`. Each path is read one time at most. |
 | Remove | `Msvm_VirtualSystemManagementService.DestroySystem`. |
+| Upgrade | `Msvm_VirtualSystemManagementService.UpgradeSystemVersion` with the `Msvm_ComputerSystem` path and the `Msvm_VirtualSystemSettingData` text. Then the service reads `Version` again. |
 | Delete files | `File.Delete` for this computer and for network paths, `CIM_DataFile.Delete` for a remote host. A file that is in use gets two more attempts, with 500 ms between them. |
 
 ### 5.3 Command target of the context menu

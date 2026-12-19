@@ -22,6 +22,12 @@ public partial class MainWindow
     /// </summary>
     public static readonly RoutedUICommand DeleteVmCommand = new("Delete from Disk...", nameof(DeleteVmCommand), typeof(MainWindow));
 
+    /// <summary>
+    /// Upgrades the configuration version of the virtual machine of the command, after a confirmation
+    /// (Hyper-V Manager: Upgrade Configuration Version).
+    /// </summary>
+    public static readonly RoutedUICommand UpgradeVmCommand = new("Upgrade Configuration Version...", nameof(UpgradeVmCommand), typeof(MainWindow));
+
     /// <summary>The GUIDs of the virtual machines that have a power, rename or delete operation in progress.</summary>
     private readonly HashSet<string> _vmBusy = new(StringComparer.OrdinalIgnoreCase);
 
@@ -59,7 +65,7 @@ public partial class MainWindow
 
     /// <summary>
     /// Lets Rename run when the virtual machine has a connection and no operation in progress.
-    /// Delete from Disk also needs a virtual machine that is off or suspended.
+    /// Delete from Disk and Upgrade Configuration Version also need a virtual machine that is off or suspended.
     /// </summary>
     /// <param name="sender">The window.</param>
     /// <param name="e">The command data.</param>
@@ -70,7 +76,8 @@ public partial class MainWindow
             && TargetVm(e.OriginalSource) is { } vm
             && _viewModel.ConnectionFor(vm) is not null
             && !_vmBusy.Contains(vm.Id)
-            && (e.Command != DeleteVmCommand || VmManageRules.CanDelete(vm.State));
+            && (e.Command != DeleteVmCommand || VmManageRules.CanDelete(vm.State))
+            && (e.Command != UpgradeVmCommand || VmManageRules.CanUpgrade(vm.State));
     }
 
     /// <summary>
@@ -149,6 +156,42 @@ public partial class MainWindow
         if (result?.Describe(name) is { } report)
         {
             MessageBox.Show(this, report, "Delete from Disk", MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+    }
+
+    /// <summary>
+    /// Asks the user to confirm, then upgrades the configuration version of the virtual machine to the newest version
+    /// that its host supports. A message tells the new version. The upgrade cannot be undone.
+    /// </summary>
+    /// <param name="sender">The window.</param>
+    /// <param name="e">The command data.</param>
+    private async void OnUpgradeVmExecuted(object sender, ExecutedRoutedEventArgs e)
+    {
+        if (TargetVm(e.OriginalSource) is not { } vm
+            || _viewModel.ConnectionFor(vm) is not { } connection
+            || !VmManageRules.CanUpgrade(vm.State))
+        {
+            return;
+        }
+
+        string host = vm.Host?.DisplayName ?? _viewModel.HostName;
+        string before = vm.ConfigurationVersion;
+        string question = $"Upgrade the configuration version of \"{vm.Name}\"?\n\n"
+            + $"The version is {before}. The upgrade gives it the newest version that {host} supports, "
+            + "so that it can use the newest Hyper-V features.\n\n"
+            + "After the upgrade, hosts with an older version of Hyper-V cannot run this virtual machine. You cannot undo this operation.";
+        if (MessageBox.Show(this, question, "Upgrade Configuration Version", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No)
+            != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        string name = vm.Name;
+        string? after = null;
+        await RunVmOperationAsync(vm, async () => after = await App.CreateManageService(connection).UpgradeConfigurationAsync(vm.Id));
+        if (after is not null)
+        {
+            MessageBox.Show(this, VmManageRules.DescribeUpgrade(name, before, after), "Upgrade Configuration Version", MessageBoxButton.OK, MessageBoxImage.Information);
         }
     }
 
