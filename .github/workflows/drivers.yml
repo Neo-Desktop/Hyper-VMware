@@ -1,0 +1,62 @@
+name: drivers
+
+# Pull requests run this workflow only when the guest drivers change.
+# A push to main always runs it, as part of the full test suite.
+on:
+  # all-tests.yml calls this workflow for nightly builds and releases.
+  workflow_call:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - drivers/**
+      - .github/workflows/drivers.yml
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    name: Core unit tests (host)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: drivers
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Ninja
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Configure
+        run: cmake --preset host
+      - name: Build
+        run: cmake --build --preset host
+      - name: Test
+        run: ctest --preset host
+
+  nt:
+    name: NT driver (clang-retro)
+    runs-on: ubuntu-latest
+    container: ghcr.io/clang-retro/win32:latest
+    defaults:
+      run:
+        working-directory: drivers
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install CMake and Ninja if the image has none
+        run: |
+          if ! command -v cmake >/dev/null || ! command -v ninja >/dev/null; then
+            apt-get update && apt-get install -y --no-install-recommends cmake ninja-build
+          fi
+      - name: Configure
+        run: cmake --preset nt
+      - name: Build
+        run: cmake --build --preset nt
+      - name: Check that the driver imports only from ntoskrnl.exe
+        run: |
+          imports=$(llvm-readobj --coff-imports build/nt/platform/nt/hvbus.sys | awk '/^  Name:/ {print $2}' | sort -u)
+          echo "Imports: $imports"
+          test "$imports" = "ntoskrnl.exe"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: hvbus-nt
+          path: drivers/build/nt/platform/nt/hvbus.sys

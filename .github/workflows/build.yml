@@ -1,7 +1,7 @@
 name: build
 
 # A push to main always builds and tests everything.
-# Other pushes and pull requests skip the run when only documentation changed.
+# Other pushes and pull requests skip the run when only documentation or the guest drivers changed.
 on:
   # all-tests.yml calls this workflow for nightly builds and releases.
   workflow_call:
@@ -11,6 +11,9 @@ on:
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
+      # The guest drivers have their own workflow (drivers.yml).
+      - 'drivers/**'
+      - '.github/workflows/drivers.yml'
 
 jobs:
   build:
