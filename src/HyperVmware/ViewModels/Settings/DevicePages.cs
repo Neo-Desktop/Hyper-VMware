@@ -1,4 +1,5 @@
 using HyperVmware.Models.Settings;
+using HyperVmware.Networking;
 using HyperVmware.SettingsRules;
 
 namespace HyperVmware.ViewModels.Settings;

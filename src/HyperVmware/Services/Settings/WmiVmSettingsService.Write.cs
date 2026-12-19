@@ -1,5 +1,6 @@
 using System.Management;
 using HyperVmware.Models.Settings;
+using HyperVmware.Networking;
 using HyperVmware.SettingsRules;
 using static HyperVmware.Services.Settings.WmiObjects;
 
