@@ -1,0 +1,37 @@
+name: cli-tests
+
+# The unit tests of hvrun, the command line tool: the command line, the commands and their output.
+# They use a fake host, so they run on Linux without Hyper-V. build.yml builds hvrun.exe on Windows.
+# A pull request runs them only when the tool, the code that it shares with the application, or the tests change.
+# A push to main always runs them.
+on:
+  # all-tests.yml calls this workflow for nightly builds and releases.
+  workflow_call:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - src/HyperVmware.Cli/**
+      - src/HyperVmware/Models/**
+      - src/HyperVmware/Services/IHyperVService.cs
+      - src/HyperVmware/Services/HostConnection.cs
+      - src/HyperVmware/Services/HyperVServiceException.cs
+      - src/HyperVmware/Services/ServiceGuard.cs
+      - src/HyperVmware/Services/Power/**
+      - src/HyperVmware/Services/Snapshots/**
+      - tests/HyperVmware.Cli.Tests/**
+      - .github/workflows/cli-tests.yml
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      - name: Test
+        run: dotnet test tests/HyperVmware.Cli.Tests -c Release

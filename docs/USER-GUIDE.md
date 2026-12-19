@@ -326,6 +326,10 @@ The application uses the same theme as Windows. To use the dark theme, open the 
 
 Click Edit > Replica Server Settings on the server that keeps the copies, and enable it as a Replica server. Then select the virtual machine on the primary server and click VM > Manage > Replication to enable replication. The same dialog does test failover, planned failover, failover and reverse replication. For the procedures, see [REPLICATION.md](REPLICATION.md).
 
+### 4.33 Control virtual machines from a script
+
+Use `hvrun.exe`, which is next to `HyperVmware.exe`. It has the commands of VMware vmrun. For example, `hvrun start "Ubuntu Server"` powers on a virtual machine, and `hvrun snapshot "Ubuntu Server" "Before upgrade"` takes a snapshot. For all commands, see [HVRUN.md](HVRUN.md).
+
 ## 5. Troubleshooting
 
 | Message | Cause | Remedy |
