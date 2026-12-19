@@ -91,4 +91,5 @@ jobs:
           name: hvbus-guest
           path: |
             drivers/build/guest/platform/nt/hvbus.sys
+            drivers/build/guest/platform/nt/hvbus.reg
             drivers/build/guest/platform/vxd/hvbus.vxd

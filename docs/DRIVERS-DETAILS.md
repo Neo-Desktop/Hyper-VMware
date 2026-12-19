@@ -51,7 +51,7 @@ The toolchain file sets these rules for all guest code:
 2. For NT 3.51 and NT4, turn on processor compatibility for older systems while the VM is off:
    `Set-VMProcessor -VMName <vm> -CompatibilityForOlderOperatingSystemsEnabled $true`
 3. Copy `hvbus.sys` to `%SystemRoot%\System32\drivers` in the guest.
-4. Make the service key. On NT4 and Windows 2000, import `drivers/platform/nt/hvbus.reg`. On NT 3.51, make the same values with Regedt32.
+4. Make the service key. On NT4 and Windows 2000, import `hvbus.reg`, which the build puts next to `hvbus.sys` (and in the CI artifact). On NT 3.51, make the same values with Regedt32.
 5. Connect a terminal to `\\.\pipe\hvbus` (for example PuTTY, serial line `\\.\pipe\hvbus`).
 6. In the guest, run `net start hvbus`. Then run `net stop hvbus`.
 

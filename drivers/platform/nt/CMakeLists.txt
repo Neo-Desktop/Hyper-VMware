@@ -24,3 +24,8 @@ target_link_options(hvbus_nt PRIVATE
     -Wl,--build-id=none
     -Wl,--strip-all)
 target_link_libraries(hvbus_nt PRIVATE ${NTOSKRNL_LIB})
+
+# Put the service key file next to hvbus.sys, so the build output and the CI artifact have both files.
+add_custom_command(TARGET hvbus_nt POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/hvbus.reg $<TARGET_FILE_DIR:hvbus_nt>/hvbus.reg
+    VERBATIM)
