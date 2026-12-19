@@ -142,7 +142,7 @@
         </ContextMenu>
 
         <!-- Tree item styles of the library: nodes bind the expanded state and get a context menu for their kind. -->
-        <Style x:Key="LibraryNodeItemStyle" TargetType="TreeViewItem">
+        <Style x:Key="LibraryNodeItemStyle" TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
             <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding Kind}" Value="{x:Static lib:LibraryNodeKind.Host}">
@@ -157,7 +157,7 @@
             </Style.Triggers>
         </Style>
         <!-- A virtual machine of a multiple selection (Ctrl+click or Shift+click) has the selection color. -->
-        <Style x:Key="LibraryVmItemStyle" TargetType="TreeViewItem">
+        <Style x:Key="LibraryVmItemStyle" TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
             <Setter Property="ContextMenu" Value="{StaticResource VmContextMenu}" />
             <Style.Triggers>
                 <MultiDataTrigger>
