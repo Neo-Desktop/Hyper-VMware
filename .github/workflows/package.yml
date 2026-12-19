@@ -1,8 +1,8 @@
 name: package
 
 # Builds the release files and, when the caller gives a tag, publishes them as a GitHub release.
-#   - HyperVmware-<label>-win-x64.zip and HyperVmware-<label>-win-arm64.zip: the application as one
-#     self-contained file. The .NET runtime is not necessary on the target computer.
+#   - HyperVmware-<label>-win-x64.zip and HyperVmware-<label>-win-arm64.zip: the application and the hvrun.exe
+#     command line tool, each as one self-contained file. The .NET runtime is not necessary on the target computer.
 #   - HyperVmware-GuestAdditions-<label>.iso and its .sha256 file.
 #   - SHA256SUMS.txt: the SHA-256 checksums of all files (publish only).
 #
@@ -75,6 +75,12 @@ jobs:
           if ($env:VERSION_SUFFIX) { $properties += "-p:VersionSuffix=$env:VERSION_SUFFIX" }
           # WPF does not support trimming. Compression makes the file approximately half the size.
           dotnet publish src/HyperVmware -c Release -r $env:RID --self-contained `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true -p:DebugType=embedded `
+            -o publish @properties
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          # hvrun.exe, the command line tool, goes next to the application in the same zip file.
+          dotnet publish src/HyperVmware.Cli -c Release -r $env:RID --self-contained `
             -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:EnableCompressionInSingleFile=true -p:DebugType=embedded `
             -o publish @properties

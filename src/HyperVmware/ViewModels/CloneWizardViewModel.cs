@@ -75,6 +75,12 @@ public sealed class CloneWizardViewModel : WizardViewModelBase
     /// <inheritdoc />
     public override string Title => "Clone Virtual Machine Wizard";
 
+    /// <summary>
+    /// The snapshot to select when the list is ready, for example the snapshot of the Clone command of the snapshot manager.
+    /// Null selects the current state, as before.
+    /// </summary>
+    public VmSnapshotInfo? InitialSnapshot { get; init; }
+
     /// <summary>The name of the source virtual machine.</summary>
     public string SourceName => _vm.Name;
 
@@ -247,6 +253,11 @@ public sealed class CloneWizardViewModel : WizardViewModelBase
             {
                 Snapshots.Add(new SnapshotChoice(snapshot, depth));
             }
+
+            if (FindChoice(InitialSnapshot) is { } initial)
+            {
+                SelectedSnapshot = initial;
+            }
         }
         catch (HyperVServiceException ex)
         {
@@ -291,6 +302,18 @@ public sealed class CloneWizardViewModel : WizardViewModelBase
 
         return text;
     }
+
+    /// <summary>
+    /// Finds a snapshot in the list. The ID must agree; when no ID agrees, the name must agree.
+    /// The name is a fallback for the sample services of --demo, which use different IDs.
+    /// </summary>
+    /// <param name="snapshot">The snapshot to find, or null.</param>
+    /// <returns>The list item, or null when the snapshot is not in the list.</returns>
+    private SnapshotChoice? FindChoice(VmSnapshotInfo? snapshot) =>
+        snapshot is null
+            ? null
+            : Snapshots.FirstOrDefault(c => string.Equals(c.Snapshot.Id, snapshot.Id, StringComparison.OrdinalIgnoreCase))
+                ?? Snapshots.FirstOrDefault(c => string.Equals(c.Snapshot.Name, snapshot.Name, StringComparison.Ordinal));
 
     /// <summary>
     /// Selects the current state or a snapshot as the clone source.

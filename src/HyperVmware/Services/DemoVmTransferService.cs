@@ -23,7 +23,12 @@ public sealed class DemoVmTransferService : VmTransferServiceBase
     /// <inheritdoc />
     protected override Task ExportCoreAsync(
         string vmId, VmExportOptions options, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken) =>
-        SimulateAsync(new[] { "Exporting the configuration", "Exporting the disks" }, progress, cancellationToken);
+        SimulateAsync(
+            options.Snapshots == SnapshotExportMode.OneSnapshot
+                ? new[] { "Exporting the snapshot configuration", "Exporting the snapshot disks" }
+                : new[] { "Exporting the configuration", "Exporting the disks" },
+            progress,
+            cancellationToken);
 
     /// <inheritdoc />
     protected override async Task<string> ImportCoreAsync(

@@ -1,3 +1,4 @@
+using HyperVmware.Models;
 using HyperVmware.Models.Snapshots;
 using HyperVmware.Services.Snapshots;
 using HyperVmware.ViewModels.Snapshots;
@@ -149,6 +150,78 @@ public class SnapshotManagerViewModelTests
     }
 
     /// <summary>
+    /// Makes sure that template mode stops the delete operations, shows the reason, and does not ask a question.
+    /// </summary>
+    /// <returns>A task that completes when the test is done.</returns>
+    [Fact]
+    public async Task Template_CannotDeleteSnapshots()
+    {
+        SnapshotManagerViewModel vm = await CreateAsync();
+        await vm.TakeAsync();
+        vm.IsTemplate = true;
+        vm.SelectedNode = vm.Nodes.First(n => n.IsSnapshot);
+
+        Assert.False(vm.DeleteCommand.CanExecute(null));
+        Assert.False(vm.DeleteTreeCommand.CanExecute(null));
+        Assert.Contains("is a template", vm.TemplateNotice);
+
+        await vm.DeleteAsync(includeChildren: false);
+
+        Assert.Single(vm.Nodes, n => n.IsSnapshot);
+        Assert.Empty(_prompts.ConfirmTitles);
+        Assert.Equal(vm.TemplateNotice, vm.ErrorText);
+
+        vm.IsTemplate = false;
+        Assert.Null(vm.TemplateNotice);
+        Assert.True(vm.DeleteCommand.CanExecute(null));
+    }
+
+    /// <summary>
+    /// Makes sure that Clone and Export give the selected checkpoint with its InstanceID, and that they need a checkpoint.
+    /// </summary>
+    /// <returns>A task that completes when the test is done.</returns>
+    [Fact]
+    public async Task CloneAndExport_GiveSelectedSnapshot()
+    {
+        var transfers = new FakeTransfers();
+        var vm = new SnapshotManagerViewModel(_service, VmId, "Web01", _prompts, transfers);
+        await vm.LoadAsync();
+        await vm.TakeAsync();
+        await vm.TakeAsync();
+
+        Assert.True(vm.CanTransferSnapshots);
+        vm.SelectedNode = vm.Nodes.First(n => n.IsCurrentState);
+        Assert.False(vm.CloneCommand.CanExecute(null));
+
+        SnapshotNodeViewModel first = vm.Nodes.First(n => n.Name == "Snapshot 1");
+        SnapshotNodeViewModel second = vm.Nodes.First(n => n.Name == "Snapshot 2");
+        vm.SelectedNode = second;
+        vm.CloneCommand.Execute(null);
+        vm.ExportCommand.Execute(null);
+
+        Assert.Equal(2, transfers.Calls.Count);
+        Assert.Equal(("Clone", "Snapshot 2"), (transfers.Calls[0].Operation, transfers.Calls[0].Snapshot.Name));
+        Assert.Equal("Export", transfers.Calls[1].Operation);
+        Assert.Equal("Microsoft:" + second.Id, transfers.Calls[0].Snapshot.Id);
+        Assert.Equal("Microsoft:" + first.Id, transfers.Calls[0].Snapshot.ParentId);
+    }
+
+    /// <summary>
+    /// Makes sure that the window without the transfer operations does not show Clone and Export.
+    /// </summary>
+    /// <returns>A task that completes when the test is done.</returns>
+    [Fact]
+    public async Task NoTransfers_HidesCloneAndExport()
+    {
+        SnapshotManagerViewModel vm = await CreateAsync();
+        await vm.TakeAsync();
+
+        Assert.False(vm.CanTransferSnapshots);
+        Assert.False(vm.CloneCommand.CanExecute(null));
+        Assert.False(vm.ExportCommand.CanExecute(null));
+    }
+
+    /// <summary>
     /// Makes sure that the details area saves a new name and description.
     /// </summary>
     /// <returns>A task that completes when the test is done.</returns>
@@ -252,5 +325,20 @@ public class SnapshotManagerViewModelTests
             ConfirmMessages.Add(message);
             return ConfirmAnswer;
         }
+    }
+
+    /// <summary>
+    /// Records the Clone and Export calls of the snapshot manager.
+    /// </summary>
+    private sealed class FakeTransfers : ISnapshotTransfers
+    {
+        /// <summary>The calls, in order: the operation name and the checkpoint.</summary>
+        public List<(string Operation, VmSnapshotInfo Snapshot)> Calls { get; } = new();
+
+        /// <inheritdoc />
+        public void Clone(VmSnapshotInfo snapshot) => Calls.Add(("Clone", snapshot));
+
+        /// <inheritdoc />
+        public void Export(VmSnapshotInfo snapshot) => Calls.Add(("Export", snapshot));
     }
 }

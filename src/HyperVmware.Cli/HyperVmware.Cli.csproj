@@ -1,0 +1,60 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    hvrun.exe: a command line tool that controls Hyper-V virtual machines with the commands of VMware vmrun.
+    The commands in Core and Commands do not use WMI, so the tests run them on Linux with fake services.
+    The tool compiles the WMI services of the application directly (it does not reference the WPF project),
+    so that the tool is a small console program without WPF. See docs/HVRUN.md.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>hvrun</AssemblyName>
+    <RootNamespace>HyperVmware.Cli</RootNamespace>
+    <Product>Hyper-VMware</Product>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AppSource>..\HyperVmware\</AppSource>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- The models and the service interfaces that the commands use. -->
+    <Compile Include="$(AppSource)Models\VmState.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\VirtualMachine.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\VmPowerAction.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\VmProtection.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\VmReplication.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\VmThumbnail.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\VmTransferOptions.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\Snapshots\*.cs" LinkBase="App\Models\Snapshots" />
+    <Compile Include="$(AppSource)Services\IHyperVService.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\HostConnection.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\HyperVServiceException.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\ServiceGuard.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\Power\IVmPowerService.cs" LinkBase="App\Services\Power" />
+    <Compile Include="$(AppSource)Services\Power\VmPowerServiceBase.cs" LinkBase="App\Services\Power" />
+    <Compile Include="$(AppSource)Services\Snapshots\ISnapshotService.cs" LinkBase="App\Services\Snapshots" />
+    <Compile Include="$(AppSource)Services\Snapshots\SnapshotServiceBase.cs" LinkBase="App\Services\Snapshots" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The WMI services of Hyper-V. -->
+    <Compile Include="$(AppSource)Services\WmiHyperVService.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\WmiHost.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\WmiSession.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\Power\WmiVmPowerService.cs" LinkBase="App\Services\Power" />
+    <Compile Include="$(AppSource)Services\Snapshots\WmiSnapshotService.cs" LinkBase="App\Services\Snapshots" />
+    <Compile Include="$(AppSource)Services\Snapshots\SnapshotWmiText.cs" LinkBase="App\Services\Snapshots" />
+    <Compile Include="$(AppSource)Services\Wmi\WmiConnector.cs" LinkBase="App\Services\Wmi" />
+    <Compile Include="$(AppSource)Services\Wmi\WmiMethodRunner.cs" LinkBase="App\Services\Wmi" />
+    <Compile Include="$(AppSource)Services\Wmi\WmiText.cs" LinkBase="App\Services\Wmi" />
+    <Compile Include="$(AppSource)Services\Wmi\WmiThumbnails.cs" LinkBase="App\Services\Wmi" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="8.0.0" />
+  </ItemGroup>
+
+</Project>
