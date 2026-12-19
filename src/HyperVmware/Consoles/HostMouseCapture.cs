@@ -1,7 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
-using System.Windows.Interop;
 using HyperVmware.Services;
 
 namespace HyperVmware.Consoles;
@@ -13,9 +12,10 @@ namespace HyperVmware.Consoles;
 /// </summary>
 /// <remarks>
 /// <para>
-/// When <see cref="Enabled"/> is true, a left click in the console captures the mouse, as in VMware: the pointer is hidden and
-/// held at the center of the console, and a low-level mouse hook takes each movement, button and wheel step before the
-/// Remote Desktop control gets it. Push Ctrl+Alt, or switch to another window, to release the mouse.
+/// When <see cref="Enabled"/> is true, a low-level mouse hook watches for a left click in the console. The hook sees the click
+/// before the Remote Desktop control, also when the control reads the mouse with raw input or on its own thread. The click
+/// captures the mouse, as in VMware: the pointer is hidden and held at the center of the console, and the hook takes each
+/// movement, button and wheel step before the control gets it. Push Ctrl+Alt, or switch to another window, to release the mouse.
 /// </para>
 /// <para>
 /// The hook runs on the UI thread. It only adds the input to a <see cref="RelativePointerQueue"/>. One send at a time takes the
@@ -26,7 +26,7 @@ namespace HyperVmware.Consoles;
 internal sealed class HostMouseCapture : IDisposable
 {
     private const int WhMouseLl = 14, WhKeyboardLl = 13;
-    private const int WmMouseMove = 0x0200, WmLButtonDown = 0x0201, WmLButtonUp = 0x0202, WmLButtonDblClk = 0x0203;
+    private const int WmMouseMove = 0x0200, WmLButtonDown = 0x0201, WmLButtonUp = 0x0202;
     private const int WmRButtonDown = 0x0204, WmRButtonUp = 0x0205, WmMButtonDown = 0x0207, WmMButtonUp = 0x0208;
     private const int WmMouseWheel = 0x020A, WmKeyDown = 0x0100, WmSysKeyDown = 0x0104;
     private const int VkControl = 0x11, VkMenu = 0x12;
@@ -44,6 +44,9 @@ internal sealed class HostMouseCapture : IDisposable
     private Point _center;
     private int _wheel;
     private bool _enabled;
+    private bool _captured;
+    private bool _swallowLeftUp;
+    private bool _cursorHidden;
     private bool _sending;
     private bool _disposed;
 
@@ -66,7 +69,7 @@ internal sealed class HostMouseCapture : IDisposable
     public event EventHandler? CaptureChanged;
 
     /// <summary>True while the capture holds the mouse.</summary>
-    public bool IsCaptured => _mouseHook != IntPtr.Zero;
+    public bool IsCaptured => _captured;
 
     /// <summary>
     /// True to capture the mouse at the next click in the console. False releases the mouse and stops watching for clicks.
@@ -81,15 +84,17 @@ internal sealed class HostMouseCapture : IDisposable
                 return;
             }
 
-            _enabled = value;
             if (value)
             {
-                ComponentDispatcher.ThreadFilterMessage += OnThreadMessage;
+                _mouseHook = SetWindowsHookExW(WhMouseLl, _mouseProc, GetModuleHandleW(null), 0);
+                _enabled = _mouseHook != IntPtr.Zero;
             }
             else
             {
-                ComponentDispatcher.ThreadFilterMessage -= OnThreadMessage;
                 Release();
+                UnhookWindowsHookEx(_mouseHook);
+                _mouseHook = IntPtr.Zero;
+                _enabled = false;
             }
         }
     }
@@ -104,15 +109,19 @@ internal sealed class HostMouseCapture : IDisposable
             return;
         }
 
-        UnhookWindowsHookEx(_mouseHook);
-        _mouseHook = IntPtr.Zero;
+        _captured = false;
         if (_keyboardHook != IntPtr.Zero)
         {
             UnhookWindowsHookEx(_keyboardHook);
             _keyboardHook = IntPtr.Zero;
         }
 
-        ShowCursor(true);
+        if (_cursorHidden)
+        {
+            ShowCursor(true);
+            _cursorHidden = false;
+        }
+
         _queue.SetButtons(PointerButtons.None);
         Pump();
         CaptureChanged?.Invoke(this, EventArgs.Empty);
@@ -133,63 +142,53 @@ internal sealed class HostMouseCapture : IDisposable
     }
 
     /// <summary>
-    /// Captures the mouse when the user pushes the left button in the console. The click does not go to the Remote Desktop control.
+    /// Gives true when the window under a screen point is the console control or one of its child windows,
+    /// and the window of the console is in front.
     /// </summary>
-    /// <param name="msg">The thread message.</param>
-    /// <param name="handled">Set to true to stop the message.</param>
-    private void OnThreadMessage(ref MSG msg, ref bool handled)
+    /// <param name="x">The horizontal screen position.</param>
+    /// <param name="y">The vertical screen position.</param>
+    /// <returns>True for a point in the console.</returns>
+    private bool IsInTarget(int x, int y)
     {
-        if (handled || IsCaptured || (msg.message != WmLButtonDown && msg.message != WmLButtonDblClk) || !IsInTarget(msg.hwnd))
-        {
-            return;
-        }
-
-        handled = Capture();
-    }
-
-    /// <summary>
-    /// Gives true when a window is the console control or one of its child windows.
-    /// </summary>
-    /// <param name="hwnd">The window.</param>
-    /// <returns>True for the console.</returns>
-    private bool IsInTarget(IntPtr hwnd)
-    {
-        if (!_target.IsHandleCreated || hwnd == IntPtr.Zero)
+        if (!_target.IsHandleCreated)
         {
             return false;
         }
 
         IntPtr root = _target.Handle;
-        return hwnd == root || IsChild(root, hwnd);
+        IntPtr hwnd = WindowFromPoint(new Point(x, y));
+        return (hwnd == root || IsChild(root, hwnd)) && GetForegroundWindow() == GetAncestor(root, GaRoot);
     }
 
     /// <summary>
-    /// Starts the capture: installs the hooks, hides the pointer and holds it at the center of the console.
+    /// Starts the capture from the mouse hook. The hook must return fast, so the hook marks the capture, and the rest
+    /// (focus, pointer, keyboard hook) runs after the hook returns.
     /// </summary>
-    /// <returns>True when the capture started.</returns>
-    private bool Capture()
+    private void Capture()
     {
         System.Drawing.Rectangle area = _target.RectangleToScreen(_target.ClientRectangle);
         if (area.Width <= 0 || area.Height <= 0)
         {
-            return false;
+            return;
         }
 
-        IntPtr module = GetModuleHandleW(null);
-        _mouseHook = SetWindowsHookExW(WhMouseLl, _mouseProc, module, 0);
-        if (_mouseHook == IntPtr.Zero)
-        {
-            return false;
-        }
-
-        _keyboardHook = SetWindowsHookExW(WhKeyboardLl, _keyboardProc, module, 0);
+        _captured = true;
         _center = new Point(area.Left + (area.Width / 2), area.Top + (area.Height / 2));
         _wheel = 0;
-        _target.Focus();
-        SetCursorPos(_center.X, _center.Y);
-        ShowCursor(false);
-        CaptureChanged?.Invoke(this, EventArgs.Empty);
-        return true;
+        _target.BeginInvoke((Action)(() =>
+        {
+            if (!_captured)
+            {
+                return;
+            }
+
+            _keyboardHook = SetWindowsHookExW(WhKeyboardLl, _keyboardProc, GetModuleHandleW(null), 0);
+            _target.Focus();
+            SetCursorPos(_center.X, _center.Y);
+            ShowCursor(false);
+            _cursorHidden = true;
+            CaptureChanged?.Invoke(this, EventArgs.Empty);
+        }));
     }
 
     /// <summary>
@@ -202,18 +201,41 @@ internal sealed class HostMouseCapture : IDisposable
     /// <returns>1 to stop the event, otherwise the result of the next hook.</returns>
     private IntPtr OnMouseHook(int code, IntPtr message, IntPtr data)
     {
-        if (code < 0 || !IsCaptured)
+        if (code < 0)
         {
+            return CallNextHookEx(IntPtr.Zero, code, message, data);
+        }
+
+        var info = Marshal.PtrToStructure<MouseHookInfo>(data);
+        if (!_captured)
+        {
+            // A left click in the console starts the capture. The click does not go to the guest or the control.
+            if (((int)message == WmLButtonDown) && IsInTarget(info.X, info.Y))
+            {
+                Capture();
+                if (_captured)
+                {
+                    _swallowLeftUp = true;
+                    return (IntPtr)1;
+                }
+            }
+
             return CallNextHookEx(IntPtr.Zero, code, message, data);
         }
 
         if (!_target.IsHandleCreated || GetForegroundWindow() != GetAncestor(_target.Handle, GaRoot))
         {
-            Release();
+            _target.BeginInvoke((Action)Release);
             return CallNextHookEx(IntPtr.Zero, code, message, data);
         }
 
-        var info = Marshal.PtrToStructure<MouseHookInfo>(data);
+        if ((int)message == WmLButtonUp && _swallowLeftUp)
+        {
+            // The release of the click that started the capture.
+            _swallowLeftUp = false;
+            return (IntPtr)1;
+        }
+
         PointerButtons buttons = _queue.Buttons;
         switch ((int)message)
         {
@@ -229,6 +251,7 @@ internal sealed class HostMouseCapture : IDisposable
 
                 break;
             case WmLButtonDown:
+                _swallowLeftUp = false;
                 _queue.SetButtons(buttons | PointerButtons.Left);
                 break;
             case WmLButtonUp:
@@ -356,6 +379,9 @@ internal sealed class HostMouseCapture : IDisposable
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern IntPtr GetForegroundWindow();
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    private static extern IntPtr WindowFromPoint(Point point);
 
     [DllImport("user32.dll", ExactSpelling = true)]
     private static extern IntPtr GetAncestor(IntPtr window, int flags);

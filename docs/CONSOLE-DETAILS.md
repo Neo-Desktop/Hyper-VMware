@@ -57,8 +57,8 @@ A basic session sets `RelativeMouseMode` on the control. For a guest with only t
 
 When `VmDisplaySettings.HostMouseInput` is true, `HostMouseCapture` sends the mouse of a connected basic session through `Msvm_Ps2Mouse` instead:
 
-- `ComponentDispatcher.ThreadFilterMessage` finds a left click in the control or one of its child windows. The click starts the capture and does not go to the control.
-- A low-level mouse hook stops each mouse event, so that the local pointer stays at the center of the console and the control gets no mouse input. The hook adds the movement (the hook position minus the current pointer position), the buttons and the wheel steps to a `RelativePointerQueue`.
+- While the setting is on and the session is connected, a low-level mouse hook watches for a left click in the control or one of its child windows (`WindowFromPoint`), when the console window is in front. The control can read the mouse with raw input, so a thread message filter does not see the click. The click starts the capture and does not go to the control.
+- During the capture, the hook stops each mouse event, so that the local pointer stays at the center of the console and the control gets no mouse input. The hook adds the movement (the hook position minus the current pointer position), the buttons and the wheel steps to a `RelativePointerQueue`.
 - The queue joins movements that wait for the host into one event. A button change or a wheel step is always a separate event, so that no click is lost. One send at a time takes the queue to `IVmInputService.SendRelativePointerAsync`.
 - `SetRelativePosition` takes signed bytes, and a positive vertical value moves the guest pointer up. The service divides a movement into steps of at most 127 pixels and negates the vertical value.
 - A low-level keyboard hook releases the capture on Ctrl+Alt. The capture also stops when another window comes to the front, when the session disconnects or changes to an enhanced session, and when the setting is cleared.
