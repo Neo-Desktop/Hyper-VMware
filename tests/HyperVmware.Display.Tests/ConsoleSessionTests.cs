@@ -143,6 +143,7 @@ public sealed class ConsoleSessionTests : IDisposable
             Resources = new ConsoleResources(Drives: true, Audio: AudioPlayback.RemoteComputer),
             Resolution = "1600x900",
             AutofitGuest = false,
+            HostMouseInput = true,
         };
 
         Assert.True(store.Save("hv", "vm1", settings));
@@ -151,6 +152,7 @@ public sealed class ConsoleSessionTests : IDisposable
         Assert.Equal(settings.Resources, read.Resources);
         Assert.Equal(new SessionResolution(1600, 900), read.GetResolution());
         Assert.False(read.AutofitGuest);
+        Assert.True(read.HostMouseInput);
 
         string old = Services.VmFilePath.For(_root, "hv", "vm2", ".json");
         Directory.CreateDirectory(Path.GetDirectoryName(old)!);
@@ -159,5 +161,6 @@ public sealed class ConsoleSessionTests : IDisposable
         Assert.True(legacy.AutofitGuest);
         Assert.False(legacy.EnhancedSession);
         Assert.Null(legacy.Resources);
+        Assert.False(legacy.HostMouseInput);
     }
 }

@@ -185,6 +185,7 @@ public sealed class ConsoleFeatureTests
             MonitorLayout = "2",
             EnhancedSession = true,
             AutofitGuest = false,
+            HostMouseInput = true,
             Resolution = "1280x720",
             Resources = new ConsoleResources(Printers: false),
         };
@@ -194,6 +195,7 @@ public sealed class ConsoleFeatureTests
         Assert.Equal(disk.RecentPrograms, merged.RecentPrograms);
         Assert.True(merged.EnhancedSession);
         Assert.False(merged.AutofitGuest);
+        Assert.True(merged.HostMouseInput);
         Assert.Equal("1280x720", merged.Resolution);
         Assert.Equal(console.Resources, merged.Resources);
     }

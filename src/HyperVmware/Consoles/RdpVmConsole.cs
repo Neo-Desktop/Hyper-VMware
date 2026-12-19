@@ -39,6 +39,8 @@ public sealed class RdpVmConsole : VmConsoleBase
     private readonly RdpClientDriver _driver;
     private readonly RdpConsoleSurface _surface;
     private readonly WindowsFormsHost _host;
+    private readonly WmiVmInputService _input;
+    private readonly HostMouseCapture _hostMouse;
     private string? _notice;
     private readonly DispatcherTimer _autofit;
     private int _monitorCount = 1;
@@ -72,6 +74,15 @@ public sealed class RdpVmConsole : VmConsoleBase
         _autofit.Tick += (_, _) => Autofit();
         _host = new WindowsFormsHost { Child = _surface };
         _host.Loaded += (_, _) => _driver.TryConnectPending();
+
+        // The service connects to the host only when the capture sends the first input.
+        _input = new WmiVmInputService(connection);
+        _hostMouse = new HostMouseCapture(_driver.Control, _input, vmId);
+        _hostMouse.CaptureChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(KindText));
+            OnPropertyChanged(nameof(StatusText));
+        };
     }
 
     /// <summary>
@@ -95,6 +106,8 @@ public sealed class RdpVmConsole : VmConsoleBase
     {
         (true, _) => $"enhanced session, {_monitorCount} monitors",
         (false, true) => "enhanced session",
+        _ when _hostMouse.IsCaptured => "Virtual Machine Connection, PS/2 mouse captured: push Ctrl+Alt to release",
+        _ when _hostMouse.Enabled => "Virtual Machine Connection, PS/2 mouse: click to capture",
         _ => "Virtual Machine Connection",
     };
 
@@ -178,7 +191,9 @@ public sealed class RdpVmConsole : VmConsoleBase
             _notice = null;
             ConnectTab();
         }
-        else if (current.AutofitGuest && !previous.AutofitGuest)
+
+        UpdateHostMouse();
+        if (!reconnect && current.AutofitGuest && !previous.AutofitGuest)
         {
             ScheduleAutofit();
         }
@@ -196,6 +211,8 @@ public sealed class RdpVmConsole : VmConsoleBase
         if (disposing)
         {
             _autofit.Stop();
+            _hostMouse.Dispose();
+            _input.Dispose();
             _host.Child = null;
             _driver.Dispose();
             _surface.Dispose();
@@ -383,9 +400,24 @@ public sealed class RdpVmConsole : VmConsoleBase
 
         State = _driver.State;
         ErrorText = _driver.ErrorText ?? _notice;
+        UpdateHostMouse();
         if (State == ConsoleState.Connected)
         {
             ScheduleAutofit();
+        }
+    }
+
+    /// <summary>
+    /// Turns the PS/2 mouse capture on for a connected basic session in the tab when the settings ask for it, and off otherwise.
+    /// </summary>
+    private void UpdateHostMouse()
+    {
+        bool enabled = SessionSettings.HostMouseInput && !IsEnhancedSession && State == ConsoleState.Connected;
+        if (enabled != _hostMouse.Enabled)
+        {
+            _hostMouse.Enabled = enabled;
+            OnPropertyChanged(nameof(KindText));
+            OnPropertyChanged(nameof(StatusText));
         }
     }
 

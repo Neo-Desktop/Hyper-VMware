@@ -47,6 +47,17 @@ Only the Windows key setting applies to a basic session. The other settings appl
 
 Autofit Guest needs Windows 8.1, Windows Server 2012 R2 or a later guest.
 
+## Correct the mouse of an older guest
+
+A guest with no integration services, for example Windows 2000, uses the emulated PS/2 mouse. In a basic session, the pointer of such a guest moves up when you move the mouse down. To correct it:
+
+1. Click VM > Console Session Settings.
+2. Select "Send the mouse through the emulated PS/2 mouse", then click OK.
+3. Click in the console. The console captures the mouse and hides the pointer of this computer.
+4. To release the mouse, push Ctrl+Alt, or switch to another window.
+
+The status text on the console bar shows when the mouse is captured.
+
 ## Type the clipboard text in the guest
 
 1. Copy text on this computer.

@@ -2,7 +2,7 @@
 
   <!--
     Unit tests for the platform-neutral display and console logic: monitor layouts, Remote Desktop endpoints,
-    Unity programs, the display settings store, the console session settings and the console keyboard input. The project compiles the source files directly,
+    Unity programs, the display settings store, the console session settings, the console keyboard input and the PS/2 pointer queue. The project compiles the source files directly,
     so the tests run on Linux and Windows without WPF.
   -->
   <PropertyGroup>
@@ -22,6 +22,8 @@
     <Compile Include="..\..\src\HyperVmware\Services\AtomicFile.cs" Link="Linked\Services\AtomicFile.cs" />
     <Compile Include="..\..\src\HyperVmware\Services\GuestKeyboardText.cs" Link="Linked\Services\GuestKeyboardText.cs" />
     <Compile Include="..\..\src\HyperVmware\Services\GuestKeyCombo.cs" Link="Linked\Services\GuestKeyCombo.cs" />
+    <Compile Include="..\..\src\HyperVmware\Services\IVmInputService.cs" Link="Linked\Services\IVmInputService.cs" />
+    <Compile Include="..\..\src\HyperVmware\Services\RelativePointerQueue.cs" Link="Linked\Services\RelativePointerQueue.cs" />
   </ItemGroup>
 
   <ItemGroup>
