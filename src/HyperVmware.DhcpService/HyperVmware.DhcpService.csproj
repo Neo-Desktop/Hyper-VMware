@@ -16,6 +16,10 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <InvariantGlobalization>true</InvariantGlobalization>
     <Product>Hyper-VMware DHCP Service</Product>
+    <!-- The release build is trimmed: the JSON code uses the source generator, not reflection. -->
+    <IsTrimmable>true</IsTrimmable>
+    <PublishDocumentationFile>false</PublishDocumentationFile>
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
   </PropertyGroup>
 
   <ItemGroup>
