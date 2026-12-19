@@ -95,6 +95,7 @@
                 <MenuItem Header="M_igrate..." Click="OnMigrateClick" />
                 <MenuItem Header="_Delete from Disk..." Command="{x:Static local:MainWindow.DeleteVmCommand}" InputGestureText="Del" />
                 <MenuItem Header="_Upgrade Configuration Version..." Command="{x:Static local:MainWindow.UpgradeVmCommand}" />
+                <MenuItem Header="Resource _Metering..." Click="OnResourceMeteringClick" />
             </MenuItem>
             <MenuItem Header="_Remote Console Access..." Click="OnRemoteAccessClick" />
             <Separator />
@@ -536,6 +537,12 @@
                                 <TextBlock Text="Manage replication..." />
                             </StackPanel>
                         </Button>
+                        <Button Style="{StaticResource LinkButton}" Click="OnResourceMeteringClick">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE9D9;" Margin="0,0,8,0" />
+                                <TextBlock Text="Show resource usage..." />
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource LinkButton}" CommandParameter="{Binding}"
                                 Command="{Binding DataContext.Sharing.SharedFoldersCommand, RelativeSource={RelativeSource AncestorType=Window}}">
                             <StackPanel Orientation="Horizontal">
@@ -806,6 +813,7 @@
                     <MenuItem Header="Virtual _Disk Utilities..." Click="OnDiskUtilitiesClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
                     <MenuItem Header="_Replication..." Click="OnReplicationClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
                     <MenuItem Header="_Upgrade Configuration Version..." Command="{x:Static local:MainWindow.UpgradeVmCommand}" />
+                    <MenuItem Header="Resource _Metering..." Click="OnResourceMeteringClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
                 </MenuItem>
                 <MenuItem Header="S_ettings..." Click="OnVmSettingsClick" InputGestureText="Ctrl+D" />
                 <Separator />

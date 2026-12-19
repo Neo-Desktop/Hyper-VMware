@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Synthetic benchmarks for the multi-host list merge, the disk choice of Delete from Disk, the VMDK to VHDX conversion
-    and the VLAN list read of the network adapter page.
+    Synthetic benchmarks for the multi-host list merge, the disk choice of Delete from Disk, the VMDK to VHDX conversion,
+    the resource metering join, and the VLAN list read of the network adapter page.
     They are not in the solution, so CI does not build or run them.
-    Run them with the commands in docs/REMOTE-HOSTS.md and docs/VMWARE-IMPORT-DETAILS.md.
+    Run them with the commands in docs/REMOTE-HOSTS.md, docs/VMWARE-IMPORT-DETAILS.md and docs/RESOURCE-METERING-DETAILS.md.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -18,6 +18,9 @@
   <ItemGroup>
     <Compile Include="$(AppSource)ViewModels\CollectionMerger.cs" LinkBase="App\ViewModels" />
     <Compile Include="$(AppSource)Manage\VmDiskCleanupPlan.cs" LinkBase="App\Manage" />
+    <Compile Include="$(AppSource)Metering\VmMeteringReport.cs" LinkBase="App\Metering" />
+    <Compile Include="$(AppSource)Metering\MeteringReportBuilder.cs" LinkBase="App\Metering" />
+    <Compile Include="$(AppSource)Services\Wmi\WmiText.cs" LinkBase="App\Services\Wmi" />
     <Compile Include="$(AppSource)SettingsRules\VlanIdList.cs" LinkBase="App\SettingsRules" />
   </ItemGroup>
 

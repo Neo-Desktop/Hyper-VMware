@@ -199,7 +199,7 @@ For the full procedures, see [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
 3. On the Hardware tab or the Options tab, select an item and change its settings.
 4. Click OK.
 
-You can change memory, processors, hard disks (also shared disks and VHD Sets), physical disks, CD/DVD drives, the floppy drive, the key storage drive, network adapters (synthetic and legacy), SCSI controllers, serial ports, GPU partitions, assigned PCI devices, firmware, secure boot, TPM, integration services, snapshots and the automatic start and stop actions. Some settings are read-only while the virtual machine is on. For all the settings, see [VM-SETTINGS.md](VM-SETTINGS.md).
+You can change memory, processors, hard disks (also shared disks and VHD Sets), physical disks, CD/DVD drives, the floppy drive, the key storage drive, network adapters (synthetic and legacy), SCSI controllers, serial ports, GPU partitions, assigned PCI devices, firmware, secure boot, TPM, integration services, snapshots, AutoProtect and the automatic start and stop actions. Some settings are read-only while the virtual machine is on. For all the settings, see [VM-SETTINGS.md](VM-SETTINGS.md).
 
 ### 4.15 Encrypt or shield a virtual machine
 
@@ -239,6 +239,8 @@ You can share host folders with a virtual machine, drop files on its console or 
 - To take a snapshot, select a virtual machine, then click VM > Snapshot > Take Snapshot.
 - To go back to the last snapshot, click VM > Snapshot > Revert to Snapshot.
 - To see the snapshot tree, and to go to, branch, delete, rename, clone or export snapshots, push Ctrl+M (VM > Snapshot > Snapshot Manager).
+- To take snapshots automatically at an interval, turn on AutoProtect in VM > Settings > Options > AutoProtect.
+- To see the processor, memory, disk and network use over time, click VM > Manage > Resource Metering. See [RESOURCE-METERING.md](RESOURCE-METERING.md).
 
 For the procedures and the limits, see [SNAPSHOTS.md](SNAPSHOTS.md).
 

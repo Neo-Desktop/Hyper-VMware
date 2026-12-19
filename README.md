@@ -10,7 +10,7 @@ Hyper-VMware is a replacement front end for Microsoft Hyper-V. It has the look a
 - Use the live console with full screen, multiple monitors, Unity mode, Remote Desktop and VNC.
 - Create virtual machines with Easy Install, and import VMware (.vmx, .vmdk) and OVF/OVA virtual machines.
 - Change all virtual machine settings, including GPU partitions, PCI devices and encryption.
-- Use snapshots, clones, live migration, teams, virtual disk utilities and the virtual network editor.
+- Use snapshots with AutoProtect, clones, live migration, teams, resource metering, virtual disk utilities and the virtual network editor.
 - Install the Guest Additions for shared folders, drag and drop and file copy, and connect USB devices.
 - Set up Hyper-V Replica and the host settings. The application follows the light or dark theme of Windows.
 - Control virtual machines from scripts with `hvrun.exe`, which has the commands of VMware vmrun.

@@ -1,6 +1,6 @@
 # Snapshots
 
-This document gives the procedures for snapshots, and the design of the function. Hyper-V calls a snapshot a "checkpoint". This application uses the VMware word "snapshot".
+This document gives the procedures for snapshots and AutoProtect. Hyper-V calls a snapshot a "checkpoint". This application uses the VMware word "snapshot". For the design, see [SNAPSHOTS-DETAILS.md](SNAPSHOTS-DETAILS.md).
 
 ## 1. Snapshot Manager
 
@@ -17,6 +17,7 @@ The Snapshot Manager shows the snapshot tree from left to right:
 |---|---|---|
 | Root | Monitor, gray | The virtual machine before its first snapshot. |
 | Snapshot | Camera, blue | One snapshot. A blue background shows the snapshot that the current state comes from. |
+| AutoProtect snapshot | Clock, blue | One snapshot that AutoProtect took. See 2.10. |
 | You Are Here | Pin, green | The current state of the virtual machine. A green dashed line connects it to its snapshot. |
 
 The first child of a node is in the same row as the node. Each other child starts a new branch in a new row below.
@@ -93,61 +94,37 @@ The export has the configuration and the disks of the snapshot, as a virtual mac
 
 When template mode is on, Delete and Delete with Children are not available, and the Snapshot Manager tells why. Linked clones can use the snapshot disks. See [TEMPLATES.md](TEMPLATES.md).
 
+### 2.10 Use AutoProtect
+
+AutoProtect takes a snapshot at an interval while the virtual machine is on. When there are more AutoProtect snapshots than the maximum, AutoProtect deletes the oldest AutoProtect snapshot. AutoProtect does not delete the snapshots that you take.
+
+To start AutoProtect:
+
+1. Open the settings of the virtual machine (VM > Settings or Ctrl+D).
+2. On the Options tab, click AutoProtect.
+3. Select "Enable AutoProtect".
+4. Select the interval: half-hourly, hourly or daily.
+5. Type the maximum number of AutoProtect snapshots, from 1 to 49. The default is 3.
+6. Click OK.
+
+AutoProtect takes the first snapshot in one minute or less. The name of an AutoProtect snapshot is "AutoProtect" and the date and time, for example "AutoProtect 2026-12-19 14:30". The first line of its description is "[AutoProtect]".
+
+To keep an AutoProtect snapshot, remove the first line "[AutoProtect]" from its description in the Snapshot Manager (2.6), then click Save. The snapshot becomes a usual snapshot, and AutoProtect does not delete it.
+
+To stop AutoProtect, clear "Enable AutoProtect". The AutoProtect snapshots stay.
+
+AutoProtect operates only in these conditions:
+
+- The virtual machine is on.
+- Hyper-VMware runs on this computer, also in the notification area.
+- The snapshot type on the Snapshots page is not "Disabled".
+- Template mode is off. Linked clones can use the snapshots of a template, so AutoProtect does not take or delete snapshots of a template (2.9).
+
+If an AutoProtect operation fails, the status bar shows the error. AutoProtect tries again after 10 minutes.
+
 ## 3. Limits
 
-- AutoProtect (automatic snapshots at an interval) is not available. Hyper-V automatic checkpoints show in the tree as usual snapshots.
+- Hyper-V does not have AutoProtect. Hyper-VMware keeps the AutoProtect settings on this computer, and takes the snapshots only while it runs. A different computer or Hyper-V Manager does not take AutoProtect snapshots.
+- When the virtual machine has 50 snapshots (the Hyper-V maximum) and no AutoProtect snapshot to delete, AutoProtect does not take a snapshot. Delete a snapshot to start AutoProtect again.
+- Hyper-V automatic checkpoints (one checkpoint at each start) are different from AutoProtect. They show in the tree as usual snapshots.
 - The tree does not show recovery checkpoints that backup software makes. The children of a recovery checkpoint show below its nearest shown ancestor.
-
-## 4. Design
-
-### 4.1 Classes
-
-| Class | Function |
-|---|---|
-| `Models/Snapshots/VmSnapshot` | One checkpoint as the host gives it, and `VmSnapshotList`: all the checkpoints of a virtual machine and the current checkpoint. |
-| `Models/Snapshots/SnapshotTree` | Builds the tree and its grid layout from a `VmSnapshotList`. It has no WPF or WMI code. |
-| `Services/Snapshots/ISnapshotService` | The operations: read, take, apply, branch, delete, rename and picture. |
-| `Services/Snapshots/SnapshotServiceBase` | Template method base class. It checks the arguments and the name, changes unexpected errors to `HyperVServiceException`, and makes `BranchAsync` from `ApplyAsync` and `TakeAsync`. |
-| `Services/Snapshots/WmiSnapshotService` | The Hyper-V implementation (WMI). |
-| `Services/Snapshots/DemoSnapshotService` | Keeps sample checkpoints in memory and changes them as Hyper-V does. The application uses it with `--demo`. |
-| `ViewModels/Snapshots/SnapshotManagerViewModel` | The tree, the selection, the details and the commands. The main window also uses it without a window for the VM > Snapshot menu. |
-| `ViewModels/Snapshots/ISnapshotPrompts` | The questions to the user. `Views/Snapshots/DialogSnapshotPrompts` shows WPF dialogs. The unit tests give fixed answers. |
-| `ViewModels/Snapshots/ISnapshotTransfers` | Clone and Export of one snapshot. `MainWindow.Snapshots.cs` opens the Clone wizard and the Export dialog on top of the Snapshot Manager. The snapshot goes as a `VmSnapshotInfo` with the WMI InstanceID ("Microsoft:&lt;GUID&gt;"), because the clone and export services use that ID. |
-| `Views/Snapshots/SnapshotManagerWindow` | The window. The tree is a `ListBox` on a `Canvas`, with the lines in an `ItemsControl` below it. |
-| `Services/Wmi/WmiThumbnails` | Shared WMI helper. The virtual machine list and the snapshot service use the same thumbnail code. Queries use `WmiSession.Query` and `WmiSession.First`. |
-
-### 4.2 Layout
-
-`SnapshotTree.Build` does these steps:
-
-1. Put the checkpoints in a dictionary by ID. Keep the parent of each recovery checkpoint in a second dictionary.
-2. Connect each checkpoint to its nearest shown ancestor. When the parent is missing, connect it to the root.
-3. Connect "You Are Here" to the current checkpoint, or to the root.
-4. Do a depth-first walk with a stack (not recursion). Sort the children by time; "You Are Here" is always last. The column is the depth. The first child gets the row of its parent. Each other child gets the next free row.
-5. If bad host data has a loop of parent links, cut the loop at its oldest checkpoint and put that checkpoint below the root.
-
-The time is O(n log n) for n checkpoints. Benchmark (synthetic random trees, Release build, one core, outside CI):
-
-| Checkpoints | `SnapshotTree.Build` | Parent search with a list scan (O(n²)), for comparison |
-|---|---|---|
-| 50 (the Hyper-V maximum) | 0.02 ms | 0.7 ms |
-| 1,000 | 0.4 ms | 2.1 ms |
-| 10,000 | 6.8 ms | 266 ms |
-| 100,000 | 90 ms | not measured |
-
-### 4.3 WMI calls
-
-| Operation | WMI |
-|---|---|
-| Read | One query: `Msvm_VirtualSystemSettingData WHERE VirtualSystemIdentifier = '<vm>'`. The realized settings give the current checkpoint in `Parent`. Each `Microsoft:Hyper-V:Snapshot:*` item is a checkpoint; `Snapshot:Realized` is a usual checkpoint and the other types are recovery checkpoints. |
-| Take | `Msvm_VirtualSystemSnapshotService.CreateSnapshot` (`SnapshotType` = 2, full). The new ID comes from `ResultingSnapshot`, or else from `Parent` of the realized settings. Then the name and the description are set with `ModifySystemSettings`. |
-| Go to, revert | `Msvm_ComputerSystem.RequestStateChange(3)` when the virtual machine is not off or saved, then `ApplySnapshot`. |
-| Delete | `DestroySnapshot` (one checkpoint) or `DestroySnapshotTree` (with children). |
-| Rename | `Msvm_VirtualSystemManagementService.ModifySystemSettings` with `ElementName` and `Notes`. |
-| Picture | `GetVirtualSystemThumbnailImage` with the checkpoint settings. |
-
-`WmiMethodRunner` waits for each job (return value 4096) and gives the `Msvm_Error` text when a job fails.
-
-### 4.4 Tests
-
-`tests/HyperVmware.Tests/Snapshots` has tests for the tree and the layout, the WMI text helpers, the demo service and the view model. These tests do not use WMI or a window. They use the demo service and fixed answers to the questions.

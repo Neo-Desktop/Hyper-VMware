@@ -95,6 +95,7 @@ public sealed class VmSettingsBuilder
         Floppy = original.Floppy;
         Video = original.Video;
         Battery = original.Battery;
+        AutoProtect = original.AutoProtect;
     }
 
     /// <summary>The display settings. The Display page sets them. Null when the virtual machine has no synthetic display.</summary>
@@ -142,6 +143,9 @@ public sealed class VmSettingsBuilder
     /// <summary>The COM ports.</summary>
     public List<ComPortSettings> ComPorts { get; } = new();
 
+    /// <summary>The AutoProtect settings.</summary>
+    public Models.Snapshots.AutoProtectSettings AutoProtect { get; set; }
+
     /// <summary>The GPU partition adapters.</summary>
     public List<GpuPartitionSettings> GpuPartitions { get; } = new();
 
@@ -172,5 +176,6 @@ public sealed class VmSettingsBuilder
         Battery = Battery,
         GpuPartitions = GpuPartitions.ToList(),
         AssignedDevices = AssignedDevices.ToList(),
+        AutoProtect = AutoProtect,
     });
 }

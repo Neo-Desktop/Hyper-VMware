@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Unit tests for resource metering: the report builder that joins the WMI rows, the texts, the service base with the
+    demo service and the view model of the Resource Metering dialog. The project compiles those source files directly
+    (it does not reference the WPF project), so the tests run on Windows and on Linux.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <AppSource>..\..\src\HyperVmware\</AppSource>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(AppSource)Metering\*.cs" LinkBase="App\Metering" />
+    <Compile Include="$(AppSource)Performance\PerformanceFormat.cs" LinkBase="App\Performance" />
+    <Compile Include="$(AppSource)Services\Wmi\WmiText.cs" LinkBase="App\Services\Wmi" />
+    <Compile Include="$(AppSource)Services\ServiceGuard.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\HyperVServiceException.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\Metering\IVmMeteringService.cs" LinkBase="App\Services\Metering" />
+    <Compile Include="$(AppSource)Services\Metering\VmMeteringServiceBase.cs" LinkBase="App\Services\Metering" />
+    <Compile Include="$(AppSource)Services\Metering\DemoVmMeteringService.cs" LinkBase="App\Services\Metering" />
+    <Compile Include="$(AppSource)ViewModels\ObservableObject.cs" LinkBase="App\ViewModels" />
+    <Compile Include="$(AppSource)ViewModels\Settings\DelegateCommand.cs" LinkBase="App\ViewModels\Settings" />
+    <Compile Include="$(AppSource)ViewModels\Metering\*.cs" LinkBase="App\ViewModels\Metering" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+  </ItemGroup>
+
+</Project>

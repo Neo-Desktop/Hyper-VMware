@@ -1,6 +1,3 @@
-using System.IO;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using HyperVmware.Services;
 
 namespace HyperVmware.Displays;
@@ -95,23 +92,13 @@ public sealed record VmDisplaySettings
 /// Keeps the display settings of each virtual machine as JSON files. The folder is
 /// %LOCALAPPDATA%\HyperVmware\Displays\&lt;host&gt;\&lt;vm id&gt;.json.
 /// </summary>
-public sealed class VmDisplaySettingsStore
+public sealed class VmDisplaySettingsStore : VmJsonFileStore<VmDisplaySettings>
 {
-    private static readonly JsonSerializerOptions Options = new()
-    {
-        WriteIndented = true,
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
-    };
-
-    private readonly string _root;
-
     /// <summary>
     /// Makes a store in the default folder of the current user.
     /// </summary>
     public VmDisplaySettingsStore()
-        : this(Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "HyperVmware", "Displays"))
+        : this(DefaultRoot("Displays"))
     {
     }
 
@@ -120,55 +107,7 @@ public sealed class VmDisplaySettingsStore
     /// </summary>
     /// <param name="root">The folder for the files.</param>
     public VmDisplaySettingsStore(string root)
+        : base(root)
     {
-        _root = root;
-    }
-
-    /// <summary>
-    /// Reads the settings of a virtual machine. A missing or damaged file gives the default settings.
-    /// </summary>
-    /// <param name="host">The host name.</param>
-    /// <param name="vmId">The virtual machine GUID.</param>
-    /// <returns>The settings.</returns>
-    public VmDisplaySettings Load(string host, string vmId)
-    {
-        string path = VmFilePath.For(_root, host, vmId, ".json");
-        try
-        {
-            if (File.Exists(path))
-            {
-                using FileStream file = File.OpenRead(path);
-                return JsonSerializer.Deserialize<VmDisplaySettings>(file, Options) ?? new VmDisplaySettings();
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
-        {
-        }
-
-        return new VmDisplaySettings();
-    }
-
-    /// <summary>
-    /// Writes the settings of a virtual machine. Errors are ignored, because the settings are not necessary
-    /// to use the application.
-    /// </summary>
-    /// <param name="host">The host name.</param>
-    /// <param name="vmId">The virtual machine GUID.</param>
-    /// <param name="settings">The settings.</param>
-    /// <returns>True when the file is written.</returns>
-    public bool Save(string host, string vmId, VmDisplaySettings settings)
-    {
-        string path = VmFilePath.For(_root, host, vmId, ".json");
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            using FileStream file = File.Create(path);
-            JsonSerializer.Serialize(file, settings, Options);
-            return true;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return false;
-        }
     }
 }

@@ -12,7 +12,7 @@ The "Virtual Machine Settings" dialog shows and changes the hardware and the opt
 | Part | Function |
 |---|---|
 | Hardware tab | Shows the devices: memory, processors, hard disks, physical disks, the key storage drive (generation 1), CD/DVD drives, the floppy drive (generation 1), network adapters, SCSI controllers, serial ports, GPU partitions, PCI devices, the display and the battery. |
-| Options tab | Shows the options: general, start/stop, snapshots, integration services, firmware and access control. |
+| Options tab | Shows the options: general, start/stop, snapshots, AutoProtect, integration services, firmware and access control. |
 | Add... | Adds a hard disk (new or existing file), a CD/DVD drive, a physical (pass-through) disk, a network adapter, a legacy network adapter (generation 1), a SCSI controller, a key storage drive (generation 1), a GPU partition (GPU-P) or a PCI device (Discrete Device Assignment). |
 | Remove | Removes the selected device. |
 | Right pane | Shows the settings of the selected item. A red text shows a value that is not correct. |
@@ -88,6 +88,7 @@ The dialog also sets the stop action, the cache types and the memory-mapped I/O 
 | General | Name, notes and smart paging file location. It also shows the firmware type, the configuration version, the configuration folder and the ID. | Name and notes. |
 | Start/Stop | Action when the host starts, start delay, and action when the host shuts down. | Yes. |
 | Snapshots | Snapshot (checkpoint) type, automatic snapshots and the snapshot folder. | Type and automatic snapshots. |
+| AutoProtect | On or off, the interval (half-hourly, hourly or daily) and the maximum number of AutoProtect snapshots (1 to 49). This computer keeps these settings, not the host. See [SNAPSHOTS.md](SNAPSHOTS.md#210-use-autoprotect). | Yes. |
 | Integration Services | Operating system shutdown, time synchronization, data exchange, heartbeat, backup and guest services. | Yes. |
 | Firmware | Boot order. Secure boot and its template (generation 2). Num Lock (generation 1). | No. |
 | Access Control | Encryption (TPM and encryption of the saved state and the migration traffic), key protector and restrictions (shielding). Generation 2 only. See [VM-ENCRYPTION.md](VM-ENCRYPTION.md). | No. |

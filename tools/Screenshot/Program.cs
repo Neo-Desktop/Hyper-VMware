@@ -9,6 +9,7 @@ using HyperVmware.Displays;
 using HyperVmware.Library;
 using HyperVmware.Models;
 using HyperVmware.Models.Settings;
+using HyperVmware.Models.Snapshots;
 using HyperVmware.Performance;
 using HyperVmware.Services;
 using HyperVmware.Services.Disks;
@@ -18,6 +19,7 @@ using HyperVmware.Services.Performance;
 using HyperVmware.Services.Power;
 using HyperVmware.Services.Provisioning;
 using HyperVmware.Services.Replication;
+using HyperVmware.Services.Snapshots;
 using HyperVmware.Services.Settings;
 using HyperVmware.Services.Updates;
 using HyperVmware.Themes;
@@ -58,6 +60,8 @@ public static class Program
         // and change the bound collections there. Install the dispatcher context, as Application.Run does.
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
 
+        // The settings dialogs must not read or write the AutoProtect files of the user.
+        VmSettingsServiceFactory.AutoProtectStore = new MemoryAutoProtectStore();
         var vm = new MainViewModel(c => new DemoHyperVService(c), libraryStore: new MemoryLibraryStore());
         var window = new MainWindow(vm)
         {
@@ -407,6 +411,17 @@ public static class Program
             Pump();
             Render(dialog, Path.Combine(outDir, $"settings-physical-disk{suffix}.png"));
         }
+
+        // The AutoProtect page on the Options tab, with AutoProtect on.
+        ((TabControl)dialog.FindName("Tabs")).SelectedIndex = 1;
+        Pump();
+        var autoProtect = editor.OptionsPages.OfType<AutoProtectPageViewModel>().First();
+        autoProtect.Enabled = true;
+        autoProtect.Interval = AutoProtectInterval.Hourly;
+        autoProtect.MaxSnapshots = 6;
+        editor.SelectedPage = autoProtect;
+        Pump();
+        Render(dialog, Path.Combine(outDir, $"settings-autoprotect{suffix}.png"));
         dialog.Close();
     }
 

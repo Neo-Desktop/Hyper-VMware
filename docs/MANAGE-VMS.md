@@ -18,6 +18,7 @@ Right-click a virtual machine in the library or in the Home list. The commands a
 | Manage > Clone | Opens the Clone Virtual Machine Wizard. See [CLONE.md](CLONE.md). |
 | Manage > Template Mode | Turns template mode on or off. A template cannot be deleted. See [TEMPLATES.md](TEMPLATES.md). |
 | Manage > Delete from Disk (Del) | Removes the virtual machine and deletes its disks. See section 3. |
+| Manage > Resource Metering | Shows the resource use over time. See [RESOURCE-METERING.md](RESOURCE-METERING.md). |
 | Manage > Upgrade Configuration Version | Gives the virtual machine the newest configuration version of its host. See section 3.2. |
 | Remote Console Access | Shows the Remote Desktop and VNC access of the virtual machine. |
 | Settings (Ctrl+D) | Opens the Virtual Machine Settings dialog. |

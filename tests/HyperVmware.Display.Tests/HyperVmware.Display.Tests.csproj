@@ -18,6 +18,8 @@
     <Compile Include="..\..\src\HyperVmware\Displays\*.cs" Link="Linked\Displays\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\HyperVmware\Services\HostConnection.cs" Link="Linked\Services\HostConnection.cs" />
     <Compile Include="..\..\src\HyperVmware\Services\VmFilePath.cs" Link="Linked\Services\VmFilePath.cs" />
+    <Compile Include="..\..\src\HyperVmware\Services\VmJsonFileStore.cs" Link="Linked\Services\VmJsonFileStore.cs" />
+    <Compile Include="..\..\src\HyperVmware\Services\AtomicFile.cs" Link="Linked\Services\AtomicFile.cs" />
     <Compile Include="..\..\src\HyperVmware\Services\GuestKeyboardText.cs" Link="Linked\Services\GuestKeyboardText.cs" />
     <Compile Include="..\..\src\HyperVmware\Services\GuestKeyCombo.cs" Link="Linked\Services\GuestKeyCombo.cs" />
   </ItemGroup>

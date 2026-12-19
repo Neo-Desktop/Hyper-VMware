@@ -35,6 +35,10 @@ jobs:
     uses: ./.github/workflows/performance-tests.yml
   replication:
     uses: ./.github/workflows/replication-tests.yml
+  autoprotect:
+    uses: ./.github/workflows/autoprotect-tests.yml
+  metering:
+    uses: ./.github/workflows/metering-tests.yml
   settings-rules:
     uses: ./.github/workflows/settings-rules-tests.yml
   cli:

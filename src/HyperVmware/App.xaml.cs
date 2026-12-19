@@ -3,6 +3,7 @@ using HyperVmware.Consoles;
 using HyperVmware.Library;
 using HyperVmware.Services;
 using HyperVmware.Services.Hosts;
+using HyperVmware.Services.Snapshots;
 using HyperVmware.Startup;
 using HyperVmware.Themes;
 using HyperVmware.Usb;
@@ -96,6 +97,7 @@ public partial class App : Application
             : c => c.IsLocal ? new LocalSharedFoldersService() : new RemoteHostSharedFoldersService(c.Host);
 
         LoadPreferences(demo);
+        IAutoProtectStore autoProtect = CreateAutoProtectStore(demo);
         var broker = new GuestAgentBroker();
         string? listenerProblem = demo ? null : StartAgentListener(broker);
 
@@ -120,6 +122,7 @@ public partial class App : Application
         var window = new MainWindow(viewModel);
         MainWindow = window;
         StartBackgroundMode(window, viewModel);
+        StartAutoProtect(autoProtect, viewModel);
         ListenForSecondInstance(window);
         window.Show();
 
@@ -142,6 +145,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         StopBackgroundMode();
+        StopAutoProtect();
         _agentListener?.Dispose();
         _theme?.Dispose();
         _systemTheme?.Dispose();

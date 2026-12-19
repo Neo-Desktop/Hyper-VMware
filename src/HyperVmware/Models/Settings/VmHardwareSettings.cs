@@ -1,4 +1,5 @@
 using HyperVmware.Models;
+using HyperVmware.Models.Snapshots;
 
 namespace HyperVmware.Models.Settings;
 
@@ -100,6 +101,12 @@ public sealed record VmHardwareSettings
 
     /// <summary>The battery pass-through. Null when the host does not support a virtual battery.</summary>
     public BatterySettings? Battery { get; init; }
+
+    /// <summary>
+    /// The AutoProtect settings. Hyper-V does not keep them: <c>AutoProtectSettingsService</c> reads and writes them
+    /// on this computer, and the host settings services ignore them.
+    /// </summary>
+    public AutoProtectSettings AutoProtect { get; init; } = AutoProtectSettings.Off;
 }
 
 /// <summary>

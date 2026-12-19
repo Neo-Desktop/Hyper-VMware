@@ -1,3 +1,5 @@
+using HyperVmware.Services.Snapshots;
+
 namespace HyperVmware.Services.Settings;
 
 /// <summary>
@@ -12,15 +14,27 @@ public static class VmSettingsServiceFactory
     });
 
     /// <summary>
+    /// The store of the AutoProtect settings that each settings service uses.
+    /// The application sets a memory store in demo mode. The default is the JSON files of the current user.
+    /// </summary>
+    public static IAutoProtectStore AutoProtectStore { get; set; } = new AutoProtectStore();
+
+    /// <summary>
     /// Makes a settings service for a host service. The demo service is shared, so that demo changes stay while the application runs.
+    /// The service also reads and writes the AutoProtect settings (see <see cref="AutoProtectSettingsService"/>).
     /// </summary>
     /// <param name="service">The connected host service.</param>
     /// <returns>The settings service, or null when the host service type has no settings support.</returns>
-    public static IVmSettingsService? Create(IHyperVService? service) => service switch
+    public static IVmSettingsService? Create(IHyperVService? service)
     {
-        DemoHyperVService => Demo.Value,
-        WmiHyperVService wmi when OperatingSystem.IsWindows() =>
-            new WmiVmSettingsService(() => wmi.Scope, wmi.HostDisplayName, wmi.Connection.IsLocal),
-        _ => null,
-    };
+        IVmSettingsService? host = service switch
+        {
+            DemoHyperVService => Demo.Value,
+            WmiHyperVService wmi when OperatingSystem.IsWindows() =>
+                new WmiVmSettingsService(() => wmi.Scope, wmi.HostDisplayName, wmi.Connection.IsLocal),
+            _ => null,
+        };
+
+        return host is null ? null : new AutoProtectSettingsService(host, AutoProtectStore, service!.HostDisplayName);
+    }
 }
