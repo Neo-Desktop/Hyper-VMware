@@ -31,3 +31,17 @@ jobs:
         with:
           name: screenshots
           path: shots/*.png
+      # Publish the application for a pull request, so that reviewers can run the change without a local build.
+      # A push to main does not need it: the nightly build makes the same files.
+      - name: Publish
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        run: ./.github/scripts/Publish-App.ps1 -Rid win-x64 -Output publish
+      - uses: actions/upload-artifact@v7
+        if: github.event_name == 'pull_request'
+        with:
+          # Not "app-*": package.yml downloads that pattern when it publishes a release.
+          name: HyperVmware-pr${{ github.event.pull_request.number }}-win-x64
+          path: publish/
+          if-no-files-found: error
+          retention-days: 14
