@@ -72,6 +72,14 @@
     <SolidColorBrush x:Key="GraphGridBrush" Color="#2C2F33" />
     <!-- A library folder under a dragged item. -->
     <SolidColorBrush x:Key="DropHighlightBrush" Color="#1F4A66" />
+    <!-- The track of a scroll bar. -->
+    <SolidColorBrush x:Key="ScrollBarTrackBrush" Color="#232427" />
+    <!-- The thumb and the arrows of a scroll bar. -->
+    <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#70757C" />
+    <!-- The thumb or an arrow of a scroll bar under the mouse. -->
+    <SolidColorBrush x:Key="ScrollBarThumbHoverBrush" Color="#878C93" />
+    <!-- The thumb of a scroll bar while it is dragged, or an arrow that is pushed. -->
+    <SolidColorBrush x:Key="ScrollBarThumbPressedBrush" Color="#A3A9B0" />
 
     <!--
       The Windows system colors. The standard WPF control styles read these keys,
