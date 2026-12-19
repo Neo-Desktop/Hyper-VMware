@@ -198,7 +198,9 @@ public static class Program
         Pump();
         Render(window, Path.Combine(outDir, "home-dark.png"));
 
+        // The library tree selects the virtual machine of the open tab, so the picture shows the selection colors of a tree item.
         vm.OpenVmCommand.Execute(domainController);
+        SelectInLibrary(window, domainController);
         Pump();
         Render(window, Path.Combine(outDir, "vm-tab-dark.png"));
         RenderConsoleNotices(outDir, "-dark");
@@ -535,6 +537,51 @@ public static class Program
             Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, () => frame.Continue = false);
             Dispatcher.PushFrame(frame);
         }
+    }
+
+    /// <summary>
+    /// Selects the tree item of a virtual machine in the library and gives it the keyboard focus.
+    /// </summary>
+    /// <param name="window">The main window.</param>
+    /// <param name="item">The virtual machine to select.</param>
+    private static void SelectInLibrary(Window window, VmItemViewModel item)
+    {
+        if (window.FindName("LibraryTree") is not TreeView tree)
+        {
+            return;
+        }
+
+        Pump();
+        if (FindTreeItem(tree, item) is { } treeItem)
+        {
+            treeItem.IsSelected = true;
+            treeItem.Focus();
+        }
+    }
+
+    /// <summary>
+    /// Finds the tree item that shows a data item. It looks only in the items that are open.
+    /// </summary>
+    /// <param name="parent">The tree or a tree item.</param>
+    /// <param name="item">The data item.</param>
+    /// <returns>The tree item, or null when no open item shows the data item.</returns>
+    private static TreeViewItem? FindTreeItem(ItemsControl parent, object item)
+    {
+        if (parent.ItemContainerGenerator.ContainerFromItem(item) is TreeViewItem direct)
+        {
+            return direct;
+        }
+
+        foreach (object child in parent.Items)
+        {
+            if (parent.ItemContainerGenerator.ContainerFromItem(child) is TreeViewItem { IsExpanded: true } container &&
+                FindTreeItem(container, item) is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     /// <summary>
