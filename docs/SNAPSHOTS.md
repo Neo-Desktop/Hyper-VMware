@@ -74,9 +74,27 @@ Hyper-V merges the disk files in the background. The merge can continue after th
 2. Change the name or the description below the tree.
 3. Click Save.
 
+### 2.7 Clone a snapshot
+
+1. Select the snapshot.
+2. Click Clone. You can also right-click the snapshot and click Clone.
+3. The Clone wizard opens with "An existing snapshot" and this snapshot selected. Complete the wizard. See [CLONE.md](CLONE.md).
+
+### 2.8 Export a snapshot as a new virtual machine
+
+1. Select the snapshot.
+2. Click Export. You can also right-click the snapshot and click Export.
+3. Type the export folder, or click Browse.
+4. Click Export.
+
+The export has the configuration and the disks of the snapshot, as a virtual machine with no snapshots. To make the new virtual machine, click File > Import Virtual Machine and select the export folder. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
+
+### 2.9 Snapshots of a template
+
+When template mode is on, Delete and Delete with Children are not available, and the Snapshot Manager tells why. Linked clones can use the snapshot disks. See [TEMPLATES.md](TEMPLATES.md).
+
 ## 3. Limits
 
-- Clones from a snapshot are not available in the Snapshot Manager.
 - AutoProtect (automatic snapshots at an interval) is not available. Hyper-V automatic checkpoints show in the tree as usual snapshots.
 - The tree does not show recovery checkpoints that backup software makes. The children of a recovery checkpoint show below its nearest shown ancestor.
 
@@ -94,6 +112,7 @@ Hyper-V merges the disk files in the background. The merge can continue after th
 | `Services/Snapshots/DemoSnapshotService` | Keeps sample checkpoints in memory and changes them as Hyper-V does. The application uses it with `--demo`. |
 | `ViewModels/Snapshots/SnapshotManagerViewModel` | The tree, the selection, the details and the commands. The main window also uses it without a window for the VM > Snapshot menu. |
 | `ViewModels/Snapshots/ISnapshotPrompts` | The questions to the user. `Views/Snapshots/DialogSnapshotPrompts` shows WPF dialogs. The unit tests give fixed answers. |
+| `ViewModels/Snapshots/ISnapshotTransfers` | Clone and Export of one snapshot. `MainWindow.Snapshots.cs` opens the Clone wizard and the Export dialog on top of the Snapshot Manager. The snapshot goes as a `VmSnapshotInfo` with the WMI InstanceID ("Microsoft:&lt;GUID&gt;"), because the clone and export services use that ID. |
 | `Views/Snapshots/SnapshotManagerWindow` | The window. The tree is a `ListBox` on a `Canvas`, with the lines in an `ItemsControl` below it. |
 | `Services/Wmi/WmiThumbnails` | Shared WMI helper. The virtual machine list and the snapshot service use the same thumbnail code. Queries use `WmiSession.Query` and `WmiSession.First`. |
 

@@ -25,17 +25,8 @@ namespace HyperVmware.Services;
 [SupportedOSPlatform("windows")]
 public sealed class WmiVmCloneService : VmCloneServiceBase
 {
-    /// <summary>Msvm_VirtualSystemSettingData.VirtualSystemType of a normal snapshot.</summary>
-    private const string SnapshotSystemType = "Microsoft:Hyper-V:Snapshot:Realized";
-
     /// <summary>CreateSnapshot SnapshotType: a full snapshot (the type that Checkpoint-VM makes).</summary>
     private const ushort FullSnapshotType = 2;
-
-    /// <summary>CopySnapshotConfiguration: export only the current state.</summary>
-    private const byte ExportNoSnapshots = 1;
-
-    /// <summary>CopySnapshotConfiguration: export one snapshot as the state of a new virtual machine.</summary>
-    private const byte ExportOneSnapshot = 2;
 
     private readonly WmiHostSession _session;
 
@@ -54,7 +45,7 @@ public sealed class WmiVmCloneService : VmCloneServiceBase
         return Task.Run<IReadOnlyList<VmSnapshotInfo>>(() =>
         {
             string wql = "SELECT InstanceID, ElementName, CreationTime, Parent FROM Msvm_VirtualSystemSettingData"
-                + $" WHERE VirtualSystemIdentifier = {WmiText.Quote(vmId)} AND VirtualSystemType = {WmiText.Quote(SnapshotSystemType)}";
+                + $" WHERE VirtualSystemIdentifier = {WmiText.Quote(vmId)} AND VirtualSystemType = {WmiText.Quote(WmiHostSession.SnapshotSystemType)}";
 
             var list = new List<VmSnapshotInfo>();
             foreach (ManagementObject item in _session.Query(wql))
@@ -100,7 +91,7 @@ public sealed class WmiVmCloneService : VmCloneServiceBase
                 switch (plan)
                 {
                     case CloneSourcePlan.ExistingSnapshot:
-                        snapshot = GetSnapshot(vmId, options.SnapshotId!);
+                        snapshot = _session.GetSnapshot(vmId, options.SnapshotId!);
                         break;
                     case CloneSourcePlan.NewSnapshotKept:
                     case CloneSourcePlan.TemporarySnapshot:
@@ -151,28 +142,6 @@ public sealed class WmiVmCloneService : VmCloneServiceBase
                 snapshot?.Dispose();
             }
         }, cancellationToken);
-    }
-
-    /// <summary>
-    /// Gets one snapshot of a virtual machine by its InstanceID.
-    /// </summary>
-    /// <param name="vmId">The unique ID of the virtual machine.</param>
-    /// <param name="snapshotId">The InstanceID of the snapshot.</param>
-    /// <returns>The Msvm_VirtualSystemSettingData of the snapshot.</returns>
-    /// <exception cref="HyperVServiceException">The snapshot is not on the host, or it is not a snapshot of this virtual machine.</exception>
-    private ManagementObject GetSnapshot(string vmId, string snapshotId)
-    {
-        string wql = $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE InstanceID = {WmiText.Quote(snapshotId)}";
-        ManagementObject? snapshot = _session.Query(wql).Cast<ManagementObject>().FirstOrDefault();
-        if (snapshot is null
-            || !string.Equals(snapshot["VirtualSystemIdentifier"] as string, vmId, StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(snapshot["VirtualSystemType"] as string, SnapshotSystemType, StringComparison.Ordinal))
-        {
-            snapshot?.Dispose();
-            throw new HyperVServiceException("The snapshot is not on the host. Close the wizard, then try again.");
-        }
-
-        return snapshot;
     }
 
     /// <summary>
@@ -243,7 +212,7 @@ public sealed class WmiVmCloneService : VmCloneServiceBase
         using ManagementObject service = _session.GetSingleton("Msvm_VirtualSystemManagementService");
         using ManagementObject settings = WmiVmTransferService.GetExportSettings(_session, vm);
 
-        settings["CopySnapshotConfiguration"] = snapshot is null ? ExportNoSnapshots : ExportOneSnapshot;
+        settings["CopySnapshotConfiguration"] = (byte)(snapshot is null ? SnapshotExportMode.NoSnapshots : SnapshotExportMode.OneSnapshot);
         if (snapshot is not null)
         {
             settings["SnapshotVirtualSystem"] = snapshot.Path.Path;

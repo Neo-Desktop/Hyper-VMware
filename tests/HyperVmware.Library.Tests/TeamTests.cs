@@ -228,7 +228,7 @@ public sealed class TeamTests
     }
 
     /// <summary>
-    /// After a migration, the new host gets the tags and the folder with the same path, and the old host forgets
+    /// After a migration, the new host gets the tags, the template mode and the folder with the same path, and the old host forgets
     /// the virtual machine, also in the start order of its teams.
     /// </summary>
     [Fact]
@@ -239,6 +239,7 @@ public sealed class TeamTests
         string web = source.CreateFolder("Web", lab).Id;
         source.MoveVm(Web.Id, web);
         source.SetTags(Web.Id, new[] { "prod", "iis" });
+        source.SetTemplate(Web.Id, true);
         source.SetTeam(lab, new LibraryTeam { StartOrder = { Dc.Id, Web.Id } });
 
         var target = new VmLibrary();
@@ -249,6 +250,8 @@ public sealed class TeamTests
 
         Assert.Equal(targetWeb, target.GetFolderId(Web.Id));
         Assert.Equal(new[] { "iis", "prod" }, target.GetTags(Web.Id));
+        Assert.True(target.IsTemplate(Web.Id));
+        Assert.False(source.IsTemplate(Web.Id));
         Assert.Null(source.GetFolderId(Web.Id));
         Assert.Empty(source.GetTags(Web.Id));
         Assert.Equal(new[] { Dc.Id }, source.GetTeam(lab)!.StartOrder);

@@ -15,6 +15,7 @@ public sealed class VmItemViewModel : ObservableObject, ILibrarySearchable
     private VirtualMachine _model;
     private IReadOnlyList<string> _tags = Array.Empty<string>();
     private string _folderPath = string.Empty;
+    private bool _isTemplate;
     private ImageSource? _screenshot;
     private VmConsoleBase? _console;
     private UnitySessionViewModel? _unity;
@@ -321,13 +322,25 @@ public sealed class VmItemViewModel : ObservableObject, ILibrarySearchable
     /// <summary>True when the state is suspended (saved) or paused. In these states the console shows the screenshot.</summary>
     public bool IsSuspended => _model.State is VmState.Saved or VmState.Paused;
 
+    /// <summary>True when template mode is on. A template is the parent of linked clones, see <c>VmTemplateRules</c>.</summary>
+    public bool IsTemplate => _isTemplate;
+
+    /// <summary>The template mode as text, for the details of the summary page.</summary>
+    public string TemplateText => _isTemplate ? "On: the disks are protected for linked clones" : "Off";
+
     /// <summary>
     /// Puts the library data of the virtual machine in this view model. The method sends change events only when the data changes.
     /// </summary>
     /// <param name="tags">The tags, in sort order.</param>
     /// <param name="folderPath">The folder path. An empty string for the top level.</param>
-    public void SetLibraryInfo(IReadOnlyList<string> tags, string folderPath)
+    /// <param name="isTemplate">True when template mode is on.</param>
+    public void SetLibraryInfo(IReadOnlyList<string> tags, string folderPath, bool isTemplate = false)
     {
+        if (SetProperty(ref _isTemplate, isTemplate, nameof(IsTemplate)))
+        {
+            OnPropertyChanged(nameof(TemplateText));
+        }
+
         if (!_tags.SequenceEqual(tags, StringComparer.Ordinal))
         {
             _tags = tags.ToArray();

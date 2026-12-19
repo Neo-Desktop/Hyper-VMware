@@ -8,8 +8,7 @@
     <StackPanel Margin="18">
         <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
             <TextBlock Style="{StaticResource Icon}" Text="&#xEDE1;" FontSize="28" Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" />
-            <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Width="400"
-                       Text="Export copies the configuration, the virtual hard disks and the snapshots to a folder on the host. You can import the export on this host or on a different host." />
+            <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Width="400" Text="{Binding Description}" />
         </StackPanel>
 
         <StackPanel IsEnabled="{Binding IsEditable}">
@@ -23,7 +22,8 @@
             <CheckBox Content="Put the export in a _subfolder with the name of the virtual machine" IsChecked="{Binding CreateSubfolder}" Margin="0,8,0,0" />
             <TextBlock Margin="20,2,0,0" Foreground="{DynamicResource SubtleTextBrush}" TextTrimming="CharacterEllipsis"
                        Text="{Binding ResultFolder, StringFormat='Result: {0}'}" />
-            <CheckBox Content="Include _snapshots" IsChecked="{Binding IncludeSnapshots}" Margin="0,8,0,0" />
+            <CheckBox Content="Include _snapshots" IsChecked="{Binding IncludeSnapshots}" Margin="0,8,0,0"
+                      Visibility="{Binding IsWholeVm, Converter={StaticResource BoolToVisibility}}" />
 
             <StackPanel Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" Margin="0,12,0,0">
                 <TextBlock Text="The virtual machine is not off. Capture its state as:" Margin="0,0,0,4" />

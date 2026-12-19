@@ -1,4 +1,5 @@
 using System.Windows;
+using HyperVmware.Manage;
 using HyperVmware.Services;
 using HyperVmware.Services.Settings;
 using HyperVmware.ViewModels;
@@ -27,6 +28,11 @@ public partial class MainWindow
         if (vm is null || connection is null || settings is null)
         {
             MessageBox.Show(this, "Connect to a host and select a virtual machine first.", "Virtual Disk Utilities", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (IsBlockedByTemplate(vm, TemplateGuardedOperation.EditDisks, "Virtual Disk Utilities"))
+        {
             return;
         }
 

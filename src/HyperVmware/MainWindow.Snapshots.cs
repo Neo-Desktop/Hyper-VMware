@@ -1,6 +1,8 @@
 using System.Windows;
 using System.Windows.Input;
 using HyperVmware.Library;
+using HyperVmware.Models;
+using HyperVmware.Services;
 using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.Snapshots;
 using HyperVmware.Views.Snapshots;
@@ -54,18 +56,26 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Opens the Snapshot Manager of the virtual machine. After it closes, the virtual machine list refreshes.
+    /// Opens the Snapshot Manager of the virtual machine. The Clone and Export buttons of the window open the Clone wizard
+    /// and the Export dialog for the selected snapshot. After a change, the virtual machine list refreshes.
     /// </summary>
     /// <param name="sender">The window.</param>
     /// <param name="e">The command data.</param>
     private void OnSnapshotManagerExecuted(object sender, ExecutedRoutedEventArgs e)
     {
-        if (TargetVms(e.OriginalSource) is not [var vm] || CreateSnapshotManager(vm) is not { } manager)
+        if (TargetVms(e.OriginalSource) is not [var vm] || _viewModel.ConnectionFor(vm) is not { } connection)
+        {
+            return;
+        }
+
+        var transfers = new SnapshotTransfers(this, vm, connection);
+        if (CreateSnapshotManager(vm, transfers) is not { } manager)
         {
             return;
         }
 
         var window = new SnapshotManagerWindow(manager) { Owner = this };
+        transfers.Owner = window;
         window.ShowDialog();
     }
 
@@ -145,15 +155,19 @@ public partial class MainWindow
     /// Makes a snapshot manager view model for a virtual machine. After a change, the virtual machine list refreshes.
     /// </summary>
     /// <param name="vm">The virtual machine.</param>
+    /// <param name="transfers">Opens the Clone wizard and the Export dialog for a snapshot. Null when there is no window.</param>
     /// <returns>The view model, or null when the virtual machine has no connection.</returns>
-    private SnapshotManagerViewModel? CreateSnapshotManager(VmItemViewModel vm)
+    private SnapshotManagerViewModel? CreateSnapshotManager(VmItemViewModel vm, ISnapshotTransfers? transfers = null)
     {
         if (_viewModel.ConnectionFor(vm) is not { } connection)
         {
             return null;
         }
 
-        var manager = new SnapshotManagerViewModel(App.GetSnapshotService(connection), vm.Id, vm.Name, new DialogSnapshotPrompts());
+        var manager = new SnapshotManagerViewModel(App.GetSnapshotService(connection), vm.Id, vm.Name, new DialogSnapshotPrompts(), transfers)
+        {
+            IsTemplate = vm.IsTemplate,
+        };
         manager.Changed += async (_, _) => await _viewModel.RefreshAsync();
         return manager;
     }
@@ -245,7 +259,10 @@ public partial class MainWindow
                 members,
                 async (vm, _) =>
                 {
-                    var manager = new SnapshotManagerViewModel(App.GetSnapshotService(_viewModel.ConnectionFor(vm)!), vm.Id, vm.Name, prompts);
+                    var manager = new SnapshotManagerViewModel(App.GetSnapshotService(_viewModel.ConnectionFor(vm)!), vm.Id, vm.Name, prompts)
+                    {
+                        IsTemplate = vm.IsTemplate,
+                    };
                     await manager.LoadAsync();
                     ThrowOnError(manager);
                     GroupStepOutcome outcome = await operation(manager);
@@ -294,5 +311,37 @@ public partial class MainWindow
         {
             throw new InvalidOperationException(manager.ErrorText);
         }
+    }
+
+    /// <summary>
+    /// Opens the Clone wizard and the Export dialog for a snapshot of the Snapshot Manager, on top of its window.
+    /// </summary>
+    private sealed class SnapshotTransfers : ISnapshotTransfers
+    {
+        private readonly MainWindow _main;
+        private readonly VmItemViewModel _vm;
+        private readonly HostConnection _connection;
+
+        /// <summary>
+        /// Makes the operations for one virtual machine.
+        /// </summary>
+        /// <param name="main">The main window, which opens the dialogs.</param>
+        /// <param name="vm">The virtual machine of the snapshot manager.</param>
+        /// <param name="connection">The host of the virtual machine.</param>
+        public SnapshotTransfers(MainWindow main, VmItemViewModel vm, HostConnection connection)
+        {
+            _main = main;
+            _vm = vm;
+            _connection = connection;
+        }
+
+        /// <summary>The owner window of the dialogs. The main window until the snapshot manager window is made.</summary>
+        public Window? Owner { get; set; }
+
+        /// <inheritdoc />
+        public void Clone(VmSnapshotInfo snapshot) => _main.ShowCloneWizard(_vm, Owner ?? _main, snapshot);
+
+        /// <inheritdoc />
+        public void Export(VmSnapshotInfo snapshot) => ShowExportDialog(_vm, _connection, Owner ?? _main, snapshot);
     }
 }

@@ -35,3 +35,5 @@ jobs:
     uses: ./.github/workflows/performance-tests.yml
   replication:
     uses: ./.github/workflows/replication-tests.yml
+  cli:
+    uses: ./.github/workflows/cli-tests.yml
