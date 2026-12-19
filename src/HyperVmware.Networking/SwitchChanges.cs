@@ -31,8 +31,19 @@ public enum SwitchChanges
     /// <summary>The NAT port forwarding rules changed.</summary>
     PortForwards = 1 << 6,
 
-    /// <summary>A setting changed that Hyper-V accepts only when it makes the switch (SR-IOV or bandwidth mode).</summary>
+    /// <summary>
+    /// A setting changed that Hyper-V accepts only when it makes the switch (SR-IOV, bandwidth mode or Switch Embedded Teaming).
+    /// </summary>
     CreationOnly = 1 << 7,
+
+    /// <summary>The members or the load balancing algorithm of a SET team changed.</summary>
+    Team = 1 << 8,
+
+    /// <summary>The state or the order of the switch extensions changed.</summary>
+    Extensions = 1 << 9,
+
+    /// <summary>The DHCP settings changed, or the host address that the DHCP service uses changed.</summary>
+    Dhcp = 1 << 10,
 }
 
 /// <summary>
@@ -64,11 +75,18 @@ public static class SwitchDiff
         bool isConnectedToHost = updated.HasHostAdapter;
         bool wasExternal = original.Type == SwitchType.External;
         bool isExternal = updated.Type == SwitchType.External;
+        bool team = isExternal && wasExternal && original.EmbeddedTeaming && updated.EmbeddedTeaming;
         if (wasConnectedToHost != isConnectedToHost
             || wasExternal != isExternal
-            || (isExternal && !string.Equals(original.ExternalAdapterId, updated.ExternalAdapterId, StringComparison.OrdinalIgnoreCase)))
+            || (isExternal && !team && !string.Equals(original.ExternalAdapterId, updated.ExternalAdapterId, StringComparison.OrdinalIgnoreCase)))
         {
             changes |= SwitchChanges.Ports;
+        }
+
+        if (team && (original.LoadBalancing != updated.LoadBalancing || !SameMembers(original.AllAdapterIds(), updated.AllAdapterIds())))
+        {
+            // A team keeps its switch; the service adds and removes the member ports.
+            changes |= SwitchChanges.Team;
         }
 
         int? oldVlan = wasConnectedToHost ? original.ManagementVlanId : null;
@@ -100,13 +118,36 @@ public static class SwitchDiff
             changes |= SwitchChanges.PortForwards;
         }
 
-        if (original.IovEnabled != updated.IovEnabled || original.BandwidthMode != updated.BandwidthMode)
+        if (original.IovEnabled != updated.IovEnabled
+            || original.BandwidthMode != updated.BandwidthMode
+            || (isExternal && original.EmbeddedTeaming != updated.EmbeddedTeaming))
         {
             changes |= SwitchChanges.CreationOnly;
         }
 
+        if (!SwitchExtensionRules.Same(original.Extensions, updated.Extensions))
+        {
+            changes |= SwitchChanges.Extensions;
+        }
+
+        if (!Equals(original.Dhcp, updated.Dhcp)
+            || (updated.Dhcp is not null && (oldAddress != newAddress || (changes & SwitchChanges.Name) != 0)))
+        {
+            // The service listens on the host address and logs the switch name, so it needs both.
+            changes |= SwitchChanges.Dhcp;
+        }
+
         return changes;
     }
+
+    /// <summary>
+    /// Compares two lists of adapter identifiers. The order is not compared.
+    /// </summary>
+    /// <param name="a">The first list.</param>
+    /// <param name="b">The second list.</param>
+    /// <returns>True when both lists have the same adapters.</returns>
+    public static bool SameMembers(IReadOnlyList<string> a, IReadOnlyList<string> b) =>
+        a.Count == b.Count && a.All(id => b.Contains(id, StringComparer.OrdinalIgnoreCase));
 
     /// <summary>
     /// Compares two lists of port forwarding rules. The order and the descriptions are not compared.
