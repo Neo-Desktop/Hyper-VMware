@@ -1,0 +1,50 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Unit tests for hvrun. The project compiles the commands of src/HyperVmware.Cli (Core and Commands) and the
+    models and service interfaces of the application directly. The tests use a fake host instead of WMI,
+    so they run on Linux and Windows without Hyper-V.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>HyperVmware.Cli.Tests</RootNamespace>
+    <AppSource>..\..\src\HyperVmware\</AppSource>
+    <CliSource>..\..\src\HyperVmware.Cli\</CliSource>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="$(CliSource)Core\*.cs" LinkBase="Cli\Core" />
+    <Compile Include="$(CliSource)Commands\*.cs" LinkBase="Cli\Commands" />
+    <Compile Include="$(AppSource)Models\VmState.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\VirtualMachine.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\VmPowerAction.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\VmProtection.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\VmReplication.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\VmThumbnail.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\Snapshots\*.cs" LinkBase="App\Models\Snapshots" />
+    <Compile Include="$(AppSource)Services\IHyperVService.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\HostConnection.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\HyperVServiceException.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\ServiceGuard.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\Power\IVmPowerService.cs" LinkBase="App\Services\Power" />
+    <Compile Include="$(AppSource)Services\Power\VmPowerServiceBase.cs" LinkBase="App\Services\Power" />
+    <Compile Include="$(AppSource)Services\Snapshots\ISnapshotService.cs" LinkBase="App\Services\Snapshots" />
+    <Compile Include="$(AppSource)Services\Snapshots\SnapshotServiceBase.cs" LinkBase="App\Services\Snapshots" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+</Project>

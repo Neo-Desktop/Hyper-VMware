@@ -63,6 +63,8 @@
 | `src/HyperVmware/ViewModels/Preferences`, `src/HyperVmware/Views/Preferences` | The preferences dialog, the Software Updates dialog, the About box and the Keyboard Shortcuts dialog. `Views/TrayIcon.cs` is the notification area icon. |
 | `src/HyperVmware/Startup` | The start of the process: `StartupOptions` (the command line, without WPF), `ProcessElevation` (the start as administrator) and `SessionInstance` (one instance in each Windows session). |
 | `tests/HyperVmware.Preferences.Tests` | Unit tests for `Preferences`, `Services/Updates` and `Startup/StartupOptions`. They run on Linux and Windows. |
+| `src/HyperVmware.Cli` | `hvrun.exe`, the command line tool with the commands of vmrun. `Core` and `Commands` do not use WMI. The project compiles the WMI power, checkpoint and list services of the application directly, without WPF. See [HVRUN-DETAILS.md](HVRUN-DETAILS.md). |
+| `tests/HyperVmware.Cli.Tests` | Unit tests for `hvrun` with a fake host. They run on Linux and Windows. |
 | `tools/Screenshot` | A tool that renders the main window in demo mode to PNG files. Run it on Windows: `dotnet run --project tools/Screenshot -- <folder>`. |
 
 ## 3. Data flow

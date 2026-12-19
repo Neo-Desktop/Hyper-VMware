@@ -64,3 +64,4 @@ This document gives a short description of each feature and a link to its guide.
 - The Help menu opens the documentation, checks for updates and helps you report a problem.
 - The application uses the light or dark theme of Windows, and changes immediately when the Windows setting changes. See [THEMES.md](THEMES.md).
 - Releases and nightly builds are on the Releases page. See [RELEASES.md](RELEASES.md).
+- `hvrun.exe` controls virtual machines from scripts with the commands of VMware vmrun: start, stop, reset, suspend, pause, list and snapshots. See [HVRUN.md](HVRUN.md).
