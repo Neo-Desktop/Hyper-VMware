@@ -305,7 +305,7 @@
                                 IsEnabled="{Binding CanBrowse}" />
                         <TextBox x:Name="PathBox" Text="{Binding MediaPath, UpdateSourceTrigger=PropertyChanged}" />
                     </DockPanel>
-                    <TextBlock Style="{StaticResource Note}" Text="The path is on the Hyper-V host. Use the extension .vhdx (up to 64 TB), .vhd (up to 2040 GB) or .vhds (a VHD Set for a guest cluster, up to 64 TB, SCSI only)." />
+                    <TextBlock Style="{StaticResource Note}" Text="The path is on the Hyper-V host. Use the extension .vhdx (up to 64 TB), .vhd (up to 2040 GB) or .vhds (a VHD Set for a guest cluster, up to 64 TB, SCSI only). A checkpoint disk (.avhdx or .avhd) is also accepted." />
 
                     <StackPanel Margin="0,6,0,0" Visibility="{Binding CreateNew, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel Orientation="Horizontal">

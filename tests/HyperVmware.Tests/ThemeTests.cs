@@ -88,6 +88,27 @@ public sealed class ThemeTests
     }
 
     /// <summary>
+    /// The thumb and the arrows of a scroll bar can be seen on its track: a contrast of at least 3 to 1, as for other
+    /// parts of a control that are not text.
+    /// </summary>
+    /// <param name="theme">The theme of the palette.</param>
+    [Theory]
+    [InlineData(AppTheme.Light)]
+    [InlineData(AppTheme.Dark)]
+    public void ScrollBarThumbHasEnoughContrast(AppTheme theme)
+    {
+        Dictionary<string, string> palette = Palette(theme);
+        string[] thumbs = { "ScrollBarThumbBrush", "ScrollBarThumbHoverBrush", "ScrollBarThumbPressedBrush" };
+
+        var failures = thumbs
+            .Select(t => (Thumb: t, Ratio: Contrast(palette[t], palette["ScrollBarTrackBrush"])))
+            .Where(p => p.Ratio < 3)
+            .Select(p => $"{p.Thumb} on ScrollBarTrackBrush: {p.Ratio:F2}")
+            .ToList();
+        Assert.True(failures.Count == 0, $"{theme} scroll bar has low contrast: " + string.Join(", ", failures));
+    }
+
+    /// <summary>
     /// The system colors of the dark palette have enough contrast: the standard templates of tree items, data grid cells,
     /// menus and tool tips put the system text color on the system background color.
     /// </summary>
@@ -124,6 +145,7 @@ public sealed class ThemeTests
     [InlineData("ComboBoxItem")]
     [InlineData("DataGridRow")]
     [InlineData("DataGridCell")]
+    [InlineData("TreeViewItem")]
     public void ItemStylesUseTheItemPalette(string type)
     {
         XElement root = XDocument.Load(SourceTree.AppFile("Themes/Controls.xaml")).Root!;
@@ -144,6 +166,42 @@ public sealed class ThemeTests
             .ToList();
         Assert.NotEmpty(backgrounds);
         Assert.All(backgrounds, b => Assert.True(b == "Transparent" || b.StartsWith("{DynamicResource Item", StringComparison.Ordinal), $"{type} sets the background {b}."));
+    }
+
+    /// <summary>
+    /// Lists, list views and scroll bars have their own templates. The standard Windows templates paint a disabled list white
+    /// and a scroll bar light gray, also in the dark theme.
+    /// </summary>
+    /// <param name="type">The control type.</param>
+    [Theory]
+    [InlineData("ListBox")]
+    [InlineData("ListView")]
+    [InlineData("ScrollBar")]
+    public void ControlsWithLightStandardTemplatesHaveTheirOwnTemplate(string type)
+    {
+        XElement style = XDocument.Load(SourceTree.AppFile("Themes/Controls.xaml")).Root!.Elements(Presentation + "Style")
+            .Single(s => s.Attribute(Xaml + "Key") is null && TypeName(s.Attribute("TargetType")!.Value) == type);
+        Assert.True(HasTemplateSetter(style), $"{type} has no template of its own.");
+    }
+
+    /// <summary>
+    /// The menus, submenus and context menus have no scroll bar. Each scroll area in their templates uses the menu scroll style,
+    /// which shows arrows only when the items are higher than the screen.
+    /// </summary>
+    [Fact]
+    public void MenusHaveNoScrollBar()
+    {
+        XElement root = XDocument.Load(SourceTree.AppFile("Themes/Controls.xaml")).Root!;
+        var menuTemplates = root.Descendants(Presentation + "ControlTemplate")
+            .Where(t => TypeName(t.Attribute("TargetType")?.Value ?? string.Empty) is "MenuItem" or "ContextMenu")
+            .ToList();
+        var scrollViewers = menuTemplates.SelectMany(t => t.Descendants(Presentation + "ScrollViewer")).ToList();
+
+        Assert.Equal(3, scrollViewers.Count);
+        Assert.All(scrollViewers, v => Assert.Equal("{StaticResource MenuScrollViewer}", v.Attribute("Style")?.Value));
+        Assert.DoesNotContain(
+            root.Elements(Presentation + "Style").Single(s => s.Attribute(Xaml + "Key")?.Value == "MenuScrollViewer").Descendants(Presentation + "ScrollBar"),
+            _ => true);
     }
 
     /// <summary>
