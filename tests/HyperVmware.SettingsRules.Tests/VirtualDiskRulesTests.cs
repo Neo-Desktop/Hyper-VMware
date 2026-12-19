@@ -19,6 +19,9 @@ public class VirtualDiskRulesTests
     [InlineData(@"C:\Disks\a.vhds  ", VirtualDiskFormat.VhdSet)]
     [InlineData(@"C:\Disks\a.iso", VirtualDiskFormat.Unknown)]
     [InlineData(@"C:\Disks\vhdx", VirtualDiskFormat.Unknown)]
+    [InlineData(@"C:\Disks\a_6F1C.avhdx", VirtualDiskFormat.Vhdx)]
+    [InlineData(@"C:\Disks\a_6F1C.AVHD", VirtualDiskFormat.Vhd)]
+    [InlineData(@"C:\v1.vhdx\disk", VirtualDiskFormat.Unknown)]
     [InlineData("", VirtualDiskFormat.Unknown)]
     [InlineData(null, VirtualDiskFormat.Unknown)]
     public void FormatComesFromTheExtension(string? path, VirtualDiskFormat expected) =>
@@ -65,4 +68,35 @@ public class VirtualDiskRulesTests
     [InlineData("", true, true, true)]
     public void SharedDisksAreValidated(string path, bool shared, bool onScsi, bool valid) =>
         Assert.Equal(valid, VirtualDiskRules.ValidateDisk(path, shared, onScsi) is null);
+
+    /// <summary>
+    /// A checkpoint disk is accepted. A new path needs a virtual disk extension, but the path that the drive
+    /// already uses is accepted with any extension, because a virtual machine imported in place can have such a disk.
+    /// </summary>
+    /// <param name="path">The file path on the page.</param>
+    /// <param name="currentPath">The path that the drive uses now.</param>
+    /// <param name="valid">True when the values are correct.</param>
+    [Theory]
+    [InlineData(@"D:\VMs\w2k_6F1C.avhdx", null, true)]
+    [InlineData(@"D:\VMs\w2k.avhd", null, true)]
+    [InlineData(@"D:\VMs\Windows 2000 Professional", @"D:\VMs\Windows 2000 Professional", true)]
+    [InlineData(@"D:\VMs\disk.img", @"d:\vms\DISK.img ", true)]
+    [InlineData(@"D:\VMs\disk.img", @"D:\VMs\other.img", false)]
+    [InlineData(@"D:\VMs\disk.img", null, false)]
+    [InlineData(@"D:\VMs\disk", "", false)]
+    public void TheCurrentPathAndCheckpointDisksAreAccepted(string path, string? currentPath, bool valid) =>
+        Assert.Equal(valid, VirtualDiskRules.ValidateDisk(path, false, false, currentPath) is null);
+
+    /// <summary>
+    /// The .avhdx and .avhd extensions mark a checkpoint disk. Other extensions do not.
+    /// </summary>
+    /// <param name="path">The file path.</param>
+    /// <param name="expected">True for a checkpoint disk.</param>
+    [Theory]
+    [InlineData(@"D:\VMs\a_6F1C.avhdx", true)]
+    [InlineData(@"D:\VMs\a.AVHD ", true)]
+    [InlineData(@"D:\VMs\a.vhdx", false)]
+    [InlineData(null, false)]
+    public void CheckpointDisksAreFound(string? path, bool expected) =>
+        Assert.Equal(expected, VirtualDiskRules.IsCheckpointDisk(path));
 }
