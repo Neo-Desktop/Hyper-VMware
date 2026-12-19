@@ -1,4 +1,4 @@
-namespace HyperVmware.Models.Settings;
+namespace HyperVmware.Networking;
 
 /// <summary>
 /// Reads and formats MAC addresses. Hyper-V keeps a MAC address as 12 hexadecimal digits without separators.

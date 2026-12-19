@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The platform-neutral network logic: the switch model, the checks and the change detection of the
+    Virtual Network Editor, the IPv4 and MAC address types, and the DHCP server core.
+    It targets plain net8.0, so that the tests run on Linux and Windows, and so that the DHCP service can use it
+    without WPF.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>HyperVmware.Networking</RootNamespace>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HyperVmware.Networking.Tests" />
+    <InternalsVisibleTo Include="HyperVmware.Benchmarks" />
+  </ItemGroup>
+
+</Project>

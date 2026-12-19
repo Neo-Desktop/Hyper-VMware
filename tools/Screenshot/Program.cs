@@ -10,6 +10,8 @@ using HyperVmware.Library;
 using HyperVmware.Models;
 using HyperVmware.Models.Settings;
 using HyperVmware.Models.Snapshots;
+using HyperVmware.Networking;
+using HyperVmware.Networking.Dhcp;
 using HyperVmware.Performance;
 using HyperVmware.Services;
 using HyperVmware.Services.Disks;
@@ -27,6 +29,7 @@ using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.Disks;
 using HyperVmware.ViewModels.HostSettings;
 using HyperVmware.ViewModels.Library;
+using HyperVmware.ViewModels.Network;
 using HyperVmware.ViewModels.Preferences;
 using HyperVmware.ViewModels.Replication;
 using HyperVmware.ViewModels.Settings;
@@ -184,6 +187,7 @@ public static class Program
         RenderDiskUtilities(local, outDir, string.Empty);
         RenderPassthroughSettings(outDir, string.Empty);
         RenderReplication(outDir, local);
+        RenderNetworkEditor(outDir);
 
         // The same views in the dark theme. The open window changes its colors at once, as it does when the Windows theme changes.
         new ThemeManager(app).Apply(AppTheme.Dark);
@@ -304,6 +308,44 @@ public static class Program
             DemoReplicaWorld.Shared,
             async (id, token) => (await machines.GetVirtualMachinesAsync(token)).FirstOrDefault(v => v.Id == id),
             TimeSpan.Zero);
+    }
+
+    /// <summary>
+    /// Renders the Virtual Network Editor with the demo networks: the NAT network with DHCP on, the SET team,
+    /// and the DHCP Settings and MAC Address Range dialogs.
+    /// </summary>
+    /// <param name="outDir">The output folder.</param>
+    private static void RenderNetworkEditor(string outDir)
+    {
+        var service = new DemoNetworkService();
+        var editor = new NetworkEditorViewModel(service);
+        var window = new NetworkEditorWindow(editor)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = -20000,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+        };
+        window.Show();
+        Pump();
+
+        // The demo service completes at once, so the list is full after the Loaded event.
+        foreach ((string name, string file) in new[] { ("NAT Network", "network-editor-nat.png"), ("Storage Team", "network-editor-team.png") })
+        {
+            editor.SelectedSwitch = editor.Switches.First(s => s.Name == name);
+            Pump();
+            Render(window, Path.Combine(outDir, file));
+        }
+
+        SwitchItemViewModel nat = editor.Switches.First(s => s.Name == "NAT Network");
+        DhcpScopeSettings? settings = nat.SettingsForDhcpDialog(out Ipv4Subnet? subnet);
+        var dhcp = new DhcpSettingsViewModel(nat.Name, subnet!.Value, isNat: true, settings);
+        RenderDialog(new DhcpSettingsDialog(dhcp, service, nat.Original.Id), Path.Combine(outDir, "dhcp-settings.png"));
+
+        var range = new MacAddressRangeViewModel(service);
+        RenderDialog(new MacAddressRangeDialog(range), range.LoadAsync, Path.Combine(outDir, "mac-address-range.png"));
+        window.Close();
     }
 
     /// <summary>

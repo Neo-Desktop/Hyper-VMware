@@ -22,12 +22,15 @@ Hyper-V and VMware use different names for the network types. The editor shows t
 
 Windows makes the "Default Switch". Windows gives NAT and DHCP to this switch. You cannot change or remove it.
 
+A bridged network can use Switch Embedded Teaming (SET): one switch on two or more physical adapters. See section 4.5.
+
 ## 3. The editor window
 
 | Part | Function |
 |---|---|
 | Network list | Shows each switch: name, type, external connection, host connection, DHCP, subnet and status. The status is "New" or "Changed" until you apply the changes. |
 | Add Network | Adds a new host-only switch with a free name. |
+| MAC Address Range | Shows and changes the range of dynamic MAC addresses that the host gives to virtual network adapters. See section 4.7. |
 | Remove Network | Removes the selected switch from the list. The host removes it when you apply the changes. |
 | Network Information | Shows the settings of the selected switch. |
 | Revert | Discards the changes that are not applied and reads the switches again. |
@@ -41,6 +44,10 @@ Windows makes the "Default Switch". Windows gives NAT and DHCP to this switch. Y
 |---|---|
 | Name | The switch name. The host adapter name is "vEthernet (name)". When you rename a switch, the editor also renames the host adapter. |
 | Bridged to | The physical network adapter of an external switch. Two switches cannot use the same adapter. |
+| Use Switch Embedded Teaming | Puts two to eight physical adapters on one external switch. Hyper-V accepts this setting only when it makes the switch. |
+| Team members and Load balancing | The adapters of a SET switch and the method that spreads the traffic: Dynamic or Hyper-V Port. You can change them on an existing switch. |
+| Use DHCP to give addresses to virtual machines | Turns on the Hyper-VMware DHCP service for a NAT or host-only network. "DHCP Settings" opens the address range, the leases, the reservations and the options. See section 4.6. |
+| Extensions (Advanced) | The switch extensions that Hyper-V found: filter, capture and forwarding. Turn an extension on or off, and change the order. Only one forwarding extension can be on. |
 | Allow the host to share this network adapter | Gives the host a virtual adapter on an external switch. For NAT and host-only, the host always has an adapter. For private, the host has no adapter. |
 | NAT Settings | Opens the port forwarding rules. See section 4.3. |
 | Host (gateway) IP and Subnet mask | The static IPv4 address of the host adapter. For NAT, this address is the gateway of the virtual machines and is necessary. For host-only, it is optional. |
@@ -48,7 +55,7 @@ Windows makes the "Default Switch". Windows gives NAT and DHCP to this switch. Y
 | SR-IOV and Bandwidth mode | Hyper-V accepts these settings only when it makes the switch. Thus, they are available only for a new switch. |
 | Notes | A text that Hyper-V keeps with the switch. |
 
-Hyper-V has no DHCP service. Give the virtual machines static addresses, or run a DHCP server in a virtual machine.
+Hyper-V has no DHCP service. Thus, Hyper-VMware installs its own small DHCP service on the host for the networks that use DHCP. The service is available only when the editor is connected to the local computer.
 
 ## 4. Procedures
 
@@ -88,6 +95,32 @@ The virtual machine address must be in the NAT subnet. Two rules cannot use the 
 
 The virtual machines on the switch lose their network connection. For a NAT network, the host also removes the NAT object and its rules.
 
+### 4.5 Make a SET team
+
+1. Click Add Network, then select Bridged (External).
+2. Select "Use Switch Embedded Teaming".
+3. Select two or more adapters in the team list. Select the load balancing method.
+4. Click Apply.
+
+To add or remove an adapter later, change the team list and click Apply. You cannot turn SET on or off on an existing switch.
+
+### 4.6 Give addresses with DHCP
+
+1. Select a NAT or host-only network that has a host IP address.
+2. Select "Use DHCP to give addresses to virtual machines".
+3. Optional: Click DHCP Settings. Change the address range, the lease times, the DNS servers, the reservations and the options.
+4. Click Apply.
+
+The editor writes the settings and starts the "Hyper-VMware DHCP Service". The Leases tab shows the addresses that the service gave.
+
+### 4.7 Change the MAC address range
+
+1. Click MAC Address Range.
+2. Type the first and the last address, or click Default.
+3. Click OK.
+
+The first three bytes of the two addresses must be the same. The new range applies to adapters that get an address after the change.
+
 ## 5. Order of operations
 
 When you click Apply, the editor first checks all the switches. If a check fails, the editor shows the problems and changes nothing. If all checks pass, the editor does the operations in this order:
@@ -106,20 +139,9 @@ If an operation fails, the editor stops, shows the error, and reads the switches
 | "... the subnet ... overlaps ..." | Two switches with a host adapter use the same addresses. | Use a different subnet. |
 | "The host adapter ... did not appear." | Hyper-V did not make the host adapter in 15 seconds. | Click Revert, then try again. |
 | An error from MSFT_NetNat | Some Windows versions accept only one NAT object. | Remove the other NAT network, or use the same NAT network for all the virtual machines. |
+| "The DHCP service runs only on this computer..." | The editor is connected to a remote host. | Connect to the host locally, or use static addresses. |
+| A virtual machine gets no DHCP address | The service is stopped, or a firewall blocks UDP port 67. | Look at `%ProgramData%\Hyper-VMware\DHCP\service.log`. |
 
 ## 7. Design
 
-| Item | File |
-|---|---|
-| Switch model, subnet arithmetic, checks and change detection | `src/HyperVmware/Networking/` |
-| Service interface and shared checks | `Services/INetworkService.cs`, `Services/NetworkServiceBase.cs` |
-| WMI service | `Services/WmiNetworkService.cs` (switches in `root\virtualization\v2`; addresses, NAT and rules in `root\StandardCimv2`) |
-| Demo service | `Services/DemoNetworkService.cs` (in memory, with `--demo`) |
-| WMI connection and job helpers | `Services/WmiSession.cs`. Other WMI services can use it. |
-| View models | `ViewModels/Network/` |
-| Windows | `Views/NetworkEditorWindow.xaml`, `Views/NatSettingsDialog.xaml` |
-| Unit tests | `tests/HyperVmware.Networking.Tests/`. The tests compile the files in `Networking/` directly, so they run without WPF. |
-
-`SwitchDiff.Compare` gives the parts of a switch that changed. `WmiNetworkService` uses these flags to do only the necessary WMI calls. The editor uses the same method to show the "Changed" status.
-
-`Ipv4Subnet` parses IPv4 text with a strict parser. It does not accept short forms (for example "10.1") or leading zeros. In a synthetic test with 2,000,000 addresses, it was approximately 1.5 times faster than `IPAddress.TryParse`.
+The design, the DHCP service and the benchmarks are in [NETWORK-EDITOR-DETAILS.md](NETWORK-EDITOR-DETAILS.md).

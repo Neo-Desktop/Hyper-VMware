@@ -49,3 +49,16 @@ public enum ForwardProtocol
     /// <summary>UDP.</summary>
     Udp = 17,
 }
+
+/// <summary>
+/// The load balancing algorithm of a Switch Embedded Teaming (SET) team. The values are the values of the WMI property
+/// Msvm_VirtualEthernetSwitchNicTeamingSettingData.LoadBalancingAlgorithm, which uses the NetLbfo numbers.
+/// </summary>
+public enum TeamLoadBalancing
+{
+    /// <summary>Each virtual switch port uses one team member.</summary>
+    HyperVPort = 4,
+
+    /// <summary>The team moves the traffic flows between the members by their load. The Hyper-V default.</summary>
+    Dynamic = 5,
+}

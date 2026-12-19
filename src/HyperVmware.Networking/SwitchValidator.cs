@@ -1,3 +1,5 @@
+using HyperVmware.Networking.Dhcp;
+
 namespace HyperVmware.Networking;
 
 /// <summary>
@@ -10,6 +12,9 @@ public static class SwitchValidator
 
     /// <summary>The highest VLAN ID that Hyper-V accepts.</summary>
     public const int MaxVlanId = 4094;
+
+    /// <summary>The most physical adapters in a Switch Embedded Teaming team.</summary>
+    public const int MaxTeamMembers = 8;
 
     /// <summary>
     /// Finds the problems in one switch configuration.
@@ -45,8 +50,7 @@ public static class SwitchValidator
 
             if (candidate.Type == SwitchType.External
                 && other.Type == SwitchType.External
-                && candidate.ExternalAdapterId is not null
-                && string.Equals(other.ExternalAdapterId, candidate.ExternalAdapterId, StringComparison.OrdinalIgnoreCase))
+                && candidate.AllAdapterIds().Any(id => other.AllAdapterIds().Contains(id, StringComparer.OrdinalIgnoreCase)))
             {
                 errors.Add($"{label}: switch \"{other.Name}\" uses the same physical adapter.");
             }
@@ -99,7 +103,68 @@ public static class SwitchValidator
             ValidatePortForwards(candidate, label, errors);
         }
 
+        ValidateTeam(candidate, label, errors);
+        errors.AddRange(SwitchExtensionRules.Validate(label, candidate.Extensions));
+        ValidateDhcp(candidate, label, errors);
         return errors;
+    }
+
+    /// <summary>
+    /// Checks the Switch Embedded Teaming settings: only for an external switch, at most eight members, no duplicates.
+    /// </summary>
+    /// <param name="candidate">The switch.</param>
+    /// <param name="label">The switch label for the error text.</param>
+    /// <param name="errors">The list that gets the problems.</param>
+    private static void ValidateTeam(VirtualSwitch candidate, string label, List<string> errors)
+    {
+        if (!candidate.EmbeddedTeaming)
+        {
+            return;
+        }
+
+        if (candidate.Type != SwitchType.External)
+        {
+            errors.Add($"{label}: only a bridged (external) switch can use Switch Embedded Teaming.");
+            return;
+        }
+
+        IReadOnlyList<string> members = candidate.AllAdapterIds();
+        if (members.Count > MaxTeamMembers)
+        {
+            errors.Add($"{label}: a team can have at most {MaxTeamMembers} physical adapters.");
+        }
+
+        if (members.Distinct(StringComparer.OrdinalIgnoreCase).Count() != members.Count)
+        {
+            errors.Add($"{label}: a physical adapter is in the team two times.");
+        }
+    }
+
+    /// <summary>
+    /// Checks the DHCP settings: only for NAT and host-only switches with a host address.
+    /// </summary>
+    /// <param name="candidate">The switch.</param>
+    /// <param name="label">The switch label for the error text.</param>
+    /// <param name="errors">The list that gets the problems.</param>
+    private static void ValidateDhcp(VirtualSwitch candidate, string label, List<string> errors)
+    {
+        if (candidate.Dhcp is not { } dhcp)
+        {
+            return;
+        }
+
+        if (!candidate.SupportsDhcp)
+        {
+            errors.Add($"{label}: only NAT and host-only networks can use the DHCP service.");
+        }
+        else if (candidate.Subnet is not { } subnet)
+        {
+            errors.Add($"{label}: the DHCP service needs a host IP address and a subnet mask.");
+        }
+        else
+        {
+            errors.AddRange(DhcpScopeValidator.Validate(label, subnet, dhcp));
+        }
     }
 
     /// <summary>

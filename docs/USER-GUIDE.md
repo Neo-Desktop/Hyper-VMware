@@ -190,6 +190,8 @@ For the supported systems and the details, see [GUEST-ADDITIONS.md](GUEST-ADDITI
 
 1. Click Edit > Virtual Network Editor.
 
+The editor can also give DHCP addresses on NAT and host-only networks, team physical adapters with Switch Embedded Teaming, change the switch extensions and change the MAC address range.
+
 For the full procedures, see [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
 
 ### 4.14 Change the settings of a virtual machine

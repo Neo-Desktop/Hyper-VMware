@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using HyperVmware.Networking;
+using HyperVmware.Networking.Dhcp;
 
 namespace HyperVmware.ViewModels.Network;
 
@@ -20,6 +21,8 @@ public sealed class SwitchItemViewModel : ObservableObject
         nameof(StatusText), nameof(IsDirty), nameof(HostAdapterName), nameof(HasHostAdapter),
         nameof(IsExternal), nameof(IsNat), nameof(IsInternal), nameof(IsPrivate),
         nameof(CanEditHostConnection), nameof(CanEditSubnet), nameof(PortForwardSummary),
+        nameof(DhcpText), nameof(CanEditDhcp), nameof(DhcpHint), nameof(ShowTeam), nameof(CanEditTeaming),
+        nameof(CanEditTeamMembers), nameof(TeamingHint), nameof(DhcpSummary),
     };
 
     private readonly NetworkEditorViewModel _owner;
@@ -34,6 +37,11 @@ public sealed class SwitchItemViewModel : ObservableObject
     private string _notes;
     private bool _iovEnabled;
     private BandwidthMode _bandwidthMode;
+    private bool _embeddedTeaming;
+    private TeamLoadBalancing _loadBalancing;
+    private bool _dhcpEnabled;
+    private DhcpScopeSettings? _dhcp;
+    private SwitchExtensionItemViewModel? _selectedExtension;
 
     /// <summary>
     /// Makes the view model for a switch.
@@ -55,6 +63,19 @@ public sealed class SwitchItemViewModel : ObservableObject
         _notes = model.Notes;
         _iovEnabled = model.IovEnabled;
         _bandwidthMode = model.BandwidthMode;
+        _embeddedTeaming = model.EmbeddedTeaming;
+        _loadBalancing = model.LoadBalancing;
+        _dhcpEnabled = model.Dhcp is not null;
+        _dhcp = model.Dhcp;
+
+        TeamMembers = new ObservableCollection<TeamMemberViewModel>(
+            owner.Adapters
+                .Where(a => !a.IsWireless)
+                .Select(a => new TeamMemberViewModel(a, model.TeamAdapterIds.Contains(a.Id, StringComparer.OrdinalIgnoreCase), RaiseSummary)));
+        Extensions = new ObservableCollection<SwitchExtensionItemViewModel>(
+            model.Extensions.Select(e => new SwitchExtensionItemViewModel(e, RaiseSummary)));
+        MoveExtensionUpCommand = new RelayCommand(_ => MoveExtension(-1), _ => IsEditable && CanMoveExtension(-1));
+        MoveExtensionDownCommand = new RelayCommand(_ => MoveExtension(1), _ => IsEditable && CanMoveExtension(1));
 
         PortForwards = new ObservableCollection<PortForwardItemViewModel>(
             model.PortForwards.Select(r => new PortForwardItemViewModel(r)));
@@ -67,6 +88,115 @@ public sealed class SwitchItemViewModel : ObservableObject
 
     /// <summary>The switch as the host has it. For a new switch, the start values.</summary>
     public VirtualSwitch Original { get; }
+
+    /// <summary>The load balancing algorithms of a SET team.</summary>
+    public static IReadOnlyList<TeamLoadBalancing> LoadBalancingModes { get; } = Enum.GetValues<TeamLoadBalancing>();
+
+    /// <summary>The wired physical adapters, with a check box for the SET team. Wi-Fi adapters cannot be in a team.</summary>
+    public ObservableCollection<TeamMemberViewModel> TeamMembers { get; }
+
+    /// <summary>The extensions of the switch, in their order.</summary>
+    public ObservableCollection<SwitchExtensionItemViewModel> Extensions { get; }
+
+    /// <summary>The selected extension in the extension list.</summary>
+    public SwitchExtensionItemViewModel? SelectedExtension
+    {
+        get => _selectedExtension;
+        set => SetProperty(ref _selectedExtension, value);
+    }
+
+    /// <summary>Moves the selected extension one place up.</summary>
+    public RelayCommand MoveExtensionUpCommand { get; }
+
+    /// <summary>Moves the selected extension one place down.</summary>
+    public RelayCommand MoveExtensionDownCommand { get; }
+
+    /// <summary>The text under the extension list.</summary>
+    public string ExtensionsHint => !_owner.Capabilities.Extensions
+        ? "The host does not show switch extensions."
+        : IsNew
+            ? "Windows binds the installed extensions when it makes the switch. Apply, then change them."
+            : "The switch applies the extensions from the top to the bottom. Only one forwarding extension can be on.";
+
+    /// <summary>
+    /// True for a SET team: the switch connects to more than one physical adapter.
+    /// You can set it only when you make the switch, and only on a host that supports SET.
+    /// </summary>
+    public bool EmbeddedTeaming
+    {
+        get => _embeddedTeaming;
+        set => Edit(ref _embeddedTeaming, value);
+    }
+
+    /// <summary>True when the user can turn SET on or off: a new bridged switch on a host that supports SET.</summary>
+    public bool CanEditTeaming => IsEditable && IsNew && _type == SwitchType.External && _owner.Capabilities.EmbeddedTeaming;
+
+    /// <summary>True when the details show the team members.</summary>
+    public bool ShowTeam => _type == SwitchType.External && _embeddedTeaming;
+
+    /// <summary>True when the user can change the team members and the load balancing.</summary>
+    public bool CanEditTeamMembers => IsEditable && ShowTeam;
+
+    /// <summary>The reason why the team check box is off, or the rule of the team.</summary>
+    public string TeamingHint => !_owner.Capabilities.EmbeddedTeaming
+        ? "This host does not support Switch Embedded Teaming. It needs Windows Server 2016 or later."
+        : IsNew
+            ? "A team uses up to 8 wired adapters. You can turn teaming on only when you make the switch."
+            : "You can add and remove team members. You can turn teaming on or off only when you make the switch.";
+
+    /// <summary>The load balancing algorithm of the team.</summary>
+    public TeamLoadBalancing LoadBalancing
+    {
+        get => _loadBalancing;
+        set => Edit(ref _loadBalancing, value);
+    }
+
+    /// <summary>True when the built-in DHCP service gives addresses on this network.</summary>
+    public bool DhcpEnabled
+    {
+        get => _dhcpEnabled;
+        set => Edit(ref _dhcpEnabled, value);
+    }
+
+    /// <summary>True when the user can turn DHCP on: a NAT or host-only switch, and a host that can run the DHCP service.</summary>
+    public bool CanEditDhcp => IsEditable && _type is SwitchType.Nat or SwitchType.Internal && _owner.Capabilities.Dhcp;
+
+    /// <summary>The reason why DHCP is not available, or the range that the service gives.</summary>
+    public string DhcpHint
+    {
+        get
+        {
+            if (IsReadOnly)
+            {
+                return "Windows gives DHCP on the Default Switch.";
+            }
+
+            if (_type is not (SwitchType.Nat or SwitchType.Internal))
+            {
+                return "DHCP is available for NAT and host-only networks. A bridged network uses the DHCP server of the physical network.";
+            }
+
+            return _owner.Capabilities.DhcpUnavailableReason ?? DhcpSummary;
+        }
+    }
+
+    /// <summary>The range and the lease time that the DHCP service gives, or a note when DHCP is off.</summary>
+    public string DhcpSummary
+    {
+        get
+        {
+            if (!_dhcpEnabled)
+            {
+                return "DHCP is off. Give the virtual machines static addresses in the subnet.";
+            }
+
+            DhcpScopeSettings? settings = CurrentDhcp();
+            return settings is null
+                ? "Type the host IP address and the subnet mask. The DHCP service uses them."
+                : $"Addresses {Ipv4Subnet.FormatAddress(settings.RangeStart)} to {Ipv4Subnet.FormatAddress(settings.RangeEnd)}, "
+                  + $"lease {settings.DefaultLeaseSeconds / 60} minutes.";
+        }
+    }
 
     /// <summary>The bandwidth modes that the user can select.</summary>
     public static IReadOnlyList<BandwidthMode> BandwidthModes { get; } = Enum.GetValues<BandwidthMode>();
@@ -240,8 +370,10 @@ public sealed class SwitchItemViewModel : ObservableObject
     /// <summary>The "Host Connection" column.</summary>
     public string HostConnectionText => HasHostAdapter ? "Connected" : "-";
 
-    /// <summary>The "DHCP" column. Hyper-V has no DHCP service. Only the Default Switch gives DHCP.</summary>
-    public string DhcpText => IsReadOnly ? "Enabled (Windows)" : "-";
+    /// <summary>The "DHCP" column: the Default Switch gets DHCP from Windows, the other networks from the built-in service.</summary>
+    public string DhcpText => IsReadOnly
+        ? "Enabled (Windows)"
+        : _dhcpEnabled && _type is SwitchType.Nat or SwitchType.Internal ? "Enabled" : "-";
 
     /// <summary>The "Subnet Address" column, for example "192.168.100.0/24".</summary>
     public string SubnetText =>
@@ -311,13 +443,51 @@ public sealed class SwitchItemViewModel : ObservableObject
             }
         }
 
+        DhcpScopeSettings? dhcp = null;
+        if (_dhcpEnabled && draft.SupportsDhcp)
+        {
+            if (subnet is { } server)
+            {
+                dhcp = _dhcp ?? DhcpScopeSettings.DefaultFor(server, _type == SwitchType.Nat);
+            }
+            else if (problems.Count == 0)
+            {
+                problems.Add($"{label}: the DHCP service needs a host IP address and a subnet mask.");
+            }
+        }
+
         errors = problems;
         return draft with
         {
             Subnet = subnet,
             ManagementVlanId = vlan,
             PortForwards = _type == SwitchType.Nat ? PortForwards.Select(r => r.ToModel()).ToList() : Array.Empty<PortForward>(),
+            Dhcp = dhcp,
         };
+    }
+
+    /// <summary>
+    /// Gives the DHCP settings that the DHCP Settings dialog starts with: the edited settings, or the defaults for the subnet.
+    /// </summary>
+    /// <param name="subnet">The subnet of the host adapter, when the fields have a correct one.</param>
+    /// <returns>The settings, or null when the subnet is not correct.</returns>
+    public DhcpScopeSettings? SettingsForDhcpDialog(out Ipv4Subnet? subnet)
+    {
+        subnet = Ipv4Subnet.TryParse(_subnetAddressText, _subnetMaskText, out Ipv4Subnet parsed) ? parsed : null;
+        return subnet is null ? null : _dhcp ?? DhcpScopeSettings.DefaultFor(parsed, _type == SwitchType.Nat);
+    }
+
+    /// <summary>
+    /// Sets the DHCP settings from the DHCP Settings dialog, and turns DHCP on.
+    /// </summary>
+    /// <param name="settings">The settings.</param>
+    public void ApplyDhcpSettings(DhcpScopeSettings settings)
+    {
+        _dhcp = settings;
+        if (!Edit(ref _dhcpEnabled, true, nameof(DhcpEnabled)))
+        {
+            RaiseSummary();
+        }
     }
 
     /// <summary>
@@ -354,10 +524,52 @@ public sealed class SwitchItemViewModel : ObservableObject
         Notes = _notes,
         IovEnabled = _iovEnabled,
         BandwidthMode = _bandwidthMode,
+        EmbeddedTeaming = _type == SwitchType.External && _embeddedTeaming,
+        TeamAdapterIds = _type == SwitchType.External && _embeddedTeaming
+            ? TeamMembers.Where(m => m.IsMember && !string.Equals(m.Adapter.Id, _adapter?.Id, StringComparison.OrdinalIgnoreCase))
+                .Select(m => m.Adapter.Id)
+                .ToList()
+            : Array.Empty<string>(),
+        LoadBalancing = _loadBalancing,
+        Extensions = Extensions.Select(e => e.ToModel()).ToList(),
+        Dhcp = null,
         Subnet = null,
         ManagementVlanId = null,
         PortForwards = Array.Empty<PortForward>(),
     };
+
+    /// <summary>
+    /// Gives the DHCP settings that the switch uses now: the edited settings, or the defaults for the subnet.
+    /// </summary>
+    /// <returns>The settings, or null when the subnet is not correct.</returns>
+    private DhcpScopeSettings? CurrentDhcp() => SettingsForDhcpDialog(out _);
+
+    /// <summary>
+    /// Gives true when the selected extension can move by one place.
+    /// </summary>
+    /// <param name="step">-1 for up, 1 for down.</param>
+    /// <returns>True when the new place is in the list.</returns>
+    private bool CanMoveExtension(int step)
+    {
+        int index = _selectedExtension is null ? -1 : Extensions.IndexOf(_selectedExtension);
+        return index >= 0 && index + step >= 0 && index + step < Extensions.Count;
+    }
+
+    /// <summary>
+    /// Moves the selected extension by one place.
+    /// </summary>
+    /// <param name="step">-1 for up, 1 for down.</param>
+    private void MoveExtension(int step)
+    {
+        if (!CanMoveExtension(step))
+        {
+            return;
+        }
+
+        int index = Extensions.IndexOf(_selectedExtension!);
+        Extensions.Move(index, index + step);
+        RaiseSummary();
+    }
 
     /// <summary>
     /// Selects a type from a radio button. A radio button sends false for the old choice; the method ignores it.

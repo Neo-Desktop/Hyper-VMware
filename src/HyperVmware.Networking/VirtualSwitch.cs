@@ -1,3 +1,5 @@
+using HyperVmware.Networking.Dhcp;
+
 namespace HyperVmware.Networking;
 
 /// <summary>
@@ -22,6 +24,30 @@ public sealed record VirtualSwitch
 
     /// <summary>The display name of the physical adapter for an external switch. Null for other types.</summary>
     public string? ExternalAdapterName { get; init; }
+
+    /// <summary>
+    /// True when the switch uses Switch Embedded Teaming (SET): the switch connects to all the adapters in
+    /// <see cref="ExternalAdapterId"/> and <see cref="TeamAdapterIds"/>. You can set this only when you make the switch.
+    /// </summary>
+    public bool EmbeddedTeaming { get; init; }
+
+    /// <summary>
+    /// The other physical adapters of a SET team. <see cref="ExternalAdapterId"/> is the first team member.
+    /// Empty for a switch without a team.
+    /// </summary>
+    public IReadOnlyList<string> TeamAdapterIds { get; init; } = Array.Empty<string>();
+
+    /// <summary>The load balancing algorithm of a SET team.</summary>
+    public TeamLoadBalancing LoadBalancing { get; init; } = TeamLoadBalancing.Dynamic;
+
+    /// <summary>The extensions that are bound to the switch, in the order in which the switch applies them.</summary>
+    public IReadOnlyList<SwitchExtension> Extensions { get; init; } = Array.Empty<SwitchExtension>();
+
+    /// <summary>
+    /// The settings of the built-in DHCP service for this network. Null when the service does not give
+    /// addresses on this network. Only NAT and host-only networks with a host address can use DHCP.
+    /// </summary>
+    public DhcpScopeSettings? Dhcp { get; init; }
 
     /// <summary>
     /// True when the host has a virtual adapter on the switch. This is always true for the
@@ -71,6 +97,33 @@ public sealed record VirtualSwitch
 
     /// <summary>The name that Windows gives to the host virtual adapter, for example "vEthernet (NAT)".</summary>
     public string HostAdapterName => $"vEthernet ({Name})";
+
+    /// <summary>
+    /// True when the type of the switch can use the DHCP service: NAT and host-only switches. A bridged switch
+    /// is on a physical network that has its own DHCP server, and a private switch has no host address.
+    /// </summary>
+    public bool SupportsDhcp => Type is SwitchType.Nat or SwitchType.Internal;
+
+    /// <summary>
+    /// Gives all the physical adapters of an external switch: the first adapter and the other team members.
+    /// </summary>
+    /// <returns>The adapter identifiers. Empty for other types.</returns>
+    public IReadOnlyList<string> AllAdapterIds()
+    {
+        if (Type != SwitchType.External || ExternalAdapterId is null)
+        {
+            return Array.Empty<string>();
+        }
+
+        if (!EmbeddedTeaming || TeamAdapterIds.Count == 0)
+        {
+            return [ExternalAdapterId];
+        }
+
+        var all = new List<string>(TeamAdapterIds.Count + 1) { ExternalAdapterId };
+        all.AddRange(TeamAdapterIds);
+        return all;
+    }
 }
 
 /// <summary>

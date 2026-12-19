@@ -13,6 +13,7 @@ public sealed class NetworkEditorViewModel : ObservableObject
     private readonly INetworkService _service;
     private readonly List<SwitchItemViewModel> _removed = new();
     private IReadOnlyList<PhysicalAdapter> _adapters = Array.Empty<PhysicalAdapter>();
+    private NetworkCapabilities _capabilities = new(false, false, "The editor is not connected to the host.");
     private SwitchItemViewModel? _selectedSwitch;
     private string? _errorText;
     private string _statusText = string.Empty;
@@ -32,6 +33,16 @@ public sealed class NetworkEditorViewModel : ObservableObject
 
     /// <summary>The host display name, for the window title.</summary>
     public string HostName => _service.HostDisplayName;
+
+    /// <summary>The network service of the host. The MAC Address Range and DHCP Settings dialogs use it.</summary>
+    public INetworkService Service => _service;
+
+    /// <summary>The network features of the host.</summary>
+    public NetworkCapabilities Capabilities
+    {
+        get => _capabilities;
+        private set => SetProperty(ref _capabilities, value);
+    }
 
     /// <summary>The switches, in the order of the list.</summary>
     public ObservableCollection<SwitchItemViewModel> Switches { get; } = new();
@@ -127,6 +138,7 @@ public sealed class NetworkEditorViewModel : ObservableObject
         try
         {
             await _service.ConnectAsync();
+            Capabilities = await _service.GetCapabilitiesAsync();
             Adapters = await _service.GetPhysicalAdaptersAsync();
             IReadOnlyList<VirtualSwitch> list = await _service.GetSwitchesAsync();
 

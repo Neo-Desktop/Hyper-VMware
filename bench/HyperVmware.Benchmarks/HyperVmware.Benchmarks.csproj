@@ -2,9 +2,10 @@
 
   <!--
     Synthetic benchmarks for the multi-host list merge, the disk choice of Delete from Disk, the VMDK to VHDX conversion,
-    the resource metering join, and the VLAN list read of the network adapter page.
+    the resource metering join, the VLAN list read of the network adapter page and the DHCP service.
     They are not in the solution, so CI does not build or run them.
-    Run them with the commands in docs/REMOTE-HOSTS.md, docs/VMWARE-IMPORT-DETAILS.md and docs/RESOURCE-METERING-DETAILS.md.
+    Run them with the commands in docs/REMOTE-HOSTS.md, docs/VMWARE-IMPORT-DETAILS.md, docs/RESOURCE-METERING-DETAILS.md
+    and docs/NETWORK-EDITOR-DETAILS.md.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
@@ -30,6 +31,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\HyperVmware.Conversion\HyperVmware.Conversion.csproj" />
+    <ProjectReference Include="..\..\src\HyperVmware.Networking\HyperVmware.Networking.csproj" />
   </ItemGroup>
 
 </Project>

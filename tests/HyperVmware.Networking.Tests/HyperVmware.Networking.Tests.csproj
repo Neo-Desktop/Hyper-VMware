@@ -1,8 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Unit tests for the platform-neutral logic. The project compiles the source files of
-    src/HyperVmware/Networking directly, so the tests run on Linux and Windows without WPF.
+    Unit tests for the platform-neutral network library (src/HyperVmware.Networking): the switch checks,
+    the change detection, the MAC address range and the DHCP server core. The library has no WPF types,
+    so the tests run on Linux and Windows.
   -->
   <PropertyGroup>
     <TargetFramework>net8.0</TargetFramework>
@@ -14,7 +15,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Compile Include="..\..\src\HyperVmware\Networking\*.cs" Link="Linked\Networking\%(Filename)%(Extension)" />
+    <ProjectReference Include="..\..\src\HyperVmware.Networking\HyperVmware.Networking.csproj" />
+    <ProjectReference Include="..\..\src\HyperVmware.DhcpService\HyperVmware.DhcpService.csproj" />
   </ItemGroup>
 
   <ItemGroup>
