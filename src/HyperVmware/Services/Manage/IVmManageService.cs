@@ -3,7 +3,8 @@ using HyperVmware.Manage;
 namespace HyperVmware.Services.Manage;
 
 /// <summary>
-/// Renames and deletes virtual machines, as VM > Rename and VM > Manage > Delete from Disk in VMware Workstation.
+/// Renames, deletes and upgrades virtual machines, as VM > Rename and VM > Manage > Delete from Disk in VMware Workstation
+/// and Upgrade Configuration Version in Hyper-V Manager.
 /// </summary>
 public interface IVmManageService
 {
@@ -27,4 +28,14 @@ public interface IVmManageService
     /// <returns>The deleted, kept and failed disk files.</returns>
     /// <exception cref="HyperVServiceException">The virtual machine could not be removed.</exception>
     Task<VmDeleteResult> DeleteAsync(string vmId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Upgrades the configuration version of a virtual machine to the newest version that the host supports.
+    /// The virtual machine must be off or saved. After the upgrade, hosts with an older version of Hyper-V cannot run it.
+    /// </summary>
+    /// <param name="vmId">The virtual machine GUID.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    /// <returns>The configuration version after the upgrade, for example "12.0".</returns>
+    /// <exception cref="HyperVServiceException">The upgrade failed.</exception>
+    Task<string> UpgradeConfigurationAsync(string vmId, CancellationToken cancellationToken = default);
 }

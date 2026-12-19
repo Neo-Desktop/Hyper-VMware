@@ -74,6 +74,26 @@ public sealed class ManageTests
     }
 
     /// <summary>
+    /// Upgrade Configuration Version checks the GUID, wraps errors, and in demo mode gives the newest version to the sample.
+    /// </summary>
+    /// <returns>A task that completes when the test is done.</returns>
+    [Fact]
+    public async Task UpgradeChecksArgumentsAndChangesTheDemoVersion()
+    {
+        await Assert.ThrowsAsync<HyperVServiceException>(() => new RecordingManageService().UpgradeConfigurationAsync("x"));
+        var failing = new RecordingManageService { Failure = new InvalidOperationException("Not supported") };
+        var error = await Assert.ThrowsAsync<HyperVServiceException>(() => failing.UpgradeConfigurationAsync(Guid.NewGuid().ToString()));
+        Assert.Equal("Cannot upgrade the configuration version: Not supported", error.Message);
+
+        var hyperV = new DemoHyperVService(new HostConnection("demo-upgrade-test"));
+        VirtualMachine vm = (await hyperV.GetVirtualMachinesAsync())[0];
+        string version = await new DemoVmManageService(TimeSpan.Zero).UpgradeConfigurationAsync(vm.Id);
+
+        Assert.Equal(DemoHyperVService.LatestConfigurationVersion, version);
+        Assert.Equal(version, (await hyperV.GetVirtualMachinesAsync()).Single(v => v.Id == vm.Id).ConfigurationVersion);
+    }
+
+    /// <summary>
     /// A manage service that keeps the last request, or throws an error, in place of a host.
     /// </summary>
     private sealed class RecordingManageService : VmManageServiceBase
@@ -113,6 +133,19 @@ public sealed class ManageTests
             ThrowFailure();
             LastVmId = vmId;
             return Task.FromResult(VmDeleteResult.Empty);
+        }
+
+        /// <summary>
+        /// Keeps the request, or throws <see cref="Failure"/>.
+        /// </summary>
+        /// <param name="vmId">The virtual machine GUID.</param>
+        /// <param name="cancellationToken">Not used.</param>
+        /// <returns>The version "12.0".</returns>
+        protected override Task<string> UpgradeCoreAsync(string vmId, CancellationToken cancellationToken)
+        {
+            ThrowFailure();
+            LastVmId = vmId;
+            return Task.FromResult("12.0");
         }
 
         /// <summary>

@@ -199,7 +199,7 @@ For the full procedures, see [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
 3. On the Hardware tab or the Options tab, select an item and change its settings.
 4. Click OK.
 
-You can change memory, processors, hard disks, CD/DVD drives, the floppy drive, network adapters, SCSI controllers, serial ports, GPU partitions, assigned PCI devices, firmware, secure boot, TPM, integration services, snapshots and the automatic start and stop actions. Some settings are read-only while the virtual machine is on. For all the settings, see [VM-SETTINGS.md](VM-SETTINGS.md).
+You can change memory, processors, hard disks (also shared disks and VHD Sets), physical disks, CD/DVD drives, the floppy drive, the key storage drive, network adapters (synthetic and legacy), SCSI controllers, serial ports, GPU partitions, assigned PCI devices, firmware, secure boot, TPM, integration services, snapshots and the automatic start and stop actions. Some settings are read-only while the virtual machine is on. For all the settings, see [VM-SETTINGS.md](VM-SETTINGS.md).
 
 ### 4.15 Encrypt or shield a virtual machine
 
@@ -302,8 +302,9 @@ In the Home list or in the library, use Ctrl+click to add or remove a virtual ma
 
 - To rename a virtual machine, select it in the library or in the Home list and push F2. You can also use the context menu, VM > Manage > Rename, or the link on its tab.
 - To delete a virtual machine and its disks, turn it off or suspend it, select it and push Delete. You can also use the context menu or VM > Manage > Delete from Disk. You cannot undo this operation. Disks that another virtual machine uses, for example the parent disk of a linked clone, are kept.
+- To give a virtual machine the newest configuration version of its host, turn it off or suspend it, then click VM > Manage > Upgrade Configuration Version. You cannot undo this operation.
 
-Right-click a virtual machine to see all its commands: Power, Snapshot, Capture Screen, Move to Folder, Edit Tags, Rename, Manage (Clone and Delete from Disk), Remote Console Access and Settings. For the details, see [MANAGE-VMS.md](MANAGE-VMS.md).
+Right-click a virtual machine to see all its commands: Power, Snapshot, Capture Screen, Move to Folder, Edit Tags, Rename, Manage (Clone, Delete from Disk and Upgrade Configuration Version), Remote Console Access and Settings. For the details, see [MANAGE-VMS.md](MANAGE-VMS.md).
 
 ### 4.28 See the live performance and the IP addresses
 

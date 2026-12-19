@@ -26,6 +26,29 @@ public class VmManageRulesTests
         Assert.Equal(expected, VmManageRules.CanDelete(state));
 
     /// <summary>
+    /// Only an off or a saved virtual machine can get a new configuration version.
+    /// </summary>
+    /// <param name="state">The power state.</param>
+    /// <param name="expected">True when Upgrade Configuration Version is available.</param>
+    [Theory]
+    [InlineData(VmState.Off, true)]
+    [InlineData(VmState.Saved, true)]
+    [InlineData(VmState.Running, false)]
+    [InlineData(VmState.Paused, false)]
+    public void CanUpgradeOnlyWhenOffOrSaved(VmState state, bool expected) =>
+        Assert.Equal(expected, VmManageRules.CanUpgrade(state));
+
+    /// <summary>
+    /// The upgrade message tells the new version, or that the version was already the newest.
+    /// </summary>
+    [Fact]
+    public void UpgradeMessage()
+    {
+        Assert.Contains("is now 12.0. It was 9.0.", VmManageRules.DescribeUpgrade("Web", "9.0", "12.0"));
+        Assert.Contains("already has the newest", VmManageRules.DescribeUpgrade("Web", "12.0", "12.0"));
+    }
+
+    /// <summary>
     /// A correct name is accepted without the spaces at its ends.
     /// </summary>
     [Fact]

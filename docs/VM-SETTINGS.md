@@ -11,9 +11,9 @@ The "Virtual Machine Settings" dialog shows and changes the hardware and the opt
 
 | Part | Function |
 |---|---|
-| Hardware tab | Shows the devices: memory, processors, hard disks, CD/DVD drives, the floppy drive (generation 1), network adapters, SCSI controllers, serial ports, GPU partitions and PCI devices. |
+| Hardware tab | Shows the devices: memory, processors, hard disks, physical disks, the key storage drive (generation 1), CD/DVD drives, the floppy drive (generation 1), network adapters, SCSI controllers, serial ports, GPU partitions, PCI devices, the display and the battery. |
 | Options tab | Shows the options: general, start/stop, snapshots, integration services, firmware and access control. |
-| Add... | Adds a hard disk (new or existing file), a CD/DVD drive, a network adapter, a SCSI controller, a GPU partition (GPU-P) or a PCI device (Discrete Device Assignment). |
+| Add... | Adds a hard disk (new or existing file), a CD/DVD drive, a physical (pass-through) disk, a network adapter, a legacy network adapter (generation 1), a SCSI controller, a key storage drive (generation 1), a GPU partition (GPU-P) or a PCI device (Discrete Device Assignment). |
 | Remove | Removes the selected device. |
 | Right pane | Shows the settings of the selected item. A red text shows a value that is not correct. |
 | OK | Applies the changes and closes the dialog. |
@@ -24,16 +24,22 @@ The "Virtual Machine Settings" dialog shows and changes the hardware and the opt
 
 | Item | Settings | Can change while the virtual machine runs |
 |---|---|---|
-| Memory | Startup memory, dynamic memory (minimum, maximum, buffer) and memory weight. Sizes are multiples of 2 MB. | Static memory size, and the dynamic memory values except "Enable dynamic memory". |
-| Processors | Number of processors (up to 64 for generation 1, 240 for generation 2), hardware threads per core, reserve, limit, relative weight, nested virtualization, processor compatibility and host resource protection. | Reserve, limit and weight. |
-| Hard Disk | File path (VHDX or VHD), new disk size and type (dynamic or fixed), expansion to a larger size, and device node for a new disk. | File and expansion for a SCSI disk. |
+| Memory | Startup memory, dynamic memory (minimum, maximum, buffer), memory weight and the maximum memory in a virtual NUMA node. Sizes are multiples of 2 MB. | Static memory size, and the dynamic memory values except "Enable dynamic memory". |
+| Processors | Number of processors (up to 64 for generation 1, 240 for generation 2), hardware threads per core, reserve, limit, relative weight, nested virtualization, processor compatibility, host resource protection, and the virtual NUMA topology (processors in a node, nodes in a socket). | Reserve, limit and weight. |
+| Hard Disk | File path (VHDX, VHD or VHD Set), new disk size and type (dynamic or fixed), expansion to a larger size, device node for a new disk, Quality of Service (minimum and maximum IOPS) and disk sharing. | File, expansion and IOPS for a SCSI disk. |
+| Physical Hard Disk | An offline disk of the host. Device node for a new disk. | Add and remove on a SCSI controller. |
+| Key Storage Drive | Generation 1 only. No values. The guest keeps its BitLocker keys on it. | No. |
 | CD/DVD | Empty, or an ISO file. Device node for a new drive. | The ISO file. |
 | Floppy | Generation 1 only. Empty, or a virtual floppy disk (.vfd file). "Create a new blank floppy image" makes a new 1.44 MB file. | Yes. |
-| Network Adapter | Name, virtual switch, VLAN identifier, minimum and maximum bandwidth, dynamic or static MAC address, MAC address spoofing, DHCP guard, router advertisement guard, NIC teaming, VMQ, SR-IOV and port mirroring. | All values except the MAC address. |
+| Network Adapter | Name, virtual switch, VLAN (access, trunk or private VLAN), minimum and maximum bandwidth, bandwidth weight, dynamic or static MAC address, MAC address spoofing, DHCP guard, router advertisement guard, NIC teaming, VMQ, SR-IOV, port mirroring, device naming and protected network. | All values except the MAC address. |
 | SCSI Controller | No values. You can add up to 4 controllers. You can remove a controller that has no drives. | No. |
 | Serial Port | Named pipe path, for example `\\.\pipe\com1`. | Yes. |
 | GPU Partition | Host GPU (or any GPU), and the minimum, optimal and maximum VRAM, encode, decode and compute resources. See [GPU-AND-PCI-PASSTHROUGH.md](GPU-AND-PCI-PASSTHROUGH.md). | No. |
 | PCI Device | A host PCI Express device that is dismounted from the host (Discrete Device Assignment). See [GPU-AND-PCI-PASSTHROUGH.md](GPU-AND-PCI-PASSTHROUGH.md). | No. |
+| Display | Screen resolution of the synthetic display: the default resolution, all resolutions up to a maximum, or one resolution. | No. |
+| Battery | Pass-through of the host battery. The host must be Windows 10 version 1709 or later, or Windows Server 2016 or later. | No. |
+
+For the procedures and the limits of the IOPS, VLAN, NUMA, display and battery settings, see [VM-SETTINGS-ADVANCED.md](VM-SETTINGS-ADVANCED.md). For legacy network adapters, the key storage drive, physical disks, shared disks and VHD Set files, see [VM-SETTINGS-DEVICES.md](VM-SETTINGS-DEVICES.md).
 
 ### 3.1 Add a hard disk
 

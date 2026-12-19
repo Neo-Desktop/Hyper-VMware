@@ -22,6 +22,7 @@
         <CommandBinding Command="{x:Static local:MainWindow.SnapshotManagerCommand}" Executed="OnSnapshotManagerExecuted" CanExecute="OnSnapshotManagerCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.PowerCommand}" Executed="OnPowerCommandExecuted" CanExecute="OnPowerCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.RenameVmCommand}" Executed="OnRenameVmExecuted" CanExecute="OnManageCommandCanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.UpgradeVmCommand}" Executed="OnUpgradeVmExecuted" CanExecute="OnManageCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.DeleteVmCommand}" Executed="OnDeleteVmExecuted" CanExecute="OnManageCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.TemplateModeCommand}" Executed="OnTemplateModeExecuted" CanExecute="OnManageCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.CaptureScreenCommand}" Executed="OnCaptureScreenExecuted" CanExecute="OnCaptureScreenCanExecute" />
@@ -93,6 +94,7 @@
                 <MenuItem Header="_Template Mode..." Command="{x:Static local:MainWindow.TemplateModeCommand}" />
                 <MenuItem Header="M_igrate..." Click="OnMigrateClick" />
                 <MenuItem Header="_Delete from Disk..." Command="{x:Static local:MainWindow.DeleteVmCommand}" InputGestureText="Del" />
+                <MenuItem Header="_Upgrade Configuration Version..." Command="{x:Static local:MainWindow.UpgradeVmCommand}" />
             </MenuItem>
             <MenuItem Header="_Remote Console Access..." Click="OnRemoteAccessClick" />
             <Separator />
@@ -803,6 +805,7 @@
                     <MenuItem Header="_Delete from Disk..." Command="{x:Static local:MainWindow.DeleteVmCommand}" InputGestureText="Del" />
                     <MenuItem Header="Virtual _Disk Utilities..." Click="OnDiskUtilitiesClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
                     <MenuItem Header="_Replication..." Click="OnReplicationClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
+                    <MenuItem Header="_Upgrade Configuration Version..." Command="{x:Static local:MainWindow.UpgradeVmCommand}" />
                 </MenuItem>
                 <MenuItem Header="S_ettings..." Click="OnVmSettingsClick" InputGestureText="Ctrl+D" />
                 <Separator />

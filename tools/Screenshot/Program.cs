@@ -342,7 +342,7 @@ public static class Program
 
     /// <summary>
     /// Opens the settings dialog of a demo virtual machine that is off, adds a GPU partition and a PCI device,
-    /// and writes a PNG file for each page.
+    /// sets a trunk VLAN, and writes a PNG file for each of these pages and for the Processors and Display pages.
     /// </summary>
     /// <param name="outDir">The output folder.</param>
     /// <param name="suffix">The text after the file names, for example "-dark".</param>
@@ -381,6 +381,32 @@ public static class Program
         editor.Add(AddableDevice.PciDevice);
         Pump();
         Render(dialog, Path.Combine(outDir, $"settings-pci-device{suffix}.png"));
+
+        // The advanced fields: a trunk VLAN, virtual NUMA and the Display page.
+        NetworkAdapterPageViewModel nic = editor.HardwarePages.OfType<NetworkAdapterPageViewModel>().First();
+        nic.VlanEnabled = true;
+        nic.VlanMode = VlanMode.Trunk;
+        nic.NativeVlanId = 10;
+        nic.TrunkVlanIds = "10,20,30-40";
+        editor.SelectedPage = nic;
+        Pump();
+        Render(dialog, Path.Combine(outDir, $"settings-network-trunk{suffix}.png"));
+
+        editor.SelectedPage = editor.HardwarePages.OfType<ProcessorPageViewModel>().Single();
+        Pump();
+        Render(dialog, Path.Combine(outDir, $"settings-processors-numa{suffix}.png"));
+
+        editor.SelectedPage = editor.HardwarePages.OfType<DisplayPageViewModel>().Single();
+        Pump();
+        Render(dialog, Path.Combine(outDir, $"settings-display{suffix}.png"));
+
+        // The special devices: a physical (pass-through) disk.
+        if (editor.CanAdd(AddableDevice.PhysicalDisk))
+        {
+            editor.Add(AddableDevice.PhysicalDisk);
+            Pump();
+            Render(dialog, Path.Combine(outDir, $"settings-physical-disk{suffix}.png"));
+        }
         dialog.Close();
     }
 
