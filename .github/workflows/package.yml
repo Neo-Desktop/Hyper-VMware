@@ -43,6 +43,7 @@ on:
       - .github/workflows/package.yml
       - .github/workflows/nightly.yml
       - .github/workflows/release.yml
+      - .github/scripts/Publish-App.ps1
       - Directory.Build.props
       - src/HyperVmware.DhcpService/HyperVmware.DhcpService.csproj
 
@@ -72,26 +73,7 @@ jobs:
           VERSION: ${{ inputs.version }}
           VERSION_SUFFIX: ${{ inputs.version-suffix }}
         run: |
-          $properties = @()
-          if ($env:VERSION) { $properties += "-p:Version=$env:VERSION" }
-          if ($env:VERSION_SUFFIX) { $properties += "-p:VersionSuffix=$env:VERSION_SUFFIX" }
-          # WPF does not support trimming. Compression makes the file approximately half the size.
-          dotnet publish src/HyperVmware -c Release -r $env:RID --self-contained `
-            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:EnableCompressionInSingleFile=true -p:DebugType=embedded `
-            -o publish @properties
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # hvrun.exe, the command line tool, goes next to the application in the same zip file.
-          dotnet publish src/HyperVmware.Cli -c Release -r $env:RID --self-contained `
-            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-            -p:EnableCompressionInSingleFile=true -p:DebugType=embedded `
-            -o publish @properties
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          # The DHCP service of the Virtual Network Editor goes next to HyperVmware.exe. It has no UI, so it can be trimmed.
-          dotnet publish src/HyperVmware.DhcpService -c Release -r $env:RID --self-contained `
-            -p:PublishSingleFile=true -p:PublishTrimmed=true `
-            -p:EnableCompressionInSingleFile=true -p:DebugType=embedded `
-            -o publish @properties
+          ./.github/scripts/Publish-App.ps1 -Rid $env:RID -Output publish -Version $env:VERSION -VersionSuffix $env:VERSION_SUFFIX
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path publish/* -DestinationPath "dist/HyperVmware-$env:LABEL-$env:RID.zip"

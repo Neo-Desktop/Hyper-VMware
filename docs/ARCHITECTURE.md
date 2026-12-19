@@ -190,7 +190,7 @@ The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions C
 
 | Workflow | Runs | Work |
 |---|---|---|
-| `build.yml` | Each push to main, and each pull request that changes more than documentation | Builds the solution, runs the `HyperVmware.Tests` unit tests on Windows, and uploads demo screenshots. |
+| `build.yml` | Each push to main, and each pull request that changes more than documentation | Builds the solution, runs the `HyperVmware.Tests` unit tests on Windows, and uploads demo screenshots. For a pull request, it also uploads the application for win-x64 as the artifact `HyperVmware-pr<number>-win-x64`. GitHub keeps this artifact for 14 days. |
 | `sharing.yml` | Pull requests that change the sharing library or the guest agents, and each push to main | Runs the sharing tests on Linux (with the Python agent) and Windows (with the PowerShell agent). |
 | `guest-additions.yml` | Pull requests that change the Guest Additions, and each push to main | Runs the ISO tests, the ISO tool, ShellCheck and PSScriptAnalyzer. |
 | `test.yml` | Pull requests that change `src/HyperVmware.Networking`, `src/HyperVmware.DhcpService` or their tests, and each push to main | Runs the `Networking` unit tests on Linux. |
