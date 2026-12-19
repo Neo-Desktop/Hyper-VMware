@@ -55,6 +55,7 @@ This document gives a short description of each feature and a link to its guide.
 - VM > Manage > Virtual Disk Utilities maps a virtual disk on the host and compacts it. It converts a disk between VHD and VHDX, and between dynamic and fixed size. See [DISK-UTILITIES.md](DISK-UTILITIES.md).
 - Edit > Hyper-V Settings changes the default folders, NUMA spanning, live migration, storage migration and enhanced session mode of a host. See [HOST-SETTINGS.md](HOST-SETTINGS.md).
 - Hyper-V Replica keeps a copy of a virtual machine on a second server. VM > Manage > Replication enables it and does test failover, planned failover and reverse replication. Edit > Replica Server Settings makes a host a Replica server. See [REPLICATION.md](REPLICATION.md).
+- Edit > Virtual SAN Manager makes virtual SANs from the Fibre Channel ports of the host. The settings dialog adds virtual Fibre Channel adapters. See [VIRTUAL-SAN.md](VIRTUAL-SAN.md).
 - Edit > Virtual Network Editor makes, changes and removes virtual switches: bridged (external), NAT, host-only (internal) and private. It also has DHCP for NAT and host-only networks, Switch Embedded Teaming, switch extensions and the MAC address range. See [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
 
 ## Guest integration

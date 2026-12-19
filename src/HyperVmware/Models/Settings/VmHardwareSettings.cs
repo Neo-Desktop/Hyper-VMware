@@ -81,6 +81,12 @@ public sealed record VmHardwareSettings
     /// <summary>The host PCI Express devices that are assigned to the virtual machine (Discrete Device Assignment).</summary>
     public IReadOnlyList<AssignedDeviceSettings> AssignedDevices { get; init; } = Array.Empty<AssignedDeviceSettings>();
 
+    /// <summary>The virtual Fibre Channel adapters.</summary>
+    public IReadOnlyList<FibreChannelAdapterSettings> FibreChannelAdapters { get; init; } = Array.Empty<FibreChannelAdapterSettings>();
+
+    /// <summary>The virtual SANs and the world wide name range of the host.</summary>
+    public HostFibreChannel HostFibreChannel { get; init; } = HostFibreChannel.None;
+
     /// <summary>The GPUs of the host that Hyper-V can partition. Empty when the host has none or does not support GPU-P.</summary>
     public IReadOnlyList<HostGpu> AvailableGpus { get; init; } = Array.Empty<HostGpu>();
 

@@ -240,6 +240,7 @@ public sealed partial class WmiVmSettingsService
             AddAdapters(service);
             ChangeAdapters(service);
             ApplyPassthrough(service);
+            ApplyFibreChannel(service);
         }
 
         /// <summary>
@@ -255,6 +256,7 @@ public sealed partial class WmiVmSettingsService
             Remove(service, _plan.RemovedAdapters.Where(n => n.ConnectionId is not null).Select(n => n.ConnectionId!), "Disconnect the network adapters");
             Remove(service, _plan.RemovedAdapters.Select(n => n.Id), "Remove the network adapters");
             RemovePassthrough(service);
+            RemoveFibreChannel(service);
         }
 
         /// <summary>

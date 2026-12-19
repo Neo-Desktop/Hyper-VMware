@@ -65,6 +65,16 @@ public sealed class VmSettingsChangePlan
     /// <summary>The PCI Express devices to assign to the virtual machine.</summary>
     public IReadOnlyList<AssignedDeviceSettings> AddedAssignedDevices { get; private init; } = Array.Empty<AssignedDeviceSettings>();
 
+    /// <summary>The virtual Fibre Channel adapters to remove.</summary>
+    public IReadOnlyList<FibreChannelAdapterSettings> RemovedFibreChannelAdapters { get; private init; } = Array.Empty<FibreChannelAdapterSettings>();
+
+    /// <summary>The virtual Fibre Channel adapters to add.</summary>
+    public IReadOnlyList<FibreChannelAdapterSettings> AddedFibreChannelAdapters { get; private init; } = Array.Empty<FibreChannelAdapterSettings>();
+
+    /// <summary>The virtual Fibre Channel adapters that exist and have changes, as pairs of the old and the new value.</summary>
+    public IReadOnlyList<(FibreChannelAdapterSettings Old, FibreChannelAdapterSettings New)> ChangedFibreChannelAdapters { get; private init; } =
+        Array.Empty<(FibreChannelAdapterSettings, FibreChannelAdapterSettings)>();
+
     /// <summary>The floppy drive before and after the edit. Null when the floppy drive did not change.</summary>
     public (FloppyDriveSettings Old, FloppyDriveSettings New)? ChangedFloppy { get; private init; }
 
@@ -86,7 +96,8 @@ public sealed class VmSettingsChangePlan
         && RemovedAdapters.Count == 0 && AddedAdapters.Count == 0 && ChangedAdapters.Count == 0
         && ChangedComPorts.Count == 0 && ChangedFloppy is null && ChangedVideo is null && ChangedBattery is null
         && RemovedGpuPartitions.Count == 0 && AddedGpuPartitions.Count == 0 && ChangedGpuPartitions.Count == 0
-        && RemovedAssignedDevices.Count == 0 && AddedAssignedDevices.Count == 0;
+        && RemovedAssignedDevices.Count == 0 && AddedAssignedDevices.Count == 0
+        && RemovedFibreChannelAdapters.Count == 0 && AddedFibreChannelAdapters.Count == 0 && ChangedFibreChannelAdapters.Count == 0;
 
     /// <summary>
     /// Compares two copies of the settings and makes the plan.
@@ -108,6 +119,7 @@ public sealed class VmSettingsChangePlan
         var (_, _, changedServices) = Compare(original.IntegrationServices, edited.IntegrationServices, s => s.Id);
         var (_, _, changedPorts) = Compare(original.ComPorts, edited.ComPorts, p => p.Id);
         var (removedGpus, addedGpus, changedGpus) = Compare(original.GpuPartitions, edited.GpuPartitions, g => g.Id);
+        var (removedFc, addedFc, changedFc) = Compare(original.FibreChannelAdapters, edited.FibreChannelAdapters, a => a.Id);
 
         // An assignment that exists cannot change. A changed assignment is a removal and an addition.
         var (removedDevices, addedDevices, changedDevices) = Compare(original.AssignedDevices, edited.AssignedDevices, d => d.Id);
@@ -144,6 +156,9 @@ public sealed class VmSettingsChangePlan
             ChangedGpuPartitions = changedGpus,
             RemovedAssignedDevices = removedDevices,
             AddedAssignedDevices = addedDevices,
+            RemovedFibreChannelAdapters = removedFc,
+            AddedFibreChannelAdapters = addedFc,
+            ChangedFibreChannelAdapters = changedFc,
         };
     }
 

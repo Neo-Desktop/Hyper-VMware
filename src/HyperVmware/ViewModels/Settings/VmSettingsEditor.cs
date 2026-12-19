@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using HyperVmware.Models.Settings;
+using HyperVmware.Networking.FibreChannel;
 
 namespace HyperVmware.ViewModels.Settings;
 
@@ -18,6 +19,9 @@ public sealed class VmSettingsEditor : ObservableObject
 
     /// <summary>The most legacy network adapters that a generation 1 virtual machine can have.</summary>
     public const int MaxLegacyNetworkAdapters = 4;
+
+    /// <summary>The most virtual Fibre Channel adapters that Hyper-V gives to one virtual machine.</summary>
+    public const int MaxFibreChannelAdapters = 4;
 
     private SettingsPageViewModel? _selectedPage;
 
@@ -79,6 +83,11 @@ public sealed class VmSettingsEditor : ObservableObject
         foreach (AssignedDeviceSettings device in original.AssignedDevices)
         {
             HardwarePages.Add(new PciDevicePageViewModel(original, device, FreePciDevices));
+        }
+
+        foreach (FibreChannelAdapterSettings adapter in original.FibreChannelAdapters)
+        {
+            HardwarePages.Add(new FibreChannelAdapterPageViewModel(original, adapter, OtherFcPortNames));
         }
 
         OptionsPages.Add(new GeneralPageViewModel(original));
@@ -153,6 +162,8 @@ public sealed class VmSettingsEditor : ObservableObject
         AddableDevice.ScsiController => !IsRunning && ScsiControllers().Count() < MaxScsiControllers,
         AddableDevice.GpuPartition => !IsRunning && Original.AvailableGpus.Count > 0,
         AddableDevice.PciDevice => !IsRunning && FreePciDevices(null).Count > 0,
+        AddableDevice.FibreChannelAdapter => !IsRunning && Original.HostFibreChannel.SanNames.Count > 0
+            && HardwarePages.OfType<FibreChannelAdapterPageViewModel>().Count() < MaxFibreChannelAdapters,
         AddableDevice.NetworkAdapter => HardwarePages.OfType<NetworkAdapterPageViewModel>().Count() < MaxNetworkAdapters
             && (!IsRunning || Original.Generation == 2),
         AddableDevice.LegacyNetworkAdapter => !IsRunning && Original.Generation == 1
@@ -194,6 +205,7 @@ public sealed class VmSettingsEditor : ObservableObject
             AddableDevice.GpuPartition => new GpuPartitionPageViewModel(
                 Original, new GpuPartitionSettings(DeviceIds.NewId(), GpuPartitionPageViewModel.AnyGpu, null)),
             AddableDevice.PciDevice => AddPciDevice(),
+            AddableDevice.FibreChannelAdapter => AddFibreChannelAdapter(),
             AddableDevice.NetworkAdapter => NewAdapter("Network Adapter", legacy: false),
             AddableDevice.LegacyNetworkAdapter => NewAdapter("Legacy Network Adapter", legacy: true),
             _ => AddDrive(kind),
@@ -301,6 +313,29 @@ public sealed class VmSettingsEditor : ObservableObject
         HostPciDevice device = FreePciDevices(null)[0];
         return new PciDevicePageViewModel(
             Original, new AssignedDeviceSettings(DeviceIds.NewId(), device.Path, device.LocationPath), FreePciDevices);
+    }
+
+    /// <summary>
+    /// Gives the port names that the Fibre Channel pages use.
+    /// </summary>
+    /// <param name="except">A page to ignore, so that its own names do not count. Null to ignore none.</param>
+    /// <returns>The WWPN values of the other pages.</returns>
+    private IEnumerable<string> OtherFcPortNames(FibreChannelAdapterPageViewModel? except) =>
+        HardwarePages.OfType<FibreChannelAdapterPageViewModel>().Where(p => p != except).SelectMany(p => p.PortNames()).ToList();
+
+    /// <summary>
+    /// Makes the page of a new Fibre Channel adapter on the first SAN, with new addresses from the range of the host.
+    /// Without a range, the addresses stay empty and the host makes them when the user applies.
+    /// </summary>
+    /// <returns>The page.</returns>
+    private FibreChannelAdapterPageViewModel AddFibreChannelAdapter()
+    {
+        var page = new FibreChannelAdapterPageViewModel(
+            Original,
+            new FibreChannelAdapterSettings(DeviceIds.NewId(), null, Original.HostFibreChannel.SanNames[0], FcAddressSet.Automatic),
+            OtherFcPortNames);
+        page.CreateAddresses();
+        return page;
     }
 
     /// <summary>

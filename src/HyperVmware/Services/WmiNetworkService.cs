@@ -975,17 +975,7 @@ public sealed partial class WmiNetworkService : NetworkServiceBase
     /// <param name="cancellationToken">Token to stop the operation.</param>
     /// <returns>The result of the operation.</returns>
     private Task<T> Run<T>(string what, Func<T> operation, CancellationToken cancellationToken) =>
-        Task.Run(() =>
-        {
-            try
-            {
-                return operation();
-            }
-            catch (Exception ex) when (ex is ManagementException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
-            {
-                throw new HyperVServiceException($"Cannot {what} on {HostDisplayName}: {ex.Message}", ex);
-            }
-        }, cancellationToken);
+        _session.RunAsync(what, operation, cancellationToken);
 
     /// <summary>
     /// Runs an operation without a result. See <see cref="Run{T}"/>.
@@ -995,11 +985,7 @@ public sealed partial class WmiNetworkService : NetworkServiceBase
     /// <param name="cancellationToken">Token to stop the operation.</param>
     /// <returns>A task that completes when the operation is done.</returns>
     private Task Run(string what, Action operation, CancellationToken cancellationToken) =>
-        Run<bool>(what, () =>
-        {
-            operation();
-            return true;
-        }, cancellationToken);
+        _session.RunAsync(what, operation, cancellationToken);
 
     /// <summary>
     /// The role of one switch port.

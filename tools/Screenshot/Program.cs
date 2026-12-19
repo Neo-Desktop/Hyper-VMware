@@ -33,6 +33,7 @@ using HyperVmware.ViewModels.Network;
 using HyperVmware.ViewModels.Preferences;
 using HyperVmware.ViewModels.Replication;
 using HyperVmware.ViewModels.Settings;
+using HyperVmware.ViewModels.Storage;
 using HyperVmware.Views;
 using HyperVmware.Views.Disks;
 using HyperVmware.Views.Preferences;
@@ -188,6 +189,7 @@ public static class Program
         RenderPassthroughSettings(outDir, string.Empty);
         RenderReplication(outDir, local);
         RenderNetworkEditor(outDir);
+        RenderVirtualSanManager(outDir);
 
         // The same views in the dark theme. The open window changes its colors at once, as it does when the Windows theme changes.
         new ThemeManager(app).Apply(AppTheme.Dark);
@@ -311,6 +313,27 @@ public static class Program
     }
 
     /// <summary>
+    /// Renders the Virtual SAN Manager with the demo SANs and Fibre Channel ports.
+    /// </summary>
+    /// <param name="outDir">The output folder.</param>
+    private static void RenderVirtualSanManager(string outDir)
+    {
+        var manager = new VirtualSanManagerViewModel(new DemoVirtualSanService());
+        var window = new VirtualSanManagerWindow(manager)
+        {
+            WindowStartupLocation = WindowStartupLocation.Manual,
+            Left = -20000,
+            Top = -20000,
+            ShowInTaskbar = false,
+            ShowActivated = false,
+        };
+        window.Show();
+        Pump();
+        Render(window, Path.Combine(outDir, "virtual-san-manager.png"));
+        window.Close();
+    }
+
+    /// <summary>
     /// Renders the Virtual Network Editor with the demo networks: the NAT network with DHCP on, the SET team,
     /// and the DHCP Settings and MAC Address Range dialogs.
     /// </summary>
@@ -427,6 +450,10 @@ public static class Program
         editor.Add(AddableDevice.PciDevice);
         Pump();
         Render(dialog, Path.Combine(outDir, $"settings-pci-device{suffix}.png"));
+
+        editor.Add(AddableDevice.FibreChannelAdapter);
+        Pump();
+        Render(dialog, Path.Combine(outDir, $"settings-fibre-channel{suffix}.png"));
 
         // The advanced fields: a trunk VLAN, virtual NUMA and the Display page.
         NetworkAdapterPageViewModel nic = editor.HardwarePages.OfType<NetworkAdapterPageViewModel>().First();

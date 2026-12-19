@@ -158,6 +158,9 @@ public enum AddableDevice
 
     /// <summary>A host PCI Express device, with Discrete Device Assignment (DDA).</summary>
     PciDevice,
+
+    /// <summary>A virtual Fibre Channel adapter that connects to a virtual SAN.</summary>
+    FibreChannelAdapter,
 }
 
 /// <summary>

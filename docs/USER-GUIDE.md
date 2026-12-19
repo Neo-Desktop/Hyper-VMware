@@ -194,6 +194,8 @@ The editor can also give DHCP addresses on NAT and host-only networks, team phys
 
 For the full procedures, see [NETWORK-EDITOR.md](NETWORK-EDITOR.md).
 
+To connect virtual machines to a Fibre Channel SAN, click Edit > Virtual SAN Manager. See [VIRTUAL-SAN.md](VIRTUAL-SAN.md).
+
 ### 4.14 Change the settings of a virtual machine
 
 1. Select the virtual machine.

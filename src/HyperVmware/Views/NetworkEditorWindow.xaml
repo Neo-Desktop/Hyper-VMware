@@ -3,16 +3,17 @@
   a network list at the top, the information of the selected network below it,
   and OK, Cancel and Apply at the bottom.
 -->
-<Window x:Class="HyperVmware.Views.NetworkEditorWindow"
+<v:HostToolWindow x:Class="HyperVmware.Views.NetworkEditorWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:HyperVmware.Views"
         Title="{Binding HostName, StringFormat='Virtual Network Editor - {0}'}"
         Width="840" Height="780" MinWidth="700" MinHeight="620"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{DynamicResource FrameBrush}" Foreground="{DynamicResource TextBrush}"
         FontFamily="Segoe UI" FontSize="12">
 
-    <Window.Resources>
+    <v:HostToolWindow.Resources>
         <Style x:Key="TypeRadio" TargetType="RadioButton" BasedOn="{StaticResource {x:Type RadioButton}}">
             <Setter Property="Margin" Value="0,6,0,2" />
             <Setter Property="FontWeight" Value="SemiBold" />
@@ -25,7 +26,7 @@
             <Setter Property="FontWeight" Value="Normal" />
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
-    </Window.Resources>
+    </v:HostToolWindow.Resources>
 
     <DockPanel Margin="12">
 
@@ -299,4 +300,4 @@
             </GroupBox>
         </Grid>
     </DockPanel>
-</Window>
+</v:HostToolWindow>

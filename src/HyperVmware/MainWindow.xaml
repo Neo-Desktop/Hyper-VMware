@@ -742,6 +742,7 @@
             </MenuItem>
             <MenuItem Header="_Edit">
                 <MenuItem Header="Virtual _Network Editor..." Click="OnNetworkEditorClick" IsEnabled="{Binding IsConnected}" />
+                <MenuItem Header="Virtual _SAN Manager..." Click="OnVirtualSanManagerClick" IsEnabled="{Binding IsConnected}" />
                 <MenuItem Header="_Hyper-V Settings..." Click="OnHostSettingsClick" IsEnabled="{Binding IsConnected}" />
                 <MenuItem Header="Re_plica Server Settings..." Click="OnReplicaServerSettingsClick" IsEnabled="{Binding IsConnected}" />
                 <Separator />

@@ -8,16 +8,13 @@ namespace HyperVmware.ViewModels.Network;
 /// The view model of the Virtual Network Editor. It holds the switch list and the edits, and sends the
 /// edits to the host when the user clicks Apply or OK.
 /// </summary>
-public sealed class NetworkEditorViewModel : ObservableObject
+public sealed class NetworkEditorViewModel : HostToolViewModel
 {
     private readonly INetworkService _service;
     private readonly List<SwitchItemViewModel> _removed = new();
     private IReadOnlyList<PhysicalAdapter> _adapters = Array.Empty<PhysicalAdapter>();
     private NetworkCapabilities _capabilities = new(false, false, "The editor is not connected to the host.");
     private SwitchItemViewModel? _selectedSwitch;
-    private string? _errorText;
-    private string _statusText = string.Empty;
-    private bool _isBusy;
 
     /// <summary>
     /// Makes the view model. Call <see cref="LoadAsync"/> to read the switches.
@@ -31,8 +28,8 @@ public sealed class NetworkEditorViewModel : ObservableObject
         RevertCommand = new RelayCommand(async _ => await LoadAsync(), _ => !IsBusy);
     }
 
-    /// <summary>The host display name, for the window title.</summary>
-    public string HostName => _service.HostDisplayName;
+    /// <inheritdoc />
+    public override string HostName => _service.HostDisplayName;
 
     /// <summary>The network service of the host. The MAC Address Range and DHCP Settings dialogs use it.</summary>
     public INetworkService Service => _service;
@@ -70,47 +67,8 @@ public sealed class NetworkEditorViewModel : ObservableObject
     /// <summary>True when a switch is selected.</summary>
     public bool HasSelection => _selectedSwitch is not null;
 
-    /// <summary>The last error text. Null when there is no error.</summary>
-    public string? ErrorText
-    {
-        get => _errorText;
-        private set
-        {
-            if (SetProperty(ref _errorText, value))
-            {
-                OnPropertyChanged(nameof(HasError));
-            }
-        }
-    }
-
-    /// <summary>True when <see cref="ErrorText"/> has a value.</summary>
-    public bool HasError => !string.IsNullOrEmpty(_errorText);
-
-    /// <summary>The status text at the bottom of the window.</summary>
-    public string StatusText
-    {
-        get => _statusText;
-        private set => SetProperty(ref _statusText, value);
-    }
-
-    /// <summary>True while the editor reads or writes the host.</summary>
-    public bool IsBusy
-    {
-        get => _isBusy;
-        private set
-        {
-            if (SetProperty(ref _isBusy, value))
-            {
-                OnPropertyChanged(nameof(IsIdle));
-            }
-        }
-    }
-
-    /// <summary>True while the editor does not read or write the host.</summary>
-    public bool IsIdle => !_isBusy;
-
-    /// <summary>True when there are edits that are not applied.</summary>
-    public bool HasChanges => _removed.Count > 0 || Switches.Any(s => s.IsDirty);
+    /// <inheritdoc />
+    public override bool HasChanges => _removed.Count > 0 || Switches.Any(s => s.IsDirty);
 
     /// <summary>Adds a new switch to the list.</summary>
     public RelayCommand AddCommand { get; }
@@ -127,11 +85,8 @@ public sealed class NetworkEditorViewModel : ObservableObject
     /// </summary>
     public Func<string, bool>? Confirm { get; set; }
 
-    /// <summary>
-    /// Connects to the host and reads the switches and the adapters. Edits that are not applied are discarded.
-    /// </summary>
-    /// <returns>A task that completes when the list is read.</returns>
-    public async Task LoadAsync()
+    /// <inheritdoc />
+    public override async Task LoadAsync()
     {
         IsBusy = true;
         StatusText = $"Reading the virtual networks of {HostName}...";
@@ -166,12 +121,8 @@ public sealed class NetworkEditorViewModel : ObservableObject
         }
     }
 
-    /// <summary>
-    /// Checks the edits and sends them to the host: first the removals, then the new switches, then the changes.
-    /// The method reads the switches again at the end, also after a failure.
-    /// </summary>
-    /// <returns>True when all the edits are applied.</returns>
-    public async Task<bool> ApplyAsync()
+    /// <inheritdoc />
+    public override async Task<bool> ApplyAsync()
     {
         IReadOnlyList<string> problems = Validate(out List<(SwitchItemViewModel Item, VirtualSwitch Model)> models);
         if (problems.Count > 0)

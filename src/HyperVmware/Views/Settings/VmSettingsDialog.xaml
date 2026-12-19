@@ -76,6 +76,7 @@
                                         <MenuItem Header="Physical Hard Disk (pass-through)" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.PhysicalDisk}" />
                                         <MenuItem Header="Network Adapter" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.NetworkAdapter}" />
                                         <MenuItem Header="Legacy Network Adapter" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.LegacyNetworkAdapter}" />
+                                        <MenuItem Header="Fibre Channel Adapter" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.FibreChannelAdapter}" />
                                         <MenuItem Header="SCSI Controller" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.ScsiController}" />
                                         <MenuItem Header="Key Storage Drive" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.KeyStorageDrive}" />
                                         <Separator />

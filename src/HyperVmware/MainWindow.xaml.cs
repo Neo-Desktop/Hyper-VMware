@@ -7,6 +7,7 @@ using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.Library;
 using HyperVmware.ViewModels.Network;
 using HyperVmware.ViewModels.Settings;
+using HyperVmware.ViewModels.Storage;
 using HyperVmware.Views;
 using HyperVmware.Views.Settings;
 
@@ -261,6 +262,19 @@ public partial class MainWindow : Window
 
         var editor = new NetworkEditorViewModel(App.NetworkServiceFactory(connection));
         new NetworkEditorWindow(editor) { Owner = this }.ShowDialog();
+    }
+
+    /// <summary>
+    /// Opens the Virtual SAN Manager for the connected host.
+    /// </summary>
+    /// <param name="sender">The menu item.</param>
+    /// <param name="e">Not used.</param>
+    private void OnVirtualSanManagerClick(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.Connection is { } connection)
+        {
+            new VirtualSanManagerWindow(new VirtualSanManagerViewModel(App.VirtualSanServiceFactory(connection))) { Owner = this }.ShowDialog();
+        }
     }
 
     /// <summary>
