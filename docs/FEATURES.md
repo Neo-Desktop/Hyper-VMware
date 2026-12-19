@@ -8,6 +8,8 @@ This document gives a short description of each feature and a link to its guide.
 - Sort virtual machines in a library tree with folders and tags, and find them with search. See [LIBRARY.md](LIBRARY.md).
 - The Home tab shows a list of all virtual machines, with CPU and memory graphs. The list refreshes each 5 seconds.
 - A library folder can be a team. Its virtual machines power on in a start order with a delay, and power off together. See [TEAMS.md](TEAMS.md).
+- Select more than one virtual machine with Ctrl+click and Shift+click. The power and snapshot commands act on all selected virtual machines. See [MULTI-SELECT.md](MULTI-SELECT.md).
+- The thumbnail bar shows a live picture of each powered-on virtual machine. Click a picture to switch to its tab. See [THUMBNAIL-BAR.md](THUMBNAIL-BAR.md).
 
 ## Console and display
 

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Input;
+using HyperVmware.Library;
 using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.Snapshots;
 using HyperVmware.Views.Snapshots;
@@ -27,14 +28,29 @@ public partial class MainWindow
         new InputGestureCollection { new KeyGesture(Key.M, ModifierKeys.Control) });
 
     /// <summary>
-    /// Lets the snapshot commands run when a host is connected and a virtual machine is selected.
+    /// Lets Take Snapshot and Revert to Snapshot run when at least one of their virtual machines has a connection.
+    /// These commands act on all selected virtual machines.
     /// </summary>
     /// <param name="sender">The window.</param>
     /// <param name="e">The command data.</param>
     private void OnSnapshotCommandCanExecute(object sender, CanExecuteRoutedEventArgs e)
     {
         // WPF asks during InitializeComponent, before the constructor sets the view model.
-        e.CanExecute = _viewModel is not null && _viewModel.Connection is not null && TargetVm(e.OriginalSource) is not null;
+        e.CanExecute = _viewModel is not null && TargetVms(e.OriginalSource).Any(vm => _viewModel.ConnectionFor(vm) is not null);
+    }
+
+    /// <summary>
+    /// Lets the Snapshot Manager open when the command has one virtual machine with a connection.
+    /// The Snapshot Manager shows the tree of one virtual machine, so it does not open for a multiple selection.
+    /// </summary>
+    /// <param name="sender">The window.</param>
+    /// <param name="e">The command data.</param>
+    private void OnSnapshotManagerCanExecute(object sender, CanExecuteRoutedEventArgs e)
+    {
+        // WPF asks during InitializeComponent, before the constructor sets the view model.
+        e.CanExecute = _viewModel is not null
+            && TargetVms(e.OriginalSource) is [var vm]
+            && _viewModel.ConnectionFor(vm) is not null;
     }
 
     /// <summary>
@@ -44,7 +60,7 @@ public partial class MainWindow
     /// <param name="e">The command data.</param>
     private void OnSnapshotManagerExecuted(object sender, ExecutedRoutedEventArgs e)
     {
-        if (CreateSnapshotManager(e.OriginalSource) is not { } manager)
+        if (TargetVms(e.OriginalSource) is not [var vm] || CreateSnapshotManager(vm) is not { } manager)
         {
             return;
         }
@@ -54,26 +70,40 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Takes a snapshot without the Snapshot Manager window.
+    /// Takes a snapshot without the Snapshot Manager window. For a multiple selection, the user types the name one time,
+    /// and each virtual machine gets a snapshot with that name.
     /// </summary>
     /// <param name="sender">The window.</param>
     /// <param name="e">The command data.</param>
     private async void OnTakeSnapshotExecuted(object sender, ExecutedRoutedEventArgs e)
     {
-        if (CreateSnapshotManager(e.OriginalSource) is { } manager)
+        IReadOnlyList<VmItemViewModel> targets = TargetVms(e.OriginalSource);
+        if (targets.Count > 1)
+        {
+            await TakeSnapshotsAsync(targets);
+        }
+        else if (targets.Count == 1 && CreateSnapshotManager(targets[0]) is { } manager)
         {
             await RunSnapshotCommandAsync(manager, manager.TakeAsync);
         }
     }
 
     /// <summary>
-    /// Goes back to the current snapshot without the Snapshot Manager window.
+    /// Goes back to the current snapshot without the Snapshot Manager window. For a multiple selection, the user confirms one time,
+    /// and each virtual machine goes back to its own current snapshot.
     /// </summary>
     /// <param name="sender">The window.</param>
     /// <param name="e">The command data.</param>
     private async void OnRevertSnapshotExecuted(object sender, ExecutedRoutedEventArgs e)
     {
-        if (CreateSnapshotManager(e.OriginalSource) is not { } manager)
+        IReadOnlyList<VmItemViewModel> targets = TargetVms(e.OriginalSource);
+        if (targets.Count > 1)
+        {
+            await RevertSnapshotsAsync(targets);
+            return;
+        }
+
+        if (targets.Count == 0 || CreateSnapshotManager(targets[0]) is not { } manager)
         {
             return;
         }
@@ -112,13 +142,13 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Makes a snapshot manager view model for the virtual machine of the command (see <see cref="TargetVm"/>).
+    /// Makes a snapshot manager view model for a virtual machine. After a change, the virtual machine list refreshes.
     /// </summary>
-    /// <param name="source">The source element of the command.</param>
-    /// <returns>The view model, or null when there is no connection or no virtual machine.</returns>
-    private SnapshotManagerViewModel? CreateSnapshotManager(object? source)
+    /// <param name="vm">The virtual machine.</param>
+    /// <returns>The view model, or null when the virtual machine has no connection.</returns>
+    private SnapshotManagerViewModel? CreateSnapshotManager(VmItemViewModel vm)
     {
-        if (TargetVm(source) is not { } vm || _viewModel.ConnectionFor(vm) is not { } connection)
+        if (_viewModel.ConnectionFor(vm) is not { } connection)
         {
             return null;
         }
@@ -126,5 +156,143 @@ public partial class MainWindow
         var manager = new SnapshotManagerViewModel(App.GetSnapshotService(connection), vm.Id, vm.Name, new DialogSnapshotPrompts());
         manager.Changed += async (_, _) => await _viewModel.RefreshAsync();
         return manager;
+    }
+
+    /// <summary>
+    /// Asks one time for a name and a description, then takes a snapshot of each selected virtual machine.
+    /// </summary>
+    /// <param name="targets">The selected virtual machines.</param>
+    /// <returns>A task that completes when all snapshots are done.</returns>
+    private async Task TakeSnapshotsAsync(IReadOnlyList<VmItemViewModel> targets)
+    {
+        var dialog = new TakeSnapshotDialog(
+            "Take Snapshot",
+            $"Take a snapshot of each of the {targets.Count} selected virtual machines. All the snapshots get the same name and description.",
+            $"Snapshot {DateTime.Now:yyyy-MM-dd HH.mm}")
+        { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Result is not { } details)
+        {
+            return;
+        }
+
+        await RunSnapshotBatchAsync(targets, "Take Snapshot", "Taking snapshots", new FixedSnapshotPrompts(details), async manager =>
+        {
+            await manager.TakeAsync();
+            return GroupStepOutcome.Completed;
+        });
+    }
+
+    /// <summary>
+    /// Asks the user one time, then takes each selected virtual machine back to its current snapshot.
+    /// A virtual machine without a snapshot does not change.
+    /// </summary>
+    /// <param name="targets">The selected virtual machines.</param>
+    /// <returns>A task that completes when all virtual machines are done.</returns>
+    private async Task RevertSnapshotsAsync(IReadOnlyList<VmItemViewModel> targets)
+    {
+        MessageBoxResult answer = MessageBox.Show(
+            this,
+            $"Revert {targets.Count} virtual machines to their current snapshots? The current state of each virtual machine is lost. "
+                + "A virtual machine that is on is turned off first. A virtual machine without a snapshot does not change.",
+            "Revert to Snapshot",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning,
+            MessageBoxResult.No);
+        if (answer != MessageBoxResult.Yes)
+        {
+            return;
+        }
+
+        await RunSnapshotBatchAsync(targets, "Revert to Snapshot", "Reverting", new FixedSnapshotPrompts(), async manager =>
+        {
+            if (manager.CurrentSnapshot is null)
+            {
+                return GroupStepOutcome.Skipped;
+            }
+
+            await manager.RevertAsync();
+            return GroupStepOutcome.Completed;
+        });
+    }
+
+    /// <summary>
+    /// Runs one snapshot operation on each virtual machine, some at the same time (see <see cref="GroupOperation"/>).
+    /// The status bar shows the progress. At the end, a message shows the errors and the virtual machines that were skipped.
+    /// </summary>
+    /// <param name="targets">The virtual machines.</param>
+    /// <param name="title">The title of the message.</param>
+    /// <param name="verb">The progress text, for example "Taking snapshots".</param>
+    /// <param name="prompts">The answers that the user gave one time for all virtual machines.</param>
+    /// <param name="operation">Runs the operation on the loaded snapshot tree of one virtual machine.</param>
+    /// <returns>A task that completes when all virtual machines are done.</returns>
+    private async Task RunSnapshotBatchAsync(
+        IReadOnlyList<VmItemViewModel> targets,
+        string title,
+        string verb,
+        ISnapshotPrompts prompts,
+        Func<SnapshotManagerViewModel, Task<GroupStepOutcome>> operation)
+    {
+        List<VmItemViewModel> members = targets.Where(vm => _viewModel.ConnectionFor(vm) is not null).ToList();
+        if (members.Count == 0)
+        {
+            return;
+        }
+
+        _viewModel.ActivityText = $"{verb} (0 of {members.Count} done)";
+        try
+        {
+            GroupResult<VmItemViewModel> result = await GroupOperation.RunAsync<VmItemViewModel>(
+                members,
+                async (vm, _) =>
+                {
+                    var manager = new SnapshotManagerViewModel(App.GetSnapshotService(_viewModel.ConnectionFor(vm)!), vm.Id, vm.Name, prompts);
+                    await manager.LoadAsync();
+                    ThrowOnError(manager);
+                    GroupStepOutcome outcome = await operation(manager);
+                    ThrowOnError(manager);
+                    return outcome;
+                },
+                progress: new Progress<int>(done => _viewModel.ActivityText = $"{verb} ({done} of {members.Count} done)"));
+
+            var lines = new List<string>();
+            if (!result.Succeeded)
+            {
+                lines.Add($"These virtual machines gave an error:\n{result.FormatErrors(m => m.Name)}");
+            }
+
+            if (result.Skipped.Count > 0)
+            {
+                lines.Add($"These virtual machines have no snapshot and did not change: {string.Join(", ", result.Skipped.Select(m => m.Name))}.");
+            }
+
+            if (lines.Count > 0)
+            {
+                MessageBox.Show(
+                    this,
+                    string.Join("\n\n", lines),
+                    title,
+                    MessageBoxButton.OK,
+                    result.Succeeded ? MessageBoxImage.Information : MessageBoxImage.Error);
+            }
+        }
+        finally
+        {
+            _viewModel.ActivityText = null;
+            await _viewModel.RefreshAsync(force: true);
+            CommandManager.InvalidateRequerySuggested();
+        }
+    }
+
+    /// <summary>
+    /// Changes the error of a snapshot manager to an exception, so that the group operation records it for its virtual machine.
+    /// </summary>
+    /// <param name="manager">The snapshot manager view model.</param>
+    /// <exception cref="InvalidOperationException">The manager has an error.</exception>
+    private static void ThrowOnError(SnapshotManagerViewModel manager)
+    {
+        if (manager.HasError)
+        {
+            throw new InvalidOperationException(manager.ErrorText);
+        }
     }
 }

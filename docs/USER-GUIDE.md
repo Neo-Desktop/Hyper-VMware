@@ -42,7 +42,8 @@ The main window has these parts:
 | Toolbar | Gives the power buttons, the library button and the refresh button. The power buttons are not available in this version. |
 | Library | Shows each host with its folders and virtual machines in a tree, and a "Tags" node for each host that has tags. A colored dot shows the power state. |
 | Tabs | Shows the Home tab and one tab for each virtual machine that you open. |
-| Status bar | Shows the number of connected hosts, the time of the last update and the number of virtual machines. |
+| Thumbnail bar | Shows a live picture of each powered-on virtual machine. Click a picture to open its tab. View > Thumbnail Bar shows or hides it. See [THUMBNAIL-BAR.md](THUMBNAIL-BAR.md). |
+| Status bar | Shows the number of connected hosts, the time of the last update, the number of selected virtual machines and the number of virtual machines. |
 
 ### 3.1 State colors
 
@@ -264,6 +265,8 @@ Use the toolbar, the VM > Power menu, the Power submenu of the context menu or t
 
 Power Off and Reset do not shut down the guest operating system. Unsaved data in the guest is lost. The application asks you to confirm these commands.
 
+To power on or power off more than one virtual machine, select them with Ctrl+click or Shift+click first. See [MULTI-SELECT.md](MULTI-SELECT.md).
+
 During a state change (for example "Starting" or "Saving"), the commands are not available. The list refreshes after each command.
 
 ### 4.23 Change the preferences and run in the background
@@ -291,26 +294,30 @@ A running virtual machine moves while it runs (live migration). The library of t
 
 For the procedures and the rules, see [TEAMS.md](TEAMS.md).
 
-### 4.26 Rename or delete a virtual machine
+### 4.26 Select more than one virtual machine
+
+In the Home list or in the library, use Ctrl+click to add or remove a virtual machine, and Shift+click to select a range. The power commands, Take Snapshot and Revert to Snapshot then act on all selected virtual machines. For the rules, see [MULTI-SELECT.md](MULTI-SELECT.md).
+
+### 4.27 Rename or delete a virtual machine
 
 - To rename a virtual machine, select it in the library or in the Home list and push F2. You can also use the context menu, VM > Manage > Rename, or the link on its tab.
 - To delete a virtual machine and its disks, turn it off or suspend it, select it and push Delete. You can also use the context menu or VM > Manage > Delete from Disk. You cannot undo this operation. Disks that another virtual machine uses, for example the parent disk of a linked clone, are kept.
 
 Right-click a virtual machine to see all its commands: Power, Snapshot, Capture Screen, Move to Folder, Edit Tags, Rename, Manage (Clone and Delete from Disk), Remote Console Access and Settings. For the details, see [MANAGE-VMS.md](MANAGE-VMS.md).
 
-### 4.27 See the live performance and the IP addresses
+### 4.28 See the live performance and the IP addresses
 
 When a virtual machine is powered on, its summary page shows CPU, memory, disk and network graphs for the last 2 minutes. The Home list also shows small CPU and memory graphs for each powered-on virtual machine. The "Virtual Machine Details" list shows the IP addresses and the operating system that the guest reports. The guest must have the data exchange integration service. For the details, see [PERFORMANCE.md](PERFORMANCE.md).
 
-### 4.28 Save a picture of the guest screen
+### 4.29 Save a picture of the guest screen
 
 Click VM > Capture Screen, or the camera button on the console bar. Then type a file name and click Save. The application writes a PNG file at the display resolution of the guest. For the details, see [PERFORMANCE.md](PERFORMANCE.md).
 
-### 4.29 Map, compact or convert a virtual disk
+### 4.30 Map, compact or convert a virtual disk
 
 Click VM > Manage > Virtual Disk Utilities. You can mount a disk on the host to open its files, compact a disk to make its file smaller, and convert a disk to a different format (VHD or VHDX) or type (dynamically expanding or fixed size). The virtual machine must be off. For the procedures and the limits, see [DISK-UTILITIES.md](DISK-UTILITIES.md).
 
-### 4.30 Change the Hyper-V settings of a host
+### 4.31 Change the Hyper-V settings of a host
 
 1. Click Edit > Hyper-V Settings, or right-click a host node in the library and click Hyper-V Settings.
 2. Select a setting in the list: Virtual Hard Disks, Virtual Machines, NUMA Spanning, Live Migrations, Storage Migrations or Enhanced Session Mode Policy.
@@ -318,11 +325,11 @@ Click VM > Manage > Virtual Disk Utilities. You can mount a disk on the host to 
 
 For each setting, see [HOST-SETTINGS.md](HOST-SETTINGS.md).
 
-### 4.31 Use the dark theme
+### 4.32 Use the dark theme
 
 The application uses the same theme as Windows. To use the dark theme, open the Windows settings, go to Personalization > Colors and select Dark in "Choose your default app mode". The open windows change immediately. For the details, see [THEMES.md](THEMES.md).
 
-### 4.32 Replicate a virtual machine to a second server (Hyper-V Replica)
+### 4.33 Replicate a virtual machine to a second server (Hyper-V Replica)
 
 Click Edit > Replica Server Settings on the server that keeps the copies, and enable it as a Replica server. Then select the virtual machine on the primary server and click VM > Manage > Replication to enable replication. The same dialog does test failover, planned failover, failover and reverse replication. For the procedures, see [REPLICATION.md](REPLICATION.md).
 

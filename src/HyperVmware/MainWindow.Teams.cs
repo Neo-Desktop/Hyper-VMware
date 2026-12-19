@@ -77,42 +77,26 @@ public partial class MainWindow
 
     /// <summary>
     /// Does a power operation on all members of a group, with the rules of <see cref="TeamPower"/>.
-    /// Power Off asks the user first. The status bar shows the progress, and a message shows the errors at the end.
     /// </summary>
     /// <param name="host">The host of the group.</param>
     /// <param name="key">The key of the group, from <see cref="GroupKey"/>.</param>
     /// <param name="group">The group.</param>
     /// <param name="action">The power operation.</param>
     /// <returns>A task that completes when the operation is done on all members.</returns>
-    private async Task RunGroupPowerAsync(HostViewModel host, string key, LibraryGroup group, VmPowerAction action)
+    private Task RunGroupPowerAsync(HostViewModel host, string key, LibraryGroup group, VmPowerAction action)
     {
         IReadOnlyList<TeamPowerStep<VmItemViewModel>> plan = TeamPower.Plan(group.Members, m => m.State, action, group.StartDelay);
-        int runs = plan.Count(s => s.Run);
-        if (runs == 0 || !_groupBusy.Add(key))
-        {
-            return;
-        }
-
-        try
-        {
-            if (VmPowerRules.NeedsConfirmation(action)
-                && MessageBox.Show(
-                    this,
-                    $"Do you want to {VmPowerRules.Verb(action)} {runs} virtual machines in \"{group.Name}\"? The guest operating systems do not shut down, and unsaved data in the guests is lost.",
-                    "Hyper-VMware",
-                    MessageBoxButton.YesNo,
-                    MessageBoxImage.Warning) != MessageBoxResult.Yes)
+        List<VmItemViewModel> runs = plan.Where(s => s.Run).Select(s => s.Member).ToList();
+        return RunPowerBatchAsync(
+            key,
+            group.Name,
+            $" in \"{group.Name}\"",
+            runs,
+            action,
+            async progress =>
             {
-                return;
-            }
-
-            var running = plan.Where(s => s.Run).Select(s => s.Member.Id).Where(_vmBusy.Add).ToList();
-            var service = App.GetPowerService(host.Connection);
-            var progress = new Progress<TeamPowerProgress>(p =>
-                _viewModel.ActivityText = p.Text.Length == 0 ? null : $"{group.Name}: {p.Text}");
-            try
-            {
-                TeamPowerResult<VmItemViewModel> result = await TeamPower.RunAsync(
+                var service = App.GetPowerService(host.Connection);
+                return await TeamPower.RunAsync(
                     plan,
                     action,
                     m => m.Name,
@@ -124,13 +108,59 @@ public partial class MainWindow
                         _ = _viewModel.RefreshAsync(force: true);
                     },
                     progress: progress);
+            });
+    }
 
+    /// <summary>
+    /// Runs a power operation on more than one virtual machine: a group of the library or the multiple selection.
+    /// Power Off and Reset ask the user first. The virtual machines accept no other operation until the end.
+    /// The status bar shows the progress, and a message shows the errors at the end.
+    /// </summary>
+    /// <param name="key">The key of the group, so that the same group does not run two operations at the same time. Null for no key.</param>
+    /// <param name="label">The name in the status bar, for example the folder name.</param>
+    /// <param name="where">The text after "virtual machines" in the messages, for example <c> in "Lab"</c>. Can be empty.</param>
+    /// <param name="runs">The virtual machines that the operation changes.</param>
+    /// <param name="action">The power operation.</param>
+    /// <param name="run">Runs the operation with a progress for the status bar, and gives the result.</param>
+    /// <returns>A task that completes when the operation is done on all virtual machines.</returns>
+    private async Task RunPowerBatchAsync(
+        string? key,
+        string label,
+        string where,
+        IReadOnlyList<VmItemViewModel> runs,
+        VmPowerAction action,
+        Func<IProgress<TeamPowerProgress>, Task<GroupResult<VmItemViewModel>>> run)
+    {
+        if (runs.Count == 0 || (key is not null && !_groupBusy.Add(key)))
+        {
+            return;
+        }
+
+        try
+        {
+            if (VmPowerRules.NeedsConfirmation(action)
+                && MessageBox.Show(
+                    this,
+                    $"Do you want to {VmPowerRules.Verb(action)} {runs.Count} virtual machines{where}? The guest operating systems do not shut down, and unsaved data in the guests is lost.",
+                    "Hyper-VMware",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning) != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            var running = runs.Select(m => m.Id).Where(_vmBusy.Add).ToList();
+            CommandManager.InvalidateRequerySuggested();
+            var progress = new Progress<TeamPowerProgress>(p =>
+                _viewModel.ActivityText = p.Text.Length == 0 ? null : $"{label}: {p.Text}");
+            try
+            {
+                GroupResult<VmItemViewModel> result = await run(progress);
                 if (!result.Succeeded)
                 {
-                    string errors = string.Join("\n", result.Failed.Select(f => $"{f.Member.Name}: {f.Error}"));
                     MessageBox.Show(
                         this,
-                        $"Cannot {VmPowerRules.Verb(action)} all virtual machines in \"{group.Name}\".\n\n{errors}",
+                        $"Cannot {VmPowerRules.Verb(action)} all virtual machines{where}.\n\n{result.FormatErrors(m => m.Name)}",
                         "Hyper-VMware",
                         MessageBoxButton.OK,
                         MessageBoxImage.Error);
@@ -150,7 +180,11 @@ public partial class MainWindow
         }
         finally
         {
-            _groupBusy.Remove(key);
+            if (key is not null)
+            {
+                _groupBusy.Remove(key);
+            }
+
             _viewModel.ActivityText = null;
             await _viewModel.RefreshAsync(force: true);
             CommandManager.InvalidateRequerySuggested();

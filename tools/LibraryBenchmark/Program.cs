@@ -71,6 +71,66 @@ public static class Program
         Measure($"team power plan ({members.Count} members)", () =>
             TeamPower.Plan(members, m => m.StateKind == LibraryStateKind.On ? VmState.Running : VmState.Off, VmPowerAction.PowerOn, TimeSpan.FromSeconds(10)));
         Measure("find folder by path", () => library.FindFolderByPath("Folder 0 / Folder 499"));
+
+        // The multiple selection: Shift+click over all virtual machines, Ctrl+A in the Home list, and the targets of a command.
+        var selection = new VmSelection<Vm>();
+        selection.Select(vms[0]);
+        Measure($"selection, Shift+click range ({vmCount})", () => selection.SelectRange(vms[^1], vms));
+        Measure($"selection, replace all ({vmCount})", () =>
+        {
+            selection.Clear();
+            selection.Replace(vms);
+        });
+        Measure("selection, command targets", () => selection.Resolve(vms[vmCount / 2], null));
+
+        // The thumbnail bar with many running virtual machines: one refresh plan.
+        string[] runningIds = vms.Where(v => v.StateKind == LibraryStateKind.On).Select(v => v.Id).ToArray();
+        var schedule = new ThumbnailSchedule(TimeSpan.Zero, budget: 4);
+        DateTime clock = DateTime.UtcNow;
+        Measure($"thumbnail schedule ({runningIds.Length} running)", () =>
+        {
+            clock = clock.AddSeconds(1);
+            foreach (string id in schedule.Due(runningIds, clock))
+            {
+                schedule.MarkTaken(id, clock);
+            }
+        });
+
+        // A group operation with a synthetic host latency: one member after the other compared to some members in parallel.
+        const int GroupSize = 16;
+        TimeSpan latency = TimeSpan.FromMilliseconds(25);
+        Vm[] group = vms.Take(GroupSize).ToArray();
+        foreach (int parallelism in new[] { 1, 2, 4, 8 })
+        {
+            MeasureAsync($"group operation, {GroupSize} x {latency.TotalMilliseconds} ms, parallel {parallelism}", () =>
+                GroupOperation.RunAsync<Vm>(
+                    group,
+                    async (_, ct) =>
+                    {
+                        await Task.Delay(latency, ct);
+                        return GroupStepOutcome.Completed;
+                    },
+                    parallelism));
+        }
+    }
+
+    /// <summary>
+    /// Runs an asynchronous operation some times and prints the mean time. It has fewer runs than <see cref="Measure"/>,
+    /// because each run waits for the synthetic latency.
+    /// </summary>
+    /// <param name="name">The name to print.</param>
+    /// <param name="action">The operation.</param>
+    private static void MeasureAsync(string name, Func<Task> action)
+    {
+        action().GetAwaiter().GetResult();
+        const int Runs = 5;
+        var watch = Stopwatch.StartNew();
+        for (int i = 0; i < Runs; i++)
+        {
+            action().GetAwaiter().GetResult();
+        }
+
+        Console.WriteLine($"{name,-45} {watch.Elapsed.TotalMilliseconds / Runs,8:0.000} ms");
     }
 
     /// <summary>
