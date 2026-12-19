@@ -72,4 +72,12 @@
     <SolidColorBrush x:Key="GraphGridBrush" Color="#ECEEF1" />
     <!-- A library folder under a dragged item. -->
     <SolidColorBrush x:Key="DropHighlightBrush" Color="#C7E4F6" />
+    <!-- The track of a scroll bar. -->
+    <SolidColorBrush x:Key="ScrollBarTrackBrush" Color="#F0F0F0" />
+    <!-- The thumb and the arrows of a scroll bar. -->
+    <SolidColorBrush x:Key="ScrollBarThumbBrush" Color="#8A8A8A" />
+    <!-- The thumb or an arrow of a scroll bar under the mouse. -->
+    <SolidColorBrush x:Key="ScrollBarThumbHoverBrush" Color="#6E6E6E" />
+    <!-- The thumb of a scroll bar while it is dragged, or an arrow that is pushed. -->
+    <SolidColorBrush x:Key="ScrollBarThumbPressedBrush" Color="#505050" />
 </ResourceDictionary>

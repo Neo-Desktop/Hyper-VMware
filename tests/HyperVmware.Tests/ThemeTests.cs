@@ -88,6 +88,27 @@ public sealed class ThemeTests
     }
 
     /// <summary>
+    /// The thumb and the arrows of a scroll bar can be seen on its track: a contrast of at least 3 to 1, as for other
+    /// parts of a control that are not text.
+    /// </summary>
+    /// <param name="theme">The theme of the palette.</param>
+    [Theory]
+    [InlineData(AppTheme.Light)]
+    [InlineData(AppTheme.Dark)]
+    public void ScrollBarThumbHasEnoughContrast(AppTheme theme)
+    {
+        Dictionary<string, string> palette = Palette(theme);
+        string[] thumbs = { "ScrollBarThumbBrush", "ScrollBarThumbHoverBrush", "ScrollBarThumbPressedBrush" };
+
+        var failures = thumbs
+            .Select(t => (Thumb: t, Ratio: Contrast(palette[t], palette["ScrollBarTrackBrush"])))
+            .Where(p => p.Ratio < 3)
+            .Select(p => $"{p.Thumb} on ScrollBarTrackBrush: {p.Ratio:F2}")
+            .ToList();
+        Assert.True(failures.Count == 0, $"{theme} scroll bar has low contrast: " + string.Join(", ", failures));
+    }
+
+    /// <summary>
     /// The system colors of the dark palette have enough contrast: the standard templates of tree items, data grid cells,
     /// menus and tool tips put the system text color on the system background color.
     /// </summary>
