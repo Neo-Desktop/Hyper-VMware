@@ -41,7 +41,7 @@ public partial class App
         {
             var targets = viewModel.VirtualMachines
                 .Where(v => v.State == VmState.Running && v.Host is { IsConnected: true })
-                .Select(v => new AutoProtectTarget(v.Host!.DisplayName, v.Id, v.Name, GetSnapshotService(v.Host.Connection)))
+                .Select(v => new AutoProtectTarget(v.Host!.DisplayName, v.Id, v.Name, GetSnapshotService(v.Host.Connection), v.IsTemplate))
                 .ToList();
             if (targets.Count == 0)
             {

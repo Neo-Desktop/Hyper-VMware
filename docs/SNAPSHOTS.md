@@ -17,7 +17,7 @@ The Snapshot Manager shows the snapshot tree from left to right:
 |---|---|---|
 | Root | Monitor, gray | The virtual machine before its first snapshot. |
 | Snapshot | Camera, blue | One snapshot. A blue background shows the snapshot that the current state comes from. |
-| AutoProtect snapshot | Clock, blue | One snapshot that AutoProtect took. See 2.7. |
+| AutoProtect snapshot | Clock, blue | One snapshot that AutoProtect took. See 2.10. |
 | You Are Here | Pin, green | The current state of the virtual machine. A green dashed line connects it to its snapshot. |
 
 The first child of a node is in the same row as the node. Each other child starts a new branch in a new row below.
@@ -73,7 +73,26 @@ Hyper-V merges the disk files in the background. The merge can continue after th
 2. Change the name or the description below the tree.
 3. Click Save.
 
-### 2.7 Use AutoProtect
+### 2.7 Clone a snapshot
+
+1. Select the snapshot.
+2. Click Clone. You can also right-click the snapshot and click Clone.
+3. The Clone wizard opens with "An existing snapshot" and this snapshot selected. Complete the wizard. See [CLONE.md](CLONE.md).
+
+### 2.8 Export a snapshot as a new virtual machine
+
+1. Select the snapshot.
+2. Click Export. You can also right-click the snapshot and click Export.
+3. Type the export folder, or click Browse.
+4. Click Export.
+
+The export has the configuration and the disks of the snapshot, as a virtual machine with no snapshots. To make the new virtual machine, click File > Import Virtual Machine and select the export folder. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
+
+### 2.9 Snapshots of a template
+
+When template mode is on, Delete and Delete with Children are not available, and the Snapshot Manager tells why. Linked clones can use the snapshot disks. See [TEMPLATES.md](TEMPLATES.md).
+
+### 2.10 Use AutoProtect
 
 AutoProtect takes a snapshot at an interval while the virtual machine is on. When there are more AutoProtect snapshots than the maximum, AutoProtect deletes the oldest AutoProtect snapshot. AutoProtect does not delete the snapshots that you take.
 
@@ -97,12 +116,12 @@ AutoProtect operates only in these conditions:
 - The virtual machine is on.
 - Hyper-VMware runs on this computer, also in the notification area.
 - The snapshot type on the Snapshots page is not "Disabled".
+- Template mode is off. Linked clones can use the snapshots of a template, so AutoProtect does not take or delete snapshots of a template (2.9).
 
 If an AutoProtect operation fails, the status bar shows the error. AutoProtect tries again after 10 minutes.
 
 ## 3. Limits
 
-- Clones from a snapshot are not available in the Snapshot Manager.
 - Hyper-V does not have AutoProtect. Hyper-VMware keeps the AutoProtect settings on this computer, and takes the snapshots only while it runs. A different computer or Hyper-V Manager does not take AutoProtect snapshots.
 - When the virtual machine has 50 snapshots (the Hyper-V maximum) and no AutoProtect snapshot to delete, AutoProtect does not take a snapshot. Delete a snapshot to start AutoProtect again.
 - Hyper-V automatic checkpoints (one checkpoint at each start) are different from AutoProtect. They show in the tree as usual snapshots.

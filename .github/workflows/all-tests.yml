@@ -39,3 +39,5 @@ jobs:
     uses: ./.github/workflows/autoprotect-tests.yml
   metering:
     uses: ./.github/workflows/metering-tests.yml
+  cli:
+    uses: ./.github/workflows/cli-tests.yml

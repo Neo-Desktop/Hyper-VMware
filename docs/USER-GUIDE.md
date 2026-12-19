@@ -237,7 +237,7 @@ You can share host folders with a virtual machine, drop files on its console or 
 
 - To take a snapshot, select a virtual machine, then click VM > Snapshot > Take Snapshot.
 - To go back to the last snapshot, click VM > Snapshot > Revert to Snapshot.
-- To see the snapshot tree, and to go to, branch, delete or rename snapshots, push Ctrl+M (VM > Snapshot > Snapshot Manager).
+- To see the snapshot tree, and to go to, branch, delete, rename, clone or export snapshots, push Ctrl+M (VM > Snapshot > Snapshot Manager).
 - To take snapshots automatically at an interval, turn on AutoProtect in VM > Settings > Options > AutoProtect.
 - To see the processor, memory, disk and network use over time, click VM > Manage > Resource Metering. See [RESOURCE-METERING.md](RESOURCE-METERING.md).
 
@@ -249,7 +249,7 @@ For the procedures and the limits, see [SNAPSHOTS.md](SNAPSHOTS.md).
 2. Select the clone source (the current state or a snapshot), the clone type (linked or full), the name and the location.
 3. Click Finish.
 
-A linked clone is fast and small, but it needs the source and its snapshot. A full clone is a complete copy. For the procedure, the rules for linked clones and the limits, see [CLONE.md](CLONE.md).
+A linked clone is fast and small, but it needs the source and its snapshot. A full clone is a complete copy. For the procedure, the rules for linked clones and the limits, see [CLONE.md](CLONE.md). To protect the source of linked clones, turn on VM > Manage > Template Mode. See [TEMPLATES.md](TEMPLATES.md).
 
 ### 4.22 Power on, suspend, pause or power off a virtual machine
 
@@ -327,6 +327,10 @@ The application uses the same theme as Windows. To use the dark theme, open the 
 ### 4.32 Replicate a virtual machine to a second server (Hyper-V Replica)
 
 Click Edit > Replica Server Settings on the server that keeps the copies, and enable it as a Replica server. Then select the virtual machine on the primary server and click VM > Manage > Replication to enable replication. The same dialog does test failover, planned failover, failover and reverse replication. For the procedures, see [REPLICATION.md](REPLICATION.md).
+
+### 4.33 Control virtual machines from a script
+
+Use `hvrun.exe`, which is next to `HyperVmware.exe`. It has the commands of VMware vmrun. For example, `hvrun start "Ubuntu Server"` powers on a virtual machine, and `hvrun snapshot "Ubuntu Server" "Before upgrade"` takes a snapshot. For all commands, see [HVRUN.md](HVRUN.md).
 
 ## 5. Troubleshooting
 

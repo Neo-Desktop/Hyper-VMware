@@ -14,6 +14,7 @@ This document gives the design of the snapshot function and of AutoProtect. For 
 | `Services/Snapshots/DemoSnapshotService` | Keeps sample checkpoints in memory and changes them as Hyper-V does. The application uses it with `--demo`. |
 | `ViewModels/Snapshots/SnapshotManagerViewModel` | The tree, the selection, the details and the commands. The main window also uses it without a window for the VM > Snapshot menu. |
 | `ViewModels/Snapshots/ISnapshotPrompts` | The questions to the user. `Views/Snapshots/DialogSnapshotPrompts` shows WPF dialogs. The unit tests give fixed answers. |
+| `ViewModels/Snapshots/ISnapshotTransfers` | Clone and Export of one snapshot. `MainWindow.Snapshots.cs` opens the Clone wizard and the Export dialog on top of the Snapshot Manager. The snapshot goes as a `VmSnapshotInfo` with the WMI InstanceID ("Microsoft:&lt;GUID&gt;"), because the clone and export services use that ID. |
 | `Views/Snapshots/SnapshotManagerWindow` | The window. The tree is a `ListBox` on a `Canvas`, with the lines in an `ItemsControl` below it. |
 | `Models/Snapshots/AutoProtect` | `AutoProtectSettings`, and `AutoProtectRules`: the marker, the names, the validation and the plan for one virtual machine. It has no WPF or WMI code. |
 | `Services/Snapshots/AutoProtectScheduler` | Does the AutoProtect work that is due for the running virtual machines, one virtual machine at a time. |
@@ -88,6 +89,7 @@ The plan reads the list one time and sorts only the AutoProtect snapshots: O(n +
 
 - The scheduler keeps the next due time of each virtual machine in memory. A tick reads the snapshot list of a virtual machine only when a snapshot can be due, or when the settings changed. With the daily interval, the host gets one query each day for each virtual machine.
 - The scheduler takes the snapshot first and then deletes the old snapshots, so that a failed take does not remove a snapshot.
+- The scheduler does not operate for a virtual machine in template mode (`AutoProtectTarget.IsTemplate`). A delete merges a snapshot disk into its child, and a linked clone can use that disk.
 - The virtual machines run one after the other. A tick that starts while the last tick runs does nothing.
 - After an error, the scheduler waits 10 minutes before it tries the same virtual machine again. The status bar shows the error until a tick has no error.
 - After a new snapshot or a delete, the virtual machine list refreshes.

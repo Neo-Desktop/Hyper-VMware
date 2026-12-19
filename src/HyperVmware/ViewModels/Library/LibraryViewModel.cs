@@ -177,7 +177,7 @@ public sealed class LibraryViewModel : ObservableObject
     {
         foreach (VmItemViewModel vm in _vms)
         {
-            vm.SetLibraryInfo(_library.GetTags(vm.Id), _library.GetFolderPath(_library.GetFolderId(vm.Id)));
+            vm.SetLibraryInfo(_library.GetTags(vm.Id), _library.GetFolderPath(_library.GetFolderId(vm.Id)), _library.IsTemplate(vm.Id));
         }
 
         LibraryLayout<VmItemViewModel> layout = LibraryLayout<VmItemViewModel>.Build(_library, _vms, _query);

@@ -45,6 +45,18 @@ public sealed class AutoProtectSchedulerTests
         Assert.Equal(0, _service.Reads);
     }
 
+    /// <summary>For a template, the scheduler does not read the host, take or delete, also when AutoProtect is on.</summary>
+    [Fact]
+    public async Task TemplateDoesNothing()
+    {
+        Enable();
+        var template = new[] { new AutoProtectTarget(Host, VmId, "Web", _service, IsTemplate: true) };
+        Assert.Empty(await _scheduler.RunDueAsync(template, TestContext.Current.CancellationToken));
+        Assert.Equal(0, _service.Reads);
+        Assert.Empty(_service.Snapshots);
+        Assert.Null(_scheduler.NextDue(Host, VmId));
+    }
+
     /// <summary>The first tick takes a snapshot. The next ticks in the interval do not read the host again.</summary>
     [Fact]
     public async Task TakesAtOnceThenWaitsWithoutQueries()

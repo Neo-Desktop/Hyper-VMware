@@ -1,5 +1,6 @@
 using System.Windows;
 using HyperVmware.Library;
+using HyperVmware.Manage;
 using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.Library;
 using HyperVmware.Views;
@@ -45,6 +46,11 @@ public partial class MainWindow
     /// <param name="preferredHost">The destination host to select first, or null.</param>
     private void ShowMigrateDialog(VmItemViewModel vm, HostViewModel? preferredHost)
     {
+        if (IsBlockedByTemplate(vm, TemplateGuardedOperation.Migrate, "Migrate"))
+        {
+            return;
+        }
+
         if (vm.Host is not { IsConnected: true } source)
         {
             MessageBox.Show(this, "Connect to the host of the virtual machine first.", "Migrate", MessageBoxButton.OK, MessageBoxImage.Information);

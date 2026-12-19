@@ -68,9 +68,10 @@ public sealed partial class VmLibrary
         {
             string? folderId = entry.FolderId is not null && _folders.ContainsKey(entry.FolderId) ? entry.FolderId : null;
             IReadOnlyList<string> tags = LibraryTags.Normalize(entry.Tags ?? Enumerable.Empty<string>());
-            if (folderId is not null || tags.Count > 0)
+            var clean = new LibraryEntry { FolderId = folderId, Tags = tags.ToList(), IsTemplate = entry.IsTemplate };
+            if (!clean.IsEmpty)
             {
-                _entries[vmId] = new LibraryEntry { FolderId = folderId, Tags = tags.ToList() };
+                _entries[vmId] = clean;
             }
         }
     }
@@ -313,6 +314,35 @@ public sealed partial class VmLibrary
     }
 
     /// <summary>
+    /// Tells if template mode is on for a virtual machine.
+    /// </summary>
+    /// <param name="vmId">The virtual machine GUID.</param>
+    /// <returns>True when the virtual machine is a template.</returns>
+    public bool IsTemplate(string vmId)
+    {
+        return _entries.TryGetValue(vmId, out LibraryEntry? entry) && entry.IsTemplate;
+    }
+
+    /// <summary>
+    /// Turns template mode on or off for a virtual machine.
+    /// </summary>
+    /// <param name="vmId">The virtual machine GUID.</param>
+    /// <param name="isTemplate">True to turn template mode on.</param>
+    /// <returns>True when the value changed.</returns>
+    public bool SetTemplate(string vmId, bool isTemplate)
+    {
+        if (IsTemplate(vmId) == isTemplate)
+        {
+            return false;
+        }
+
+        Entry(vmId).IsTemplate = isTemplate;
+        RemoveEmptyEntries();
+        OnChanged();
+        return true;
+    }
+
+    /// <summary>
     /// Gives the path of a folder, for example "Lab / Web". The method keeps the paths in a cache until the next change.
     /// </summary>
     /// <param name="folderId">The folder identifier.</param>
@@ -371,7 +401,7 @@ public sealed partial class VmLibrary
 
         foreach ((string vmId, LibraryEntry entry) in _entries)
         {
-            data.VirtualMachines[vmId] = new LibraryEntry { FolderId = entry.FolderId, Tags = entry.Tags.ToList() };
+            data.VirtualMachines[vmId] = entry.Clone();
         }
 
         return data;
@@ -469,11 +499,11 @@ public sealed partial class VmLibrary
     }
 
     /// <summary>
-    /// Removes each entry that has no folder and no tags, so that the stored data stays small.
+    /// Removes each entry that has no data, so that the stored data stays small.
     /// </summary>
     private void RemoveEmptyEntries()
     {
-        foreach (string vmId in _entries.Where(e => e.Value.FolderId is null && e.Value.Tags.Count == 0).Select(e => e.Key).ToList())
+        foreach (string vmId in _entries.Where(e => e.Value.IsEmpty).Select(e => e.Key).ToList())
         {
             _entries.Remove(vmId);
         }

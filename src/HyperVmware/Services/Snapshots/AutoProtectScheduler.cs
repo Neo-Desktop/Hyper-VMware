@@ -9,7 +9,10 @@ namespace HyperVmware.Services.Snapshots;
 /// <param name="VmId">The virtual machine GUID.</param>
 /// <param name="VmName">The display name, for the messages.</param>
 /// <param name="Snapshots">The snapshot service of the host.</param>
-public sealed record AutoProtectTarget(string Host, string VmId, string VmName, ISnapshotService Snapshots);
+/// <param name="IsTemplate">
+/// True when template mode is on. Linked clones can use the snapshot disks of a template, so AutoProtect does not operate.
+/// </param>
+public sealed record AutoProtectTarget(string Host, string VmId, string VmName, ISnapshotService Snapshots, bool IsTemplate = false);
 
 /// <summary>
 /// The result of AutoProtect for one virtual machine.
@@ -110,6 +113,13 @@ public sealed class AutoProtectScheduler
     private async Task<AutoProtectResult?> RunOneAsync(AutoProtectTarget target, CancellationToken cancellationToken)
     {
         string key = Key(target.Host, target.VmId);
+        if (target.IsTemplate)
+        {
+            // A delete merges a snapshot disk that a linked clone can use, so AutoProtect stops for a template.
+            _due.Remove(key);
+            return null;
+        }
+
         AutoProtectSettings settings = _store.Load(target.Host, target.VmId);
         if (!settings.Enabled)
         {

@@ -23,6 +23,7 @@
         <CommandBinding Command="{x:Static local:MainWindow.PowerCommand}" Executed="OnPowerCommandExecuted" CanExecute="OnPowerCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.RenameVmCommand}" Executed="OnRenameVmExecuted" CanExecute="OnManageCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.DeleteVmCommand}" Executed="OnDeleteVmExecuted" CanExecute="OnManageCommandCanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.TemplateModeCommand}" Executed="OnTemplateModeExecuted" CanExecute="OnManageCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.CaptureScreenCommand}" Executed="OnCaptureScreenExecuted" CanExecute="OnCaptureScreenCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.TypeClipboardTextCommand}" Executed="OnTypeClipboardTextExecuted" CanExecute="OnTypeClipboardTextCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.SendKeyCommand}" Executed="OnSendKeyExecuted" CanExecute="OnSendKeyCanExecute" />
@@ -51,6 +52,9 @@
                                Visibility="{Binding IsProtected, Converter={StaticResource BoolToVisibility}}" />
                 </Grid>
                 <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
+                <TextBlock Text=" (template)" VerticalAlignment="Center" Foreground="{DynamicResource SubtleTextBrush}"
+                           ToolTip="Template mode is on. The disks are protected for linked clones."
+                           Visibility="{Binding IsTemplate, Converter={StaticResource BoolToVisibility}}" />
             </StackPanel>
         </DataTemplate>
 
@@ -86,6 +90,7 @@
             <Separator />
             <MenuItem Header="M_anage">
                 <MenuItem Header="_Clone..." Click="OnCloneClick" />
+                <MenuItem Header="_Template Mode..." Command="{x:Static local:MainWindow.TemplateModeCommand}" />
                 <MenuItem Header="M_igrate..." Click="OnMigrateClick" />
                 <MenuItem Header="_Delete from Disk..." Command="{x:Static local:MainWindow.DeleteVmCommand}" InputGestureText="Del" />
                 <MenuItem Header="Resource _Metering..." Click="OnResourceMeteringClick" />
@@ -663,6 +668,7 @@
                                     <RowDefinition />
                                     <RowDefinition />
                                     <RowDefinition />
+                                    <RowDefinition />
                                 </Grid.RowDefinitions>
                                 <TextBlock Grid.Row="0" Text="State:" Style="{StaticResource DetailLabel}" />
                                 <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding StateText}" Style="{StaticResource DetailValue}" />
@@ -693,6 +699,8 @@
                                 <TextBlock Grid.Row="11" Grid.Column="1" Text="{Binding Performance.GuestOperatingSystemText}" Style="{StaticResource DetailValue}" />
                                 <TextBlock Grid.Row="12" Text="Replication:" Style="{StaticResource DetailLabel}" />
                                 <TextBlock Grid.Row="12" Grid.Column="1" Text="{Binding ReplicationText}" Style="{StaticResource DetailValue}" TextWrapping="Wrap" />
+                                <TextBlock Grid.Row="13" Text="Template mode:" Style="{StaticResource DetailLabel}" />
+                                <TextBlock Grid.Row="13" Grid.Column="1" Text="{Binding TemplateText}" Style="{StaticResource DetailValue}" TextWrapping="Wrap" />
                             </Grid>
                         </Border>
                     </StackPanel>
@@ -783,6 +791,7 @@
                 <MenuItem Header="Capture Scree_n..." Command="{x:Static local:MainWindow.CaptureScreenCommand}" />
                 <MenuItem Header="_Manage">
                     <MenuItem Header="_Clone..." Click="OnCloneClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
+                    <MenuItem Header="_Template Mode..." Command="{x:Static local:MainWindow.TemplateModeCommand}" />
                     <MenuItem Header="M_igrate..." Click="OnMigrateClick" IsEnabled="{Binding SelectedVm, Converter={StaticResource NotNull}}" />
                     <MenuItem Header="Re_name..." Command="{x:Static local:MainWindow.RenameVmCommand}" InputGestureText="F2" />
                     <MenuItem Header="_Delete from Disk..." Command="{x:Static local:MainWindow.DeleteVmCommand}" InputGestureText="Del" />

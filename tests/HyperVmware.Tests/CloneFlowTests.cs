@@ -140,6 +140,32 @@ public class CloneFlowTests
     }
 
     /// <summary>
+    /// Makes sure that the snapshot of the snapshot manager is selected when the list is ready: by ID, or by name for
+    /// the sample services, which use different IDs.
+    /// </summary>
+    /// <param name="id">The ID of the given snapshot.</param>
+    /// <param name="name">The name of the given snapshot.</param>
+    /// <param name="expectedId">The ID of the selected snapshot.</param>
+    /// <returns>A task that completes when the test is done.</returns>
+    [Theory]
+    [InlineData("Microsoft:demo-2", "Other name", "Microsoft:demo-2")]
+    [InlineData("Microsoft:unknown", "Test branch", "Microsoft:demo-4")]
+    public async Task Wizard_SelectsInitialSnapshot(string id, string name, string expectedId)
+    {
+        var wizard = new CloneWizardViewModel(
+            new DemoVmCloneService(TimeSpan.Zero),
+            new VmItemViewModel(new VirtualMachine { Id = VmId, Name = "Web01", State = VmState.Off }))
+        {
+            InitialSnapshot = new VmSnapshotInfo(id, name, DateTime.Now, null),
+        };
+
+        await wizard.LoadSnapshotsAsync();
+
+        Assert.True(wizard.FromSnapshot);
+        Assert.Equal(expectedId, wizard.Options.SnapshotId);
+    }
+
+    /// <summary>
     /// Makes sure that the user cannot leave the source page with "An existing snapshot" and no snapshot.
     /// </summary>
     [Fact]

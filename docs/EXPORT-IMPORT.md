@@ -30,6 +30,10 @@ The dialog shows the progress. To stop the export, click Stop. When the export i
 
 The export folder has the subfolders `Virtual Machines`, `Virtual Hard Disks` and (with snapshots) `Snapshots`. This is the same structure as an export from Hyper-V Manager.
 
+### 2.1 Export one snapshot
+
+To export one snapshot as a new virtual machine, select the snapshot in the Snapshot Manager (Ctrl+M) and click Export. The dialog does not show "Include snapshots" or the capture state, because the export has only the snapshot. The exported virtual machine has the configuration and the disks of the snapshot, and no snapshots. Import it as usual.
+
 ## 3. Import a virtual machine
 
 1. Click File > Import Virtual Machine. You can also click the "Import a Virtual Machine" tile on the Home tab.
@@ -95,6 +99,7 @@ All methods are on `Msvm_VirtualSystemManagementService` unless the table gives 
 | Step | WMI call |
 |---|---|
 | Export | `ExportSystemDefinition` with a `Msvm_VirtualSystemExportSettingData` (from the association `Msvm_SystemExportSettingData`). The service sets `CopySnapshotConfiguration`, `CopyVmStorage`, `CopyVmRuntimeInformation`, `CreateVmExportSubdirectory` and, when the host has it, `CaptureLiveState`. |
+| Export one snapshot | The same call with `CopySnapshotConfiguration` 2 (`SnapshotExportMode.OneSnapshot`) and `SnapshotVirtualSystem` = the path of the snapshot `Msvm_VirtualSystemSettingData`. `WmiHostSession.GetSnapshot` finds the snapshot. The clone service uses the same method. |
 | Find the configuration file | `CIM_DataFile` query in `root\cimv2` for `.vmcx` (then `.xml`) files in `Virtual Machines`. |
 | Read the configuration | `ImportSystemDefinition` makes a `Msvm_PlannedComputerSystem`. |
 | Change the folders (Copy, Restore) | `ModifySystemSettings`: `ConfigurationDataRoot`, `SnapshotDataRoot`, `SwapFileDataRoot`. |
@@ -118,3 +123,4 @@ The host does all file work. Thus, the function works for a remote host and does
 5. Import an export with "Register in place".
 6. Import an export with Copy when its virtual switch is missing. Make sure that the error shows and that no planned virtual machine stays (`Get-VM` does not show it).
 7. Do steps 1 and 3 on a remote host.
+8. In the Snapshot Manager, export a snapshot that is not the current snapshot. Make sure that the export has no `Snapshots` subfolder. Import it with Copy, and make sure that the new virtual machine has the disk contents of the snapshot.

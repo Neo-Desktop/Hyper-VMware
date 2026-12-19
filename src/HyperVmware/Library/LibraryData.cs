@@ -22,7 +22,7 @@ public sealed class LibraryFolder
 }
 
 /// <summary>
-/// The library data of one virtual machine: its folder and its tags.
+/// The library data of one virtual machine: its folder, its tags and its template mode.
 /// </summary>
 public sealed class LibraryEntry
 {
@@ -31,6 +31,21 @@ public sealed class LibraryEntry
 
     /// <summary>The tags of the virtual machine, in sort order. Each tag is unique when case is ignored.</summary>
     public List<string> Tags { get; set; } = new();
+
+    /// <summary>
+    /// True when template mode is on. A template is the parent of linked clones. The application then blocks
+    /// the operations that change or remove the disks that the clones use. See <c>Manage/VmTemplateRules</c>.
+    /// </summary>
+    public bool IsTemplate { get; set; }
+
+    /// <summary>True when the entry has no data, so that the library does not need to keep it.</summary>
+    internal bool IsEmpty => FolderId is null && Tags.Count == 0 && !IsTemplate;
+
+    /// <summary>
+    /// Copies the entry.
+    /// </summary>
+    /// <returns>A new entry with the same values. Changes to it do not change this entry.</returns>
+    internal LibraryEntry Clone() => new() { FolderId = FolderId, Tags = Tags.ToList(), IsTemplate = IsTemplate };
 }
 
 /// <summary>
