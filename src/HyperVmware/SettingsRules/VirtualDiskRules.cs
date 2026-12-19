@@ -32,10 +32,11 @@ public static class VirtualDiskRules
 
     /// <summary>The file dialog filter for the virtual disk files that a hard disk can use.</summary>
     public const string BrowseFilter =
-        "Virtual hard disks (*.vhdx;*.vhd;*.vhds)|*.vhdx;*.vhd;*.vhds|VHD Set files (*.vhds)|*.vhds|All files (*.*)|*.*";
+        "Virtual hard disks (*.vhdx;*.vhd;*.vhds;*.avhdx;*.avhd)|*.vhdx;*.vhd;*.vhds;*.avhdx;*.avhd|VHD Set files (*.vhds)|*.vhds|All files (*.*)|*.*";
 
     /// <summary>
     /// Gives the format of a virtual disk file from its file name extension. The method does not read the file.
+    /// A checkpoint disk (.avhd or .avhdx) has the format of its parent. A dot in a folder name is not an extension.
     /// </summary>
     /// <param name="path">The file path.</param>
     /// <returns>The format, or <see cref="VirtualDiskFormat.Unknown"/> for another extension.</returns>
@@ -43,23 +44,35 @@ public static class VirtualDiskRules
     {
         ReadOnlySpan<char> text = (path ?? string.Empty).AsSpan().TrimEnd();
         int dot = text.LastIndexOf('.');
-        if (dot < 0)
+        if (dot < 0 || dot < text.LastIndexOfAny('\\', '/'))
         {
             return VirtualDiskFormat.Unknown;
         }
 
         ReadOnlySpan<char> extension = text[(dot + 1)..];
-        if (extension.Equals("vhdx", StringComparison.OrdinalIgnoreCase))
+        if (extension.Equals("vhdx", StringComparison.OrdinalIgnoreCase) || extension.Equals("avhdx", StringComparison.OrdinalIgnoreCase))
         {
             return VirtualDiskFormat.Vhdx;
         }
 
-        if (extension.Equals("vhd", StringComparison.OrdinalIgnoreCase))
+        if (extension.Equals("vhd", StringComparison.OrdinalIgnoreCase) || extension.Equals("avhd", StringComparison.OrdinalIgnoreCase))
         {
             return VirtualDiskFormat.Vhd;
         }
 
         return extension.Equals("vhds", StringComparison.OrdinalIgnoreCase) ? VirtualDiskFormat.VhdSet : VirtualDiskFormat.Unknown;
+    }
+
+    /// <summary>
+    /// Tells if a path is a checkpoint disk (.avhd or .avhdx): a differencing disk that Hyper-V makes for a checkpoint.
+    /// A drive can use a checkpoint disk, but a new disk file must not have its extension.
+    /// </summary>
+    /// <param name="path">The file path.</param>
+    /// <returns>True for the .avhd and .avhdx extensions.</returns>
+    public static bool IsCheckpointDisk(string? path)
+    {
+        ReadOnlySpan<char> text = (path ?? string.Empty).AsSpan().TrimEnd();
+        return text.EndsWith(".avhdx", StringComparison.OrdinalIgnoreCase) || text.EndsWith(".avhd", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>
@@ -73,17 +86,22 @@ public static class VirtualDiskRules
     /// Checks the file path of a hard disk and the shared disk value.
     /// A shared disk (SCSI persistent reservations) must be on a SCSI controller and must use a VHDX or VHD Set file.
     /// A VHD Set file must be on a SCSI controller.
+    /// A new path must have a virtual disk extension (.vhdx, .vhd, .vhds, .avhdx or .avhd).
+    /// The path that the drive already uses is always accepted, because Hyper-V reads the format from the file:
+    /// a virtual machine that was imported in place can use a disk file with a different extension, or with no extension.
     /// </summary>
     /// <param name="path">The file path. Empty when the drive has no file.</param>
     /// <param name="shared">True when the disk is shared.</param>
     /// <param name="onScsi">True when the drive is on a SCSI controller.</param>
+    /// <param name="currentPath">The path that the drive uses on the host now. Null or empty for a new drive.</param>
     /// <returns>Null when correct, or else the error text.</returns>
-    public static string? ValidateDisk(string path, bool shared, bool onScsi)
+    public static string? ValidateDisk(string path, bool shared, bool onScsi, string? currentPath = null)
     {
         VirtualDiskFormat format = FormatOf(path);
-        if (path.Length > 0 && format == VirtualDiskFormat.Unknown)
+        bool unchanged = path.Length > 0 && string.Equals(path, currentPath?.Trim(), StringComparison.OrdinalIgnoreCase);
+        if (path.Length > 0 && format == VirtualDiskFormat.Unknown && !unchanged)
         {
-            return "The virtual disk file must have the extension .vhdx, .vhd or .vhds.";
+            return "The virtual disk file must have the extension .vhdx, .vhd, .vhds, .avhdx or .avhd.";
         }
 
         if (format == VirtualDiskFormat.VhdSet && !onScsi)

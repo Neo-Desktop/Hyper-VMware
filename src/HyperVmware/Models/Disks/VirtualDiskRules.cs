@@ -33,17 +33,7 @@ public static class VirtualDiskRules
     /// </summary>
     /// <param name="path">The file path.</param>
     /// <returns>The format, or <see cref="VirtualDiskFormat.Unknown"/> for a different extension.</returns>
-    public static VirtualDiskFormat FormatOf(string? path)
-    {
-        string extension = ExtensionOf(path ?? string.Empty).ToLowerInvariant();
-        return extension switch
-        {
-            ".vhd" or ".avhd" => VirtualDiskFormat.Vhd,
-            ".vhdx" or ".avhdx" => VirtualDiskFormat.Vhdx,
-            ".vhds" => VirtualDiskFormat.VhdSet,
-            _ => VirtualDiskFormat.Unknown,
-        };
-    }
+    public static VirtualDiskFormat FormatOf(string? path) => (VirtualDiskFormat)(ushort)SettingsRules.VirtualDiskRules.FormatOf(path);
 
     /// <summary>
     /// Gives the name of a format for the dialog, for example "VHDX".

@@ -445,7 +445,12 @@ public sealed class HardDiskPageViewModel : DrivePageViewModel
             return CreateNew ? "Type the path of the new virtual disk file." : "Select a virtual disk file.";
         }
 
-        if (VirtualDiskRules.ValidateDisk(path, SharedDisk, IsOnScsi) is { } disk)
+        if (CreateNew && VirtualDiskRules.IsCheckpointDisk(path))
+        {
+            return "A new virtual disk file must have the extension .vhdx, .vhd or .vhds. The .avhdx and .avhd extensions are for checkpoint disks.";
+        }
+
+        if (VirtualDiskRules.ValidateDisk(path, SharedDisk, IsOnScsi, IsNew ? null : Drive.MediaPath) is { } disk)
         {
             return disk;
         }
