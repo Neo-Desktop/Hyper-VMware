@@ -19,7 +19,7 @@
     <Window.CommandBindings>
         <CommandBinding Command="{x:Static local:MainWindow.TakeSnapshotCommand}" Executed="OnTakeSnapshotExecuted" CanExecute="OnSnapshotCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.RevertSnapshotCommand}" Executed="OnRevertSnapshotExecuted" CanExecute="OnSnapshotCommandCanExecute" />
-        <CommandBinding Command="{x:Static local:MainWindow.SnapshotManagerCommand}" Executed="OnSnapshotManagerExecuted" CanExecute="OnSnapshotCommandCanExecute" />
+        <CommandBinding Command="{x:Static local:MainWindow.SnapshotManagerCommand}" Executed="OnSnapshotManagerExecuted" CanExecute="OnSnapshotManagerCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.PowerCommand}" Executed="OnPowerCommandExecuted" CanExecute="OnPowerCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.RenameVmCommand}" Executed="OnRenameVmExecuted" CanExecute="OnManageCommandCanExecute" />
         <CommandBinding Command="{x:Static local:MainWindow.DeleteVmCommand}" Executed="OnDeleteVmExecuted" CanExecute="OnManageCommandCanExecute" />
@@ -153,8 +153,18 @@
                 </DataTrigger>
             </Style.Triggers>
         </Style>
+        <!-- A virtual machine of a multiple selection (Ctrl+click or Shift+click) has the selection color. -->
         <Style x:Key="LibraryVmItemStyle" TargetType="TreeViewItem">
             <Setter Property="ContextMenu" Value="{StaticResource VmContextMenu}" />
+            <Style.Triggers>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsMultiSelected}" Value="True" />
+                        <Condition Binding="{Binding DataContext.HasMultipleSelection, RelativeSource={RelativeSource AncestorType=TreeView}}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter Property="Background" Value="{DynamicResource ItemSelectedBrush}" />
+                </MultiDataTrigger>
+            </Style.Triggers>
         </Style>
         <views:LibraryItemStyleSelector x:Key="LibraryItemStyles"
                                         NodeStyle="{StaticResource LibraryNodeItemStyle}"
@@ -228,14 +238,15 @@
                 <DockPanel Grid.Row="1" Margin="28,14,28,6">
                     <TextBlock DockPanel.Dock="Left" Text="Virtual Machines" Style="{StaticResource SectionHeader}" Margin="0" FontSize="15" />
                     <TextBlock DockPanel.Dock="Left" Text="{Binding SummaryText}" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Bottom" Margin="12,0,0,1" />
-                    <TextBlock Text="Double-click a virtual machine to open it." Foreground="{DynamicResource SubtleTextBrush}"
+                    <TextBlock Text="Double-click a virtual machine to open it. Use Ctrl+click or Shift+click to select more than one." Foreground="{DynamicResource SubtleTextBrush}"
                                HorizontalAlignment="Right" VerticalAlignment="Bottom" />
                 </DockPanel>
 
                 <!-- The virtual machine list. -->
                 <ListView Grid.Row="2" Margin="28,0,28,24" ItemsSource="{Binding VirtualMachines}"
                           SelectedItem="{Binding SelectedVm}" BorderBrush="{DynamicResource BorderBrush}"
-                          SelectionMode="Single" SizeChanged="OnVmListSizeChanged"
+                          SelectionMode="Extended" SizeChanged="OnVmListSizeChanged"
+                          SelectionChanged="OnVmListSelectionChanged" Loaded="OnVmListLoaded" Unloaded="OnVmListUnloaded"
                           PreviewMouseLeftButtonDown="OnDragSourceMouseDown" PreviewMouseMove="OnDragSourceMouseMove">
                     <ListView.ItemContainerStyle>
                         <Style TargetType="ListViewItem" BasedOn="{StaticResource {x:Type ListViewItem}}">
@@ -729,6 +740,8 @@
             </MenuItem>
             <MenuItem Header="_View">
                 <MenuItem Header="_Library" IsCheckable="True" IsChecked="{Binding IsLibraryVisible}" InputGestureText="F9" />
+                <MenuItem Header="_Thumbnail Bar" IsCheckable="True" IsChecked="{Binding ThumbnailBar.IsEnabled}"
+                          ToolTip="Show a live picture of each powered-on virtual machine at the bottom of the window. Click a picture to open its tab." />
                 <MenuItem Header="_Home" Command="{Binding GoHomeCommand}" />
                 <Separator />
                 <MenuItem Header="_Refresh" Command="{Binding RefreshCommand}" InputGestureText="F5" />
@@ -856,6 +869,10 @@
             <StatusBarItem Visibility="{Binding Sharing.TransferText, Converter={StaticResource NullToCollapsed}}">
                 <TextBlock Text="{Binding Sharing.TransferText}" TextTrimming="CharacterEllipsis" views:TrimmedTextToolTip.IsEnabled="True" />
             </StatusBarItem>
+            <Separator Visibility="{Binding SelectionText, Converter={StaticResource NullToCollapsed}}" />
+            <StatusBarItem Visibility="{Binding SelectionText, Converter={StaticResource NullToCollapsed}}">
+                <TextBlock Text="{Binding SelectionText}" />
+            </StatusBarItem>
             <Separator Visibility="{Binding ActivityText, Converter={StaticResource NullToCollapsed}}" />
             <StatusBarItem Visibility="{Binding ActivityText, Converter={StaticResource NullToCollapsed}}">
                 <TextBlock Text="{Binding ActivityText}" TextTrimming="CharacterEllipsis" views:TrimmedTextToolTip.IsEnabled="True" />
@@ -864,6 +881,51 @@
                 <TextBlock Text="{Binding SummaryText}" Foreground="{DynamicResource SubtleTextBrush}" />
             </StatusBarItem>
         </StatusBar>
+
+        <!--
+            Thumbnail bar: a live picture of each powered-on virtual machine, as in VMware Workstation (View > Thumbnail Bar).
+            The picture of the open tab is selected. A click on a picture opens its tab. MainWindow.ThumbnailBar.cs gets the pictures.
+        -->
+        <Border DockPanel.Dock="Bottom" Background="{DynamicResource FrameBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+                Visibility="{Binding ThumbnailBar.IsShown, Converter={StaticResource BoolToVisibility}}">
+            <ListBox ItemsSource="{Binding ThumbnailBar.Items}" SelectedItem="{Binding ThumbnailBar.Selected}"
+                     Background="Transparent" BorderThickness="0" Padding="4,3"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto" ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                     AutomationProperties.Name="Powered-on virtual machines">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemContainerStyle>
+                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource ListItemBase}">
+                        <Setter Property="Padding" Value="4,3" />
+                        <Setter Property="Margin" Value="0,0,4,0" />
+                        <Setter Property="ContextMenu" Value="{StaticResource VmContextMenu}" />
+                        <Setter Property="ToolTip" Value="{Binding StateText}" />
+                    </Style>
+                </ListBox.ItemContainerStyle>
+                <ListBox.ItemTemplate>
+                    <DataTemplate DataType="{x:Type vm:VmItemViewModel}">
+                        <StackPanel Width="128">
+                            <Border Height="96" Background="{DynamicResource ConsoleBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
+                                <Grid>
+                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7F4;" FontSize="28" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                               Foreground="{DynamicResource SubtleTextBrush}" />
+                                    <!-- The picture covers the icon when the host gives one. -->
+                                    <Image Source="{Binding LiveThumbnail}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" />
+                                </Grid>
+                            </Border>
+                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0" HorizontalAlignment="Center">
+                                <Ellipse Width="7" Height="7" Margin="0,0,5,0" VerticalAlignment="Center"
+                                         Fill="{Binding State, Converter={StaticResource StateToBrush}}" />
+                                <TextBlock Text="{Binding Name}" MaxWidth="114" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Border>
 
         <!-- Error banner. -->
         <Border DockPanel.Dock="Top" Background="{DynamicResource ErrorBackBrush}" BorderBrush="{DynamicResource ErrorBrush}" BorderThickness="0,0,0,1"
@@ -949,7 +1011,7 @@
                     <TreeView x:Name="LibraryTree" BorderThickness="0" Padding="2,4" ItemsSource="{Binding Library.Roots}"
                               ItemContainerStyleSelector="{StaticResource LibraryItemStyles}"
                               SelectedItemChanged="OnLibrarySelectionChanged" KeyDown="OnLibraryTreeKeyDown" AllowDrop="True"
-                              PreviewMouseLeftButtonDown="OnDragSourceMouseDown" PreviewMouseMove="OnDragSourceMouseMove"
+                              PreviewMouseLeftButtonDown="OnLibraryTreeMouseDown" PreviewMouseMove="OnDragSourceMouseMove"
                               DragOver="OnLibraryDragOver" DragLeave="OnLibraryDragLeave" Drop="OnLibraryDrop">
                         <TreeView.Resources>
                             <!-- Host, folder and tag nodes. -->

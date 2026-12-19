@@ -51,6 +51,15 @@ public static class VmPowerRules
     };
 
     /// <summary>
+    /// Gives true when the virtual machine is on: running, paused, or in a change from or to one of these states.
+    /// The thumbnail bar shows the virtual machines in these states, as VMware Workstation shows its powered-on virtual machines.
+    /// </summary>
+    /// <param name="state">The power state of the virtual machine.</param>
+    /// <returns>True when the virtual machine is on.</returns>
+    public static bool IsPoweredOn(VmState state) => state is VmState.Running or VmState.Paused or VmState.Starting
+        or VmState.Resuming or VmState.Pausing or VmState.Saving or VmState.ShuttingDown or VmState.Stopping;
+
+    /// <summary>
     /// Gives the main operation for the state, as in VMware Workstation: shut down when the virtual machine runs,
     /// and power on (or resume) in all other states.
     /// </summary>

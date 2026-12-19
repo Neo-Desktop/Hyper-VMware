@@ -32,6 +32,8 @@ Select a node to see its details below the tree: a picture of the desktop, the n
 3. Type a description (optional).
 4. Click Take Snapshot.
 
+To take a snapshot of more than one virtual machine, select them with Ctrl+click or Shift+click, then click Take Snapshot. You type the name one time. Revert to Snapshot also acts on all selected virtual machines. See [MULTI-SELECT.md](MULTI-SELECT.md).
+
 The new snapshot becomes the parent of "You Are Here". When the virtual machine is on, Hyper-V uses the checkpoint type of the virtual machine (production or standard).
 
 ### 2.2 Go to a snapshot

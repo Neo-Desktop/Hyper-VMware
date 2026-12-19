@@ -16,7 +16,7 @@
 | `src/HyperVmware/Models` | Data records: `VirtualMachine` and `VmState`. |
 | `src/HyperVmware/Services` | Sharing: `ISharedFoldersService`, `IGuestFileCopyService`, `GuestAgentListener`, `GuestAgentBroker`, `ShareProvisioner` and `WmiVmContext` (WMI code that the virtual machine services share). `Services/Hosts` has the saved host list, the credential stores and the retry back-off. Hypervisor access: `IHyperVService`, `WmiHyperVService`, `DemoHyperVService`, `HostConnection` and `WmiHost` (shared WMI connection, query and job functions). Guest Additions: `IGuestAdditionsService`, `GuestAdditionsServiceBase`, `WmiGuestAdditionsService` and `DemoGuestAdditionsService`. |
 | `src/HyperVmware/ViewModels` | `MainViewModel`, `HostViewModel`, `VmItemViewModel`, `HomeTabViewModel`, `CollectionMerger` and the MVVM helpers. `ViewModels/Library` has the library tree view models. |
-| `src/HyperVmware/Library` | Library logic without WPF: folders, tags, search, tree layout and the JSON store. See [LIBRARY.md](LIBRARY.md). |
+| `src/HyperVmware/Library` | Library logic without WPF: folders, tags, search, tree layout, the JSON store, the multiple selection, the group runner and the thumbnail schedule. See [LIBRARY.md](LIBRARY.md), [MULTI-SELECT.md](MULTI-SELECT.md) and [THUMBNAIL-BAR.md](THUMBNAIL-BAR.md). |
 | `tests/HyperVmware.Library.Tests` | Unit tests of `src/HyperVmware/Library`. They run on Linux and Windows. |
 | `tools/LibraryBenchmark` | A synthetic load test of the library logic. It is not part of CI. |
 | `src/HyperVmware/Consoles` | Live consoles: `VmConsoleBase`, `RdpVmConsole`, `ThumbnailVmConsole`, `RdpClientDriver`, `SeamlessSession`, the console factories and the `.rdp` file builder. |
@@ -283,6 +283,7 @@ For the user procedures, the saved data and the benchmark results, see [REMOTE-H
 - `WmiVmPowerService` calls `Msvm_ComputerSystem.RequestStateChange` (2 = running, 3 = off, 6 = saved, 11 = reset). For a shut down of the guest, it calls `Msvm_ShutdownComponent.InitiateShutdown`.
 - `DemoVmPowerService` sets the new state in `DemoHyperVService`, so that demo mode shows the change at the next refresh.
 - `MainWindow.PowerCommand` is one routed command. Its parameter is the `VmPowerAction`. The toolbar, the VM > Power menu and the power link use it.
+- `MainWindow.TargetVms` gives the virtual machines of a power or snapshot command. With a multiple selection, the commands run on all of them through `GroupOperation`. See [MULTI-SELECT.md](MULTI-SELECT.md).
 
 ## 18. Preferences, notification area icon and updates
 

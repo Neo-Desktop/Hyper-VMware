@@ -30,10 +30,7 @@ public sealed record TeamPowerResult<T>(
     IReadOnlyList<T> Completed,
     IReadOnlyList<T> Skipped,
     IReadOnlyList<(T Member, string Error)> Failed)
-{
-    /// <summary>True when no member gave an error.</summary>
-    public bool Succeeded => Failed.Count == 0;
-}
+    : GroupResult<T>(Completed, Skipped, Failed);
 
 /// <summary>
 /// Plans and runs a power operation on a group of virtual machines: a team, a folder or a tag.

@@ -84,9 +84,21 @@ public static class Program
             FillPerformance(running);
         }
 
+        // The thumbnail bar gets the pictures of the powered-on virtual machines. Each refresh gets some of them.
+        for (int i = 0; i < 4; i++)
+        {
+            Wait(window.RefreshThumbnailBarAsync());
+        }
+
         vm.SelectedVm = vm.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu"));
         Pump();
         Render(window, Path.Combine(outDir, "home.png"));
+
+        // A multiple selection: the Home list and the library tree mark the same virtual machines, and the status bar shows the count.
+        vm.Selection.Replace(vm.VirtualMachines.Where(v => v.Host == local).Take(3));
+        Pump();
+        Render(window, Path.Combine(outDir, "home-multi-select.png"));
+        vm.Selection.Clear();
 
         vm.OpenVmCommand.Execute(vm.VirtualMachines.First(v => v.Name.StartsWith("Ubuntu")));
         VmItemViewModel domainController = vm.VirtualMachines.First(v => v.Name.StartsWith("Domain"));

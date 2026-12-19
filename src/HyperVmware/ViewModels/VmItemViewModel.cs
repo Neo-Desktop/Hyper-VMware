@@ -21,6 +21,8 @@ public sealed class VmItemViewModel : ObservableObject, ILibrarySearchable
     private UnitySessionViewModel? _unity;
     private bool _showSummary;
     private string _guestAgentText = "Not connected";
+    private bool _isMultiSelected;
+    private ImageSource? _liveThumbnail;
 
     /// <summary>
     /// Makes a view model for one virtual machine.
@@ -292,6 +294,26 @@ public sealed class VmItemViewModel : ObservableObject, ILibrarySearchable
                 OnPropertyChanged(nameof(HasScreenshot));
             }
         }
+    }
+
+    /// <summary>
+    /// True when the virtual machine is part of the multiple selection of the Home list and the library tree.
+    /// The library tree shows a selection mark for it.
+    /// </summary>
+    public bool IsMultiSelected
+    {
+        get => _isMultiSelected;
+        set => SetProperty(ref _isMultiSelected, value);
+    }
+
+    /// <summary>
+    /// The small live picture of the desktop for the thumbnail bar. Null when the virtual machine is not in the bar,
+    /// or when the host did not give a picture yet.
+    /// </summary>
+    public ImageSource? LiveThumbnail
+    {
+        get => _liveThumbnail;
+        set => SetProperty(ref _liveThumbnail, value);
     }
 
     /// <summary>True when <see cref="Screenshot"/> has a picture.</summary>
