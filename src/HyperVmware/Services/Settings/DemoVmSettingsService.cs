@@ -35,6 +35,13 @@ public sealed class DemoVmSettingsService : IVmSettingsService
     /// <summary>The virtual NUMA topology of the sample host: one socket with 16 logical processors and 64 GB of memory.</summary>
     private static readonly NumaTopology HostNuma = new(16, 1, 65536);
 
+    /// <summary>The offline physical disks of the sample host: two SAN disks that a virtual machine can use as pass-through disks.</summary>
+    private static readonly HostPhysicalDisk[] PhysicalDisks =
+    {
+        new("demo:host-disk-2", 2, "Disk 2 2.00 TB Bus 0 Lun 1 Target 0"),
+        new("demo:host-disk-3", 3, "Disk 3 500.00 GB Bus 0 Lun 2 Target 0"),
+    };
+
     private readonly object _lock = new();
     private readonly Dictionary<string, VmHardwareSettings> _store = new(StringComparer.OrdinalIgnoreCase);
     private readonly Func<CancellationToken, Task<IReadOnlyList<VirtualMachine>>> _source;
@@ -147,7 +154,10 @@ public sealed class DemoVmSettingsService : IVmSettingsService
             {
                 Id = Fix(d.Id),
                 ControllerId = Fix(d.ControllerId),
-                MediaId = string.IsNullOrEmpty(d.MediaPath) ? null : d.MediaId ?? $"demo:{Interlocked.Increment(ref _nextId)}",
+                // Only hard disks and DVD drives have a media object. A physical disk drive points to the host disk directly.
+                MediaId = d.Kind is not (DriveKind.HardDisk or DriveKind.Dvd) || string.IsNullOrEmpty(d.MediaPath)
+                    ? null
+                    : d.MediaId ?? $"demo:{Interlocked.Increment(ref _nextId)}",
                 CapacityBytes = d.ExpandToBytes > 0 ? d.ExpandToBytes : d.NewDiskBytes > 0 ? d.NewDiskBytes : d.CapacityBytes,
                 NewDiskBytes = 0,
                 ExpandToBytes = 0,
@@ -271,6 +281,8 @@ public sealed class DemoVmSettingsService : IVmSettingsService
             AvailableGpus = Gpus,
             AvailablePciDevices = PciDevices,
             HostNuma = HostNuma,
+            AvailablePhysicalDisks = PhysicalDisks,
+            KeyStorageSupported = !gen2,
             Video = new VideoSettings(Id("video"), VideoResolutionMode.Maximum, 1920, 1080),
             Battery = new BatterySettings(null, false),
         };

@@ -305,7 +305,7 @@
                                 IsEnabled="{Binding CanBrowse}" />
                         <TextBox x:Name="PathBox" Text="{Binding MediaPath, UpdateSourceTrigger=PropertyChanged}" />
                     </DockPanel>
-                    <TextBlock Style="{StaticResource Note}" Text="The path is on the Hyper-V host. Use the extension .vhdx (up to 64 TB) or .vhd (up to 2040 GB)." />
+                    <TextBlock Style="{StaticResource Note}" Text="The path is on the Hyper-V host. Use the extension .vhdx (up to 64 TB), .vhd (up to 2040 GB) or .vhds (a VHD Set for a guest cluster, up to 64 TB, SCSI only)." />
 
                     <StackPanel Margin="0,6,0,0" Visibility="{Binding CreateNew, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel Orientation="Horizontal">
@@ -353,6 +353,41 @@
                 </StackPanel>
             </GroupBox>
 
+            <GroupBox Header="Sharing" Style="{StaticResource Group}">
+                <StackPanel>
+                    <CheckBox Content="Enable virtual hard disk sharing" IsChecked="{Binding SharedDisk}" IsEnabled="{Binding CanEditSharing}" />
+                    <TextBlock Style="{StaticResource Note}" Text="Shared disks give the guest SCSI persistent reservations, so that the virtual machines of a guest cluster can use one disk. A shared disk must be on a SCSI controller and use a .vhdx or .vhds file on a Cluster Shared Volume or a Scale-Out File Server. Change this value while the virtual machine is off." />
+                </StackPanel>
+            </GroupBox>
+
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource DeviceNodeTemplate}" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- Physical (pass-through) hard disk. -->
+    <DataTemplate DataType="{x:Type s:PhysicalDiskPageViewModel}">
+        <StackPanel>
+            <GroupBox Header="Physical hard disk" Style="{StaticResource Group}">
+                <StackPanel IsEnabled="{Binding IsEditable}">
+                    <TextBlock Style="{StaticResource Note}" Text="The virtual machine uses a disk of the host directly, without a virtual disk file." />
+                    <ComboBox ItemsSource="{Binding DiskChoices}" DisplayMemberPath="DisplayName" SelectedItem="{Binding SelectedDisk}" />
+                    <TextBlock Style="{StaticResource Note}" Text="The list shows only the disks that are offline on the host and that no other virtual machine uses. To take a disk offline, use Disk Management or Set-Disk -IsOffline $true on the host." />
+                    <TextBlock Style="{StaticResource Note}" Text="Hyper-V cannot make checkpoints of a virtual machine with a physical disk, and cannot move or replicate it." />
+                </StackPanel>
+            </GroupBox>
+            <ContentControl Content="{Binding}" ContentTemplate="{StaticResource DeviceNodeTemplate}" />
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- Key storage drive (generation 1 only). -->
+    <DataTemplate DataType="{x:Type s:KeyStorageDrivePageViewModel}">
+        <StackPanel>
+            <GroupBox Header="Key storage drive" Style="{StaticResource Group}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="A generation 1 virtual machine has no virtual TPM. The guest can keep its BitLocker keys on this small drive and encrypt its system disk." />
+                    <TextBlock Style="{StaticResource Note}" Text="The drive must be on an IDE controller. Hyper-V can add or remove it only while the virtual machine is off." />
+                </StackPanel>
+            </GroupBox>
             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource DeviceNodeTemplate}" />
         </StackPanel>
     </DataTemplate>

@@ -73,8 +73,11 @@
                                         <MenuItem Header="Hard Disk (new virtual disk)" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.NewHardDisk}" />
                                         <MenuItem Header="Hard Disk (existing virtual disk)" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.ExistingHardDisk}" />
                                         <MenuItem Header="CD/DVD Drive" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.DvdDrive}" />
+                                        <MenuItem Header="Physical Hard Disk (pass-through)" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.PhysicalDisk}" />
                                         <MenuItem Header="Network Adapter" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.NetworkAdapter}" />
+                                        <MenuItem Header="Legacy Network Adapter" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.LegacyNetworkAdapter}" />
                                         <MenuItem Header="SCSI Controller" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.ScsiController}" />
+                                        <MenuItem Header="Key Storage Drive" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.KeyStorageDrive}" />
                                         <Separator />
                                         <MenuItem Header="GPU Partition (GPU-P)" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.GpuPartition}" />
                                         <MenuItem Header="PCI Device (Discrete Device Assignment)" Command="{Binding AddCommand}" CommandParameter="{x:Static m:AddableDevice.PciDevice}" />

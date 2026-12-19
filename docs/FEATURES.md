@@ -31,6 +31,7 @@ This document gives a short description of each feature and a link to its guide.
 
 - VM > Settings (Ctrl+D) changes memory, processors, disks, network adapters, firmware, integration services and more. See [VM-SETTINGS.md](VM-SETTINGS.md).
 - Disk IOPS limits, trunk and private VLANs, bandwidth weight, virtual NUMA, video resolution and battery pass-through. See [VM-SETTINGS-ADVANCED.md](VM-SETTINGS-ADVANCED.md).
+- Legacy network adapters, key storage drives, physical (pass-through) disks, shared disks and VHD Set files. See [VM-SETTINGS-DEVICES.md](VM-SETTINGS-DEVICES.md).
 - Add GPU partitions (GPU-P) and host PCI devices (Discrete Device Assignment). See [GPU-AND-PCI-PASSTHROUGH.md](GPU-AND-PCI-PASSTHROUGH.md).
 - Generation 1 virtual machines have a floppy drive. Create, insert and eject .vfd images in the settings or in VM > Removable Devices.
 - The Access Control page encrypts and shields a virtual machine with a virtual TPM and a key protector. See [VM-ENCRYPTION.md](VM-ENCRYPTION.md).

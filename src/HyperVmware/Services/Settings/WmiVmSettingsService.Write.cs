@@ -1,5 +1,6 @@
 using System.Management;
 using HyperVmware.Models.Settings;
+using HyperVmware.SettingsRules;
 using static HyperVmware.Services.Settings.WmiObjects;
 
 namespace HyperVmware.Services.Settings;
@@ -132,15 +133,34 @@ public sealed partial class WmiVmSettingsService
         SettingsRules.VlanIdList.TryParse(text, out ushort[] ids) is { } error ? throw new HyperVServiceException(error) : ids;
 
     /// <summary>
-    /// Puts the Storage QoS values of a hard disk into its media object.
+    /// Puts the Storage QoS values and the shared disk value of a hard disk into its media object.
     /// </summary>
     /// <param name="media">The Msvm_StorageAllocationSettingData object.</param>
     /// <param name="drive">The drive settings.</param>
-    private static void FillIops(ManagementBaseObject media, DriveSettings drive)
+    private static void FillDiskMedia(ManagementBaseObject media, DriveSettings drive)
     {
         Write(media, "IOPSReservation", (ulong)drive.MinimumIops);
         Write(media, "IOPSLimit", (ulong)drive.MaximumIops);
+        TryWrite(media, "PersistentReservationsSupported", drive.SharedDisk);
     }
+
+    /// <summary>
+    /// Tells if the media object of a hard disk needs values that are not the defaults: Storage QoS or a shared disk.
+    /// </summary>
+    /// <param name="drive">The drive settings.</param>
+    /// <returns>True when <see cref="FillDiskMedia"/> must run.</returns>
+    private static bool HasDiskMediaValues(DriveSettings drive) =>
+        drive.Kind == DriveKind.HardDisk && (drive.MinimumIops > 0 || drive.MaximumIops > 0 || drive.SharedDisk);
+
+    /// <summary>
+    /// Tells if the media values of a hard disk changed: Storage QoS or the shared disk value.
+    /// </summary>
+    /// <param name="old">The drive before the change.</param>
+    /// <param name="now">The drive after the change.</param>
+    /// <returns>True when the media object must change.</returns>
+    private static bool DiskMediaValuesChanged(DriveSettings old, DriveSettings now) =>
+        now.Kind == DriveKind.HardDisk
+        && (old.MinimumIops != now.MinimumIops || old.MaximumIops != now.MaximumIops || old.SharedDisk != now.SharedDisk);
 
     /// <summary>
     /// One switch port feature that the dialog can change.
@@ -460,7 +480,8 @@ public sealed partial class WmiVmSettingsService
 
         /// <summary>
         /// Adds the new drives. For a new virtual disk, the method makes the file first.
-        /// Then it adds the drive, and then the media (the disk or ISO file).
+        /// Then it adds the drive, and then the media (the disk or ISO file). A physical disk drive points to the host disk
+        /// directly and has no media. The key storage drive has no media.
         /// </summary>
         /// <param name="service">The management service.</param>
         private void AddDrives(ManagementObject service)
@@ -472,31 +493,73 @@ public sealed partial class WmiVmSettingsService
                     CreateDisk(drive);
                 }
 
-                using ManagementObject template = GetDefault(
-                    _scope, "Msvm_ResourceAllocationSettingData", drive.Kind == DriveKind.HardDisk ? DiskDriveType : DvdDriveType);
+                using ManagementObject template = DriveTemplate(drive.Kind);
                 Write(template, "Parent", Resolve(drive.ControllerId));
                 Write(template, "AddressOnParent", drive.Location.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                string drivePath = AddResource(service, template, $"Add the {(drive.Kind == DriveKind.HardDisk ? "hard disk" : "DVD drive")}");
+                if (drive.Kind == DriveKind.PhysicalDisk)
+                {
+                    Write(template, "HostResource", new[] { drive.MediaPath });
+                }
+
+                string drivePath = AddResource(service, template, $"Add the {DriveName(drive.Kind)}");
                 _newPaths[drive.Id] = drivePath;
 
-                if (drive.MediaPath.Length > 0)
+                if (drive.Kind is DriveKind.HardDisk or DriveKind.Dvd && drive.MediaPath.Length > 0)
                 {
-                    bool qos = drive.Kind == DriveKind.HardDisk && (drive.MinimumIops > 0 || drive.MaximumIops > 0);
-                    AddMedia(service, Media.Of(drive.Kind), drivePath, drive.MediaPath, qos ? m => FillIops(m, drive) : null);
+                    AddMedia(service, Media.Of(drive.Kind), drivePath, drive.MediaPath, HasDiskMediaValues(drive) ? m => FillDiskMedia(m, drive) : null);
                 }
             }
         }
 
         /// <summary>
-        /// Changes the media of drives that exist, and expands virtual disks.
+        /// Gets the default settings object of a drive type from the host.
+        /// </summary>
+        /// <param name="kind">The drive type.</param>
+        /// <returns>The template. The caller disposes it.</returns>
+        private ManagementObject DriveTemplate(DriveKind kind) => kind switch
+        {
+            DriveKind.Dvd => GetDefault(_scope, "Msvm_ResourceAllocationSettingData", DvdDriveType),
+            DriveKind.PhysicalDisk => GetDefault(_scope, "Msvm_ResourceAllocationSettingData", PhysicalDiskType),
+            DriveKind.KeyStorage => Single(_scope, KeyStorageDefaultQuery, "the default settings for a key storage drive"),
+            _ => GetDefault(_scope, "Msvm_ResourceAllocationSettingData", DiskDriveType),
+        };
+
+        /// <summary>
+        /// Gives the name of a drive type for the step texts of error messages.
+        /// </summary>
+        /// <param name="kind">The drive type.</param>
+        /// <returns>The name, for example "DVD drive".</returns>
+        private static string DriveName(DriveKind kind) => kind switch
+        {
+            DriveKind.Dvd => "DVD drive",
+            DriveKind.PhysicalDisk => "physical disk",
+            DriveKind.KeyStorage => "key storage drive",
+            _ => "hard disk",
+        };
+
+        /// <summary>
+        /// Changes the drives that exist: the media of hard disks and DVD drives, the Storage QoS and shared disk values,
+        /// the host disk of a physical disk drive, and the size of a virtual disk.
         /// </summary>
         /// <param name="service">The management service.</param>
         private void ChangeDrives(ManagementObject service)
         {
             foreach ((DriveSettings old, DriveSettings now) in _plan.ChangedDrives)
             {
-                bool qosChanged = now.Kind == DriveKind.HardDisk && (old.MinimumIops != now.MinimumIops || old.MaximumIops != now.MaximumIops);
-                ChangeMedia(service, Media.Of(now.Kind), now.Id, old.MediaId, old.MediaPath, now.MediaPath, qosChanged ? m => FillIops(m, now) : null);
+                if (now.Kind == DriveKind.PhysicalDisk)
+                {
+                    ChangePhysicalDisk(service, old, now);
+                    continue;
+                }
+
+                if (now.Kind == DriveKind.KeyStorage)
+                {
+                    continue;
+                }
+
+                ChangeMedia(
+                    service, Media.Of(now.Kind), now.Id, old.MediaId, old.MediaPath, now.MediaPath,
+                    DiskMediaValuesChanged(old, now) ? m => FillDiskMedia(m, now) : null);
 
                 if (now.Kind == DriveKind.HardDisk && now.ExpandToBytes > 0 && now.MediaPath.Length > 0)
                 {
@@ -514,6 +577,24 @@ public sealed partial class WmiVmSettingsService
                         _token);
                 }
             }
+        }
+
+        /// <summary>
+        /// Points a physical disk drive to another host disk. The method does nothing when the host disk did not change.
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        /// <param name="old">The drive before the change.</param>
+        /// <param name="now">The drive after the change.</param>
+        private void ChangePhysicalDisk(ManagementObject service, DriveSettings old, DriveSettings now)
+        {
+            if (string.Equals(RelativePath(old.MediaPath), RelativePath(now.MediaPath), StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            using ManagementObject drive = Get(_scope, now.Id);
+            Write(drive, "HostResource", new[] { now.MediaPath });
+            Call(_scope, service, "ModifyResourceSettings", p => p["ResourceSettings"] = new[] { Text(drive) }, "Change the physical disk", _token);
         }
 
         /// <summary>
@@ -734,7 +815,7 @@ public sealed partial class WmiVmSettingsService
         }
 
         /// <summary>
-        /// Makes a new VHD or VHDX file. The file name extension selects the format.
+        /// Makes a new VHD, VHDX or VHD Set file. The file name extension selects the format.
         /// </summary>
         /// <param name="drive">The new drive with the path and the size.</param>
         private void CreateDisk(DriveSettings drive)
@@ -742,9 +823,9 @@ public sealed partial class WmiVmSettingsService
             using ManagementObject images = Single(_scope, "SELECT * FROM Msvm_ImageManagementService", "the image management service");
             using var diskClass = new ManagementClass(_scope, new ManagementPath("Msvm_VirtualHardDiskSettingData"), null);
             using ManagementObject disk = diskClass.CreateInstance();
-            bool vhd = drive.MediaPath.EndsWith(".vhd", StringComparison.OrdinalIgnoreCase);
+            VirtualDiskFormat format = VirtualDiskRules.FormatOf(drive.MediaPath);
             Write(disk, "Type", drive.NewDiskDynamic ? 3 : 2);
-            Write(disk, "Format", vhd ? 2 : 3);
+            Write(disk, "Format", (int)(format == VirtualDiskFormat.Unknown ? VirtualDiskFormat.Vhdx : format));
             Write(disk, "Path", drive.MediaPath);
             Write(disk, "MaxInternalSize", drive.NewDiskBytes);
             Write(disk, "BlockSize", 0);

@@ -16,6 +16,9 @@ public sealed class VmSettingsEditor : ObservableObject
     /// <summary>The most network adapters (synthetic and legacy together) that a virtual machine can have.</summary>
     public const int MaxNetworkAdapters = 12;
 
+    /// <summary>The most legacy network adapters that a generation 1 virtual machine can have.</summary>
+    public const int MaxLegacyNetworkAdapters = 4;
+
     private SettingsPageViewModel? _selectedPage;
 
     /// <summary>
@@ -120,7 +123,12 @@ public sealed class VmSettingsEditor : ObservableObject
                 return;
             }
 
-            if (value is DrivePageViewModel drive)
+            if (value is PhysicalDiskPageViewModel disk)
+            {
+                disk.RefreshNodes();
+                disk.RefreshChoices();
+            }
+            else if (value is DrivePageViewModel drive)
             {
                 drive.RefreshNodes();
             }
@@ -146,11 +154,25 @@ public sealed class VmSettingsEditor : ObservableObject
         AddableDevice.PciDevice => !IsRunning && FreePciDevices(null).Count > 0,
         AddableDevice.NetworkAdapter => HardwarePages.OfType<NetworkAdapterPageViewModel>().Count() < MaxNetworkAdapters
             && (!IsRunning || Original.Generation == 2),
-        AddableDevice.DvdDrive => FindFreeNode(preferIde: true, forRunning: IsRunning, dvd: true) is not null
+        AddableDevice.LegacyNetworkAdapter => !IsRunning && Original.Generation == 1
+            && HardwarePages.OfType<NetworkAdapterPageViewModel>().Count() < MaxNetworkAdapters
+            && HardwarePages.OfType<NetworkAdapterPageViewModel>().Count(a => a.IsLegacy) < MaxLegacyNetworkAdapters,
+        AddableDevice.DvdDrive => FindFreeNode(preferIde: true, forRunning: IsRunning, DriveKind.Dvd) is not null
             || (!IsRunning && ScsiControllers().Count() < MaxScsiControllers && Original.Generation == 2),
-        _ => FindFreeNode(preferIde: true, forRunning: IsRunning, dvd: false) is not null
-            || (!IsRunning && ScsiControllers().Count() < MaxScsiControllers),
+        AddableDevice.KeyStorageDrive => !IsRunning && Original.Generation == 1 && Original.KeyStorageSupported
+            && !HardwarePages.OfType<KeyStorageDrivePageViewModel>().Any()
+            && FindFreeNode(preferIde: true, forRunning: false, DriveKind.KeyStorage) is not null,
+        AddableDevice.PhysicalDisk => FreePhysicalDisks(null).Count > 0 && CanAddDisk(),
+        _ => CanAddDisk(),
     };
+
+    /// <summary>
+    /// Tells if a hard disk or a physical disk can be added: a free location exists, or the dialog can add a SCSI controller for it.
+    /// </summary>
+    /// <returns>True when a disk can be added.</returns>
+    private bool CanAddDisk() =>
+        FindFreeNode(preferIde: true, forRunning: IsRunning, DriveKind.HardDisk) is not null
+        || (!IsRunning && ScsiControllers().Count() < MaxScsiControllers);
 
     /// <summary>
     /// Adds a new device and selects its page. For a drive without a free location, the method also adds a SCSI controller.
@@ -171,9 +193,8 @@ public sealed class VmSettingsEditor : ObservableObject
             AddableDevice.GpuPartition => new GpuPartitionPageViewModel(
                 Original, new GpuPartitionSettings(DeviceIds.NewId(), GpuPartitionPageViewModel.AnyGpu, null)),
             AddableDevice.PciDevice => AddPciDevice(),
-            AddableDevice.NetworkAdapter => new NetworkAdapterPageViewModel(
-                Original,
-                new NetworkAdapterSettings(DeviceIds.NewId(), null, "Network Adapter", false, Original.AvailableSwitches.FirstOrDefault() ?? string.Empty)),
+            AddableDevice.NetworkAdapter => NewAdapter("Network Adapter", legacy: false),
+            AddableDevice.LegacyNetworkAdapter => NewAdapter("Legacy Network Adapter", legacy: true),
             _ => AddDrive(kind),
         };
 
@@ -231,6 +252,30 @@ public sealed class VmSettingsEditor : ObservableObject
     /// <returns>The number of drives.</returns>
     private int DriveCount(StorageControllerSettings controller) =>
         HardwarePages.OfType<DrivePageViewModel>().Count(d => d.Node.Controller.Id == controller.Id);
+
+    /// <summary>
+    /// Makes the page of a new network adapter that is connected to the first virtual switch.
+    /// </summary>
+    /// <param name="name">The adapter name.</param>
+    /// <param name="legacy">True for a legacy (emulated) adapter.</param>
+    /// <returns>The page.</returns>
+    private NetworkAdapterPageViewModel NewAdapter(string name, bool legacy) => new(
+        Original,
+        new NetworkAdapterSettings(DeviceIds.NewId(), null, name, legacy, Original.AvailableSwitches.FirstOrDefault() ?? string.Empty));
+
+    /// <summary>
+    /// Gives the offline host disks that no physical disk page uses.
+    /// </summary>
+    /// <param name="except">A page to ignore, so that its own disk counts as free. Null to ignore none.</param>
+    /// <returns>The free disks, in disk number order.</returns>
+    private IReadOnlyList<HostPhysicalDisk> FreePhysicalDisks(PhysicalDiskPageViewModel? except)
+    {
+        var used = HardwarePages.OfType<PhysicalDiskPageViewModel>()
+            .Where(p => p != except)
+            .Select(p => p.MediaPath)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        return Original.AvailablePhysicalDisks.Where(d => !used.Contains(d.Path)).ToList();
+    }
 
     /// <summary>
     /// Gives the dismounted host devices that no PCI device page uses.
@@ -301,21 +346,21 @@ public sealed class VmSettingsEditor : ObservableObject
     /// <param name="page">The drive page.</param>
     /// <returns>The free locations. Only new drives can move, so this list is empty for other drives.</returns>
     private IReadOnlyList<DeviceNode> FreeNodesFor(DrivePageViewModel page) =>
-        page.IsNew ? FreeNodes(page).Where(n => n != page.Node && IsAllowed(n, page is DvdDrivePageViewModel)).ToList() : Array.Empty<DeviceNode>();
+        page.IsNew ? FreeNodes(page).Where(n => n != page.Node && IsAllowed(n, page.Kind)).ToList() : Array.Empty<DeviceNode>();
 
     /// <summary>
     /// Finds the first free location for a new drive.
     /// </summary>
     /// <param name="preferIde">True to use an IDE controller first, as Hyper-V Manager does.</param>
-    /// <param name="forRunning">True when the virtual machine runs. Then only SCSI hard disks can be added.</param>
-    /// <param name="dvd">True for a DVD drive.</param>
+    /// <param name="forRunning">True when the virtual machine runs. Then only SCSI hard disks and SCSI physical disks can be added.</param>
+    /// <param name="kind">The drive type.</param>
     /// <returns>The location, or null when all the locations are used.</returns>
-    private DeviceNode? FindFreeNode(bool preferIde, bool forRunning, bool dvd)
+    private DeviceNode? FindFreeNode(bool preferIde, bool forRunning, DriveKind kind)
     {
-        IEnumerable<DeviceNode> free = FreeNodes(null).Where(n => IsAllowed(n, dvd));
+        IEnumerable<DeviceNode> free = FreeNodes(null).Where(n => IsAllowed(n, kind));
         if (forRunning)
         {
-            free = free.Where(n => n.Controller.Kind == ControllerKind.Scsi && !dvd);
+            free = free.Where(n => n.Controller.Kind == ControllerKind.Scsi && kind is DriveKind.HardDisk or DriveKind.PhysicalDisk);
         }
 
         return preferIde
@@ -324,13 +369,18 @@ public sealed class VmSettingsEditor : ObservableObject
     }
 
     /// <summary>
-    /// Tells if a drive type can use a location. Hyper-V does not let a generation 1 virtual machine have a DVD drive on SCSI.
+    /// Tells if a drive type can use a location. Hyper-V does not let a generation 1 virtual machine have a DVD drive on SCSI,
+    /// and the key storage drive must be on an IDE controller.
     /// </summary>
     /// <param name="node">The location.</param>
-    /// <param name="dvd">True for a DVD drive.</param>
+    /// <param name="kind">The drive type.</param>
     /// <returns>True when the drive can use the location.</returns>
-    private bool IsAllowed(DeviceNode node, bool dvd) =>
-        !(dvd && Original.Generation == 1 && node.Controller.Kind == ControllerKind.Scsi);
+    private bool IsAllowed(DeviceNode node, DriveKind kind) => kind switch
+    {
+        DriveKind.Dvd => !(Original.Generation == 1 && node.Controller.Kind == ControllerKind.Scsi),
+        DriveKind.KeyStorage => node.Controller.Kind == ControllerKind.Ide,
+        _ => true,
+    };
 
     /// <summary>
     /// Makes the page of a new SCSI controller.
@@ -344,13 +394,21 @@ public sealed class VmSettingsEditor : ObservableObject
 
     /// <summary>
     /// Makes the page of a new drive at the first free location. If there is no free location, the method adds a SCSI controller first.
+    /// The key storage drive never gets a new controller, because it must be on an IDE controller.
     /// </summary>
-    /// <param name="kind">The drive type.</param>
+    /// <param name="kind">The device type: a hard disk, a DVD drive, a physical disk or the key storage drive.</param>
     /// <returns>The page.</returns>
     private DrivePageViewModel AddDrive(AddableDevice kind)
     {
-        bool dvd = kind == AddableDevice.DvdDrive;
-        DeviceNode? node = FindFreeNode(preferIde: true, forRunning: IsRunning, dvd);
+        DriveKind driveKind = kind switch
+        {
+            AddableDevice.DvdDrive => DriveKind.Dvd,
+            AddableDevice.PhysicalDisk => DriveKind.PhysicalDisk,
+            AddableDevice.KeyStorageDrive => DriveKind.KeyStorage,
+            _ => DriveKind.HardDisk,
+        };
+
+        DeviceNode? node = FindFreeNode(preferIde: true, forRunning: IsRunning, driveKind);
         if (node is null)
         {
             ScsiControllerPageViewModel controller = AddController();
@@ -358,20 +416,30 @@ public sealed class VmSettingsEditor : ObservableObject
             node = new DeviceNode(controller.Controller, 0);
         }
 
-        string path = string.Empty;
-        if (kind == AddableDevice.NewHardDisk)
+        string path = kind switch
         {
-            int n = HardwarePages.OfType<HardDiskPageViewModel>().Count();
-            string folder = Original.DefaultDiskFolder.TrimEnd('\\');
-            string name = Original.General.Name.Length > 0 ? Original.General.Name : "Disk";
-            path = folder.Length == 0 ? $"{name}_{n}.vhdx" : $@"{folder}\{name}_{n}.vhdx";
-        }
+            AddableDevice.NewHardDisk => NewDiskPath(),
+            AddableDevice.PhysicalDisk => FreePhysicalDisks(null)[0].Path,
+            _ => string.Empty,
+        };
 
-        var drive = new DriveSettings(DeviceIds.NewId(), dvd ? DriveKind.Dvd : DriveKind.HardDisk, node.Controller.Id, node.Location, null, path)
+        var drive = new DriveSettings(DeviceIds.NewId(), driveKind, node.Controller.Id, node.Location, null, path)
         {
             NewDiskBytes = kind == AddableDevice.NewHardDisk ? 127L << 30 : 0,
         };
         return MakeDrivePage(drive, node.Controller, createNew: kind == AddableDevice.NewHardDisk);
+    }
+
+    /// <summary>
+    /// Makes the default path of a new virtual disk file: the default disk folder of the host and the name of the virtual machine.
+    /// </summary>
+    /// <returns>The path, for example C:\Disks\Web_1.vhdx.</returns>
+    private string NewDiskPath()
+    {
+        int n = HardwarePages.OfType<HardDiskPageViewModel>().Count();
+        string folder = Original.DefaultDiskFolder.TrimEnd('\\');
+        string name = Original.General.Name.Length > 0 ? Original.General.Name : "Disk";
+        return folder.Length == 0 ? $"{name}_{n}.vhdx" : $@"{folder}\{name}_{n}.vhdx";
     }
 
     /// <summary>
@@ -381,10 +449,13 @@ public sealed class VmSettingsEditor : ObservableObject
     /// <param name="controller">The controller of the drive.</param>
     /// <param name="createNew">True to make a new virtual disk file.</param>
     /// <returns>The page.</returns>
-    private DrivePageViewModel MakeDrivePage(DriveSettings drive, StorageControllerSettings controller, bool createNew) =>
-        drive.Kind == DriveKind.HardDisk
-            ? new HardDiskPageViewModel(Original, drive, controller, FreeNodesFor, createNew)
-            : new DvdDrivePageViewModel(Original, drive, controller, FreeNodesFor);
+    private DrivePageViewModel MakeDrivePage(DriveSettings drive, StorageControllerSettings controller, bool createNew) => drive.Kind switch
+    {
+        DriveKind.HardDisk => new HardDiskPageViewModel(Original, drive, controller, FreeNodesFor, createNew),
+        DriveKind.PhysicalDisk => new PhysicalDiskPageViewModel(Original, drive, controller, FreeNodesFor, FreePhysicalDisks),
+        DriveKind.KeyStorage => new KeyStorageDrivePageViewModel(Original, drive, controller, FreeNodesFor),
+        _ => new DvdDrivePageViewModel(Original, drive, controller, FreeNodesFor),
+    };
 
     /// <summary>
     /// Puts a page into the hardware list at the position of its rank.
@@ -403,7 +474,7 @@ public sealed class VmSettingsEditor : ObservableObject
 
     /// <summary>
     /// Sends change events for the summaries of the controllers, because their drive count can change,
-    /// and for the device lists of the PCI device pages, because the free devices can change.
+    /// and for the device lists of the PCI device and physical disk pages, because the free devices can change.
     /// </summary>
     private void RefreshDevicePages()
     {
@@ -415,6 +486,11 @@ public sealed class VmSettingsEditor : ObservableObject
         foreach (PciDevicePageViewModel device in HardwarePages.OfType<PciDevicePageViewModel>())
         {
             device.RefreshChoices();
+        }
+
+        foreach (PhysicalDiskPageViewModel disk in HardwarePages.OfType<PhysicalDiskPageViewModel>())
+        {
+            disk.RefreshChoices();
         }
     }
 

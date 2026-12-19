@@ -89,6 +89,12 @@ public sealed record VmHardwareSettings
     /// <summary>The virtual NUMA topology that matches the hardware of the host. Null when the host does not give it.</summary>
     public NumaTopology? HostNuma { get; init; }
 
+    /// <summary>The offline physical disks of the host that the virtual machine can use as pass-through disks.</summary>
+    public IReadOnlyList<HostPhysicalDisk> AvailablePhysicalDisks { get; init; } = Array.Empty<HostPhysicalDisk>();
+
+    /// <summary>True when the host can add a key storage drive to a generation 1 virtual machine.</summary>
+    public bool KeyStorageSupported { get; init; }
+
     /// <summary>The synthetic display (video resolution). Null when the virtual machine has no synthetic display controller.</summary>
     public VideoSettings? Video { get; init; }
 
@@ -269,14 +275,17 @@ public sealed record StorageControllerSettings(string Id, ControllerKind Kind, i
 }
 
 /// <summary>
-/// A hard disk drive or a DVD drive.
+/// A drive on a storage controller: a hard disk, a DVD drive, a physical (pass-through) disk or the key storage drive.
 /// </summary>
 /// <param name="Id">The WMI path of the drive settings, or a temporary identifier for a new drive.</param>
 /// <param name="Kind">The drive type.</param>
 /// <param name="ControllerId">The identifier of the controller of the drive.</param>
 /// <param name="Location">The location on the controller, from zero.</param>
 /// <param name="MediaId">The WMI path of the media settings (disk or ISO). Null when there is no media.</param>
-/// <param name="MediaPath">The path of the VHD, VHDX or ISO file on the host. Empty when there is no media.</param>
+/// <param name="MediaPath">
+/// The path of the VHD, VHDX, VHD Set or ISO file on the host. Empty when there is no media.
+/// For a physical disk, the WMI path of the host disk (Msvm_DiskDrive). Empty for the key storage drive.
+/// </param>
 public sealed record DriveSettings(string Id, DriveKind Kind, string ControllerId, int Location, string? MediaId, string MediaPath)
 {
     /// <summary>The virtual size of the disk in bytes. Zero when not known or for a DVD drive.</summary>
@@ -296,6 +305,30 @@ public sealed record DriveSettings(string Id, DriveKind Kind, string ControllerI
 
     /// <summary>The maximum IOPS of Storage QoS, in normalized 8 KB operations. Zero means no limit.</summary>
     public long MaximumIops { get; init; }
+
+    /// <summary>
+    /// True when the disk is shared with other virtual machines: Hyper-V gives the guest SCSI persistent reservations.
+    /// Guest clusters use shared disks. Only a VHDX or VHD Set file on a SCSI controller can be shared.
+    /// </summary>
+    public bool SharedDisk { get; init; }
+}
+
+/// <summary>
+/// A physical disk of the host that a virtual machine can use as a pass-through disk.
+/// Hyper-V shows a host disk only when the disk is offline on the host.
+/// </summary>
+/// <param name="Path">The WMI path of the Msvm_DiskDrive object.</param>
+/// <param name="Number">The disk number on the host, as Disk Management shows it.</param>
+/// <param name="Name">The description of the disk that Hyper-V gives. Empty when not known.</param>
+public sealed record HostPhysicalDisk(string Path, int Number, string Name)
+{
+    /// <summary>
+    /// The text to show, for example "Disk 2 2.00 TB Bus 0 Lun 1 Target 0". The text starts with the disk number.
+    /// A disk with a negative number is a disk that the host does not list now. Its text is the name only.
+    /// </summary>
+    public string DisplayName => Name.Length == 0
+        ? $"Disk {Number}"
+        : Number < 0 || Name.StartsWith($"Disk {Number}", StringComparison.OrdinalIgnoreCase) ? Name : $"Disk {Number}: {Name}";
 }
 
 /// <summary>

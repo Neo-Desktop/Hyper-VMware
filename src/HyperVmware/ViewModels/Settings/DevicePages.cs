@@ -175,6 +175,9 @@ public abstract class DrivePageViewModel : DevicePageViewModel, IMediaFilePage
     /// <summary>The drive as the page got it.</summary>
     protected DriveSettings Drive { get; }
 
+    /// <summary>The drive type.</summary>
+    public DriveKind Kind => Drive.Kind;
+
     /// <summary>The location of the drive.</summary>
     public DeviceNode Node
     {
@@ -184,8 +187,16 @@ public abstract class DrivePageViewModel : DevicePageViewModel, IMediaFilePage
             if (value is not null && Edit(ref _node, value))
             {
                 OnPropertyChanged(nameof(NodeChoices));
+                OnNodeChanged();
             }
         }
+    }
+
+    /// <summary>
+    /// Runs after the user moves the drive to another location. Pages override it to send change events for values that depend on the controller.
+    /// </summary>
+    protected virtual void OnNodeChanged()
+    {
     }
 
     /// <summary>The locations that the user can select: the current location and the free locations.</summary>
@@ -252,10 +263,10 @@ public abstract class DrivePageViewModel : DevicePageViewModel, IMediaFilePage
 public sealed class HardDiskPageViewModel : DrivePageViewModel
 {
     /// <summary>The largest size of a VHDX file in gigabytes (64 TB).</summary>
-    public const double MaximumVhdxGB = 64 * 1024;
+    public const double MaximumVhdxGB = VirtualDiskRules.MaximumVhdxGB;
 
     /// <summary>The largest size of a VHD file in gigabytes.</summary>
-    public const double MaximumVhdGB = 2040;
+    public const double MaximumVhdGB = VirtualDiskRules.MaximumVhdGB;
 
     private const double BytesPerGB = 1024.0 * 1024 * 1024;
 
@@ -266,6 +277,7 @@ public sealed class HardDiskPageViewModel : DrivePageViewModel
     private bool _qosEnabled;
     private long _minimumIops;
     private long _maximumIops;
+    private bool _sharedDisk;
 
     /// <summary>
     /// Makes the page.
@@ -289,6 +301,7 @@ public sealed class HardDiskPageViewModel : DrivePageViewModel
         _qosEnabled = drive.MinimumIops > 0 || drive.MaximumIops > 0;
         _minimumIops = drive.MinimumIops;
         _maximumIops = drive.MaximumIops;
+        _sharedDisk = drive.SharedDisk;
         Refresh();
     }
 
@@ -304,7 +317,7 @@ public sealed class HardDiskPageViewModel : DrivePageViewModel
         : Drive.CapacityBytes > 0 ? SizeText.FromBytes(Drive.CapacityBytes) : (MediaName.Length > 0 ? MediaName : "No disk");
 
     /// <inheritdoc />
-    public override string BrowseFilter => "Virtual hard disks (*.vhdx;*.vhd)|*.vhdx;*.vhd|All files (*.*)|*.*";
+    public override string BrowseFilter => VirtualDiskRules.BrowseFilter;
 
     /// <inheritdoc />
     public override bool BrowsesForNewFile => CreateNew;
@@ -392,9 +405,28 @@ public sealed class HardDiskPageViewModel : DrivePageViewModel
         set => Edit(ref _maximumIops, value);
     }
 
+    /// <summary>
+    /// True when the disk is shared with other virtual machines (SCSI persistent reservations), for a guest cluster.
+    /// </summary>
+    public bool SharedDisk
+    {
+        get => _sharedDisk;
+        set => Edit(ref _sharedDisk, value);
+    }
+
+    /// <summary>True when the drive is on a SCSI controller. Only a disk on a SCSI controller can be shared.</summary>
+    public bool IsOnScsi => Node.Controller.Kind == ControllerKind.Scsi;
+
+    /// <inheritdoc />
+    protected override void OnNodeChanged() => OnPropertyChanged(nameof(IsOnScsi));
+
+    /// <summary>True when the user can change <see cref="SharedDisk"/>: the virtual machine is off, or the drive is new.</summary>
+    public bool CanEditSharing => IsEditable && (IsNew || !IsRunning);
+
     /// <inheritdoc />
     protected override DriveSettings Build() => base.Build() with
     {
+        SharedDisk = SharedDisk,
         NewDiskBytes = CreateNew ? (long)Math.Round(NewSizeGB * BytesPerGB) : 0,
         NewDiskDynamic = NewDynamic,
         ExpandToBytes = CanExpand && ExpandToGB > 0 ? (long)Math.Round(ExpandToGB * BytesPerGB) : 0,
@@ -406,15 +438,15 @@ public sealed class HardDiskPageViewModel : DrivePageViewModel
     protected override string? Validate()
     {
         string path = MediaPath.Trim();
-        bool vhd = path.EndsWith(".vhd", StringComparison.OrdinalIgnoreCase);
+        double maximumGB = VirtualDiskRules.MaximumGB(VirtualDiskRules.FormatOf(path));
         if (IsNew && path.Length == 0)
         {
             return CreateNew ? "Type the path of the new virtual disk file." : "Select a virtual disk file.";
         }
 
-        if (path.Length > 0 && !vhd && !path.EndsWith(".vhdx", StringComparison.OrdinalIgnoreCase))
+        if (VirtualDiskRules.ValidateDisk(path, SharedDisk, IsOnScsi) is { } disk)
         {
-            return "The virtual disk file must have the extension .vhdx or .vhd.";
+            return disk;
         }
 
         if (QosEnabled && SettingsFieldRules.ValidateIops(MinimumIops, MaximumIops) is { } qos)
@@ -424,7 +456,7 @@ public sealed class HardDiskPageViewModel : DrivePageViewModel
 
         if (CreateNew)
         {
-            return Range(NewSizeGB, 1, vhd ? MaximumVhdGB : MaximumVhdxGB, "The disk size (GB)");
+            return Range(NewSizeGB, 1, maximumGB, "The disk size (GB)");
         }
 
         if (ExpandToGB > 0 && CanExpand)
@@ -432,7 +464,7 @@ public sealed class HardDiskPageViewModel : DrivePageViewModel
             double current = Drive.CapacityBytes / BytesPerGB;
             return ExpandToGB <= current
                 ? $"The new size must be more than the current size ({current:0.##} GB)."
-                : Range(ExpandToGB, 1, vhd ? MaximumVhdGB : MaximumVhdxGB, "The new size (GB)");
+                : Range(ExpandToGB, 1, maximumGB, "The new size (GB)");
         }
 
         return null;
@@ -711,7 +743,7 @@ public sealed class NetworkAdapterPageViewModel : DevicePageViewModel
     };
 
     /// <inheritdoc />
-    public override string Title => _adapter.Legacy ? $"{Name} (legacy)" : Name;
+    public override string Title => _adapter.Legacy && !Name.Contains("legacy", StringComparison.OrdinalIgnoreCase) ? $"{Name} (legacy)" : Name;
 
     /// <inheritdoc />
     public override string Glyph => "\uE839";

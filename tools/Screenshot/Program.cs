@@ -387,6 +387,14 @@ public static class Program
         editor.SelectedPage = editor.HardwarePages.OfType<DisplayPageViewModel>().Single();
         Pump();
         Render(dialog, Path.Combine(outDir, $"settings-display{suffix}.png"));
+
+        // The special devices: a physical (pass-through) disk.
+        if (editor.CanAdd(AddableDevice.PhysicalDisk))
+        {
+            editor.Add(AddableDevice.PhysicalDisk);
+            Pump();
+            Render(dialog, Path.Combine(outDir, $"settings-physical-disk{suffix}.png"));
+        }
         dialog.Close();
     }
 

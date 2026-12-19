@@ -141,6 +141,7 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
             var adapters = parts.Adapters.Select(a => BuildAdapter(a, parts, switches)).ToList();
             List<HostGpu> gpus = ReadHostGpus(scope);
             List<HostPciDevice> pciDevices = ReadHostPciDevices(scope, id);
+            List<HostPhysicalDisk> physicalDisks = ReadHostPhysicalDisks(scope, id);
 
             using ManagementObject? defaults = First(scope, "SELECT * FROM Msvm_VirtualSystemManagementServiceSettingData");
 
@@ -189,6 +190,8 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
                 AvailableGpus = gpus,
                 AvailablePciDevices = pciDevices,
                 HostNuma = ReadHostNuma(scope),
+                AvailablePhysicalDisks = physicalDisks,
+                KeyStorageSupported = ReadKeyStorageSupport(scope, generation),
                 Video = parts.Display is { } display ? ReadVideo(display) : null,
                 Battery = parts.Battery is { } battery ? new BatterySettings(battery.Path.Path, true) : ReadBatterySupport(scope),
             };
@@ -474,7 +477,11 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
             }
 
             mediaByDrive.TryGetValue(drive.Path.RelativePath, out ManagementObject? media);
-            string path = media is null ? string.Empty : ReadFirst(media, "HostResource");
+
+            // A physical disk has no media object: the drive itself points to the host disk.
+            string path = kind == DriveKind.PhysicalDisk
+                ? ReadFirst(drive, "HostResource")
+                : media is null ? string.Empty : ReadFirst(media, "HostResource");
             int location = int.TryParse(ReadString(drive, "AddressOnParent"), out int l) ? l : 0;
 
             bool disk = kind == DriveKind.HardDisk;
@@ -485,6 +492,7 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
                     : 0,
                 MinimumIops = disk && media is not null ? ReadLong(media, "IOPSReservation") : 0,
                 MaximumIops = disk && media is not null ? ReadLong(media, "IOPSLimit") : 0,
+                SharedDisk = disk && media is not null && ReadBool(media, "PersistentReservationsSupported"),
             };
             result.Add((controller, settings));
         }
@@ -652,7 +660,7 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
         /// <summary>The SCSI controllers.</summary>
         public List<ManagementObject> ScsiControllers { get; } = new();
 
-        /// <summary>The hard disk drives and DVD drives.</summary>
+        /// <summary>The hard disk drives, DVD drives, physical disk drives and the key storage drive.</summary>
         public List<(ManagementObject Drive, DriveKind Kind)> Drives { get; } = new();
 
         /// <summary>The disk and ISO media.</summary>
@@ -696,6 +704,12 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
             {
                 IntegrationServices.Add(new IntegrationServiceSetting(item.Path.Path, kind, ReadLong(item, "EnabledState") == 2));
                 item.Dispose();
+                return;
+            }
+
+            if (IsKeyStorageType(ReadString(item, "ResourceSubType")))
+            {
+                Drives.Add((Keep(item), DriveKind.KeyStorage));
                 return;
             }
 
@@ -755,6 +769,9 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
                             return;
                         case DvdDriveType:
                             Drives.Add((Keep(item), DriveKind.Dvd));
+                            return;
+                        case PhysicalDiskType:
+                            Drives.Add((Keep(item), DriveKind.PhysicalDisk));
                             return;
                         case FloppyDriveType when FloppyDrive is null:
                             FloppyDrive = Keep(item);

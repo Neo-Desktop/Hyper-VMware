@@ -97,6 +97,15 @@ public enum DriveKind
 
     /// <summary>A DVD drive with an optional ISO file.</summary>
     Dvd,
+
+    /// <summary>A physical disk of the host (a pass-through disk). The disk must be offline on the host.</summary>
+    PhysicalDisk,
+
+    /// <summary>
+    /// The key storage drive of a generation 1 virtual machine. The guest keeps the BitLocker keys on this drive,
+    /// because a generation 1 virtual machine has no virtual TPM.
+    /// </summary>
+    KeyStorage,
 }
 
 /// <summary>
@@ -131,6 +140,15 @@ public enum AddableDevice
 
     /// <summary>A network adapter.</summary>
     NetworkAdapter,
+
+    /// <summary>A legacy (emulated) network adapter. Only generation 1 virtual machines have it. It can start the guest from the network (PXE).</summary>
+    LegacyNetworkAdapter,
+
+    /// <summary>A physical disk of the host (a pass-through disk).</summary>
+    PhysicalDisk,
+
+    /// <summary>The key storage drive of a generation 1 virtual machine.</summary>
+    KeyStorageDrive,
 
     /// <summary>A SCSI controller.</summary>
     ScsiController,
