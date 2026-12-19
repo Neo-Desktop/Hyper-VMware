@@ -16,7 +16,7 @@ All paths are paths on the Hyper-V host. For a remote host, type the path on the
 ## 2. Clone a virtual machine
 
 1. Select the virtual machine in the library or in the Home list, or open its tab.
-2. Click VM > Manage > Clone. You can also click "Clone this virtual machine..." on the tab of the virtual machine.
+2. Click VM > Manage > Clone. You can also click "Clone this virtual machine..." on the tab of the virtual machine. To clone one snapshot, select it in the Snapshot Manager (Ctrl+M) and click Clone: the wizard opens with the snapshot selected.
 3. On the "Clone Source" page, select the state to clone:
 
    | Clone source | Result |
@@ -37,6 +37,7 @@ The wizard shows the progress. To stop the clone, click Stop. When the clone is 
 
 > **CAUTION:** A linked clone does not start when its parent disks change or are not there.
 
+- Turn on template mode for the source. Then Hyper-VMware does not delete the source, its snapshots or its disks. See [TEMPLATES.md](TEMPLATES.md).
 - Do not delete the snapshot that the linked clone uses. When Hyper-V deletes a snapshot, it merges the snapshot disk with its child disk. This changes the parent disk of the clone.
 - Do not move, delete or edit the disks of the source.
 - You can start, change and delete the source virtual machine. You can also make more snapshots of the source.

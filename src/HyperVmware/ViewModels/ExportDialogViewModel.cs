@@ -5,13 +5,15 @@ using HyperVmware.Services;
 namespace HyperVmware.ViewModels;
 
 /// <summary>
-/// The view model of the Export dialog. It exports one virtual machine to a folder on the host.
+/// The view model of the Export dialog. It exports one virtual machine to a folder on the host,
+/// or one snapshot of it as a new virtual machine with no snapshots.
 /// </summary>
 public sealed class ExportDialogViewModel : TransferDialogViewModelBase
 {
     private static string _lastFolder = @"C:\Hyper-V\Exports";
 
     private readonly VmItemViewModel _vm;
+    private readonly VmSnapshotInfo? _snapshot;
     private string _destinationFolder = _lastFolder;
     private bool _includeSnapshots = true;
     private bool _createSubfolder = true;
@@ -22,14 +24,26 @@ public sealed class ExportDialogViewModel : TransferDialogViewModelBase
     /// </summary>
     /// <param name="service">The transfer service of the connected host.</param>
     /// <param name="vm">The virtual machine to export.</param>
-    public ExportDialogViewModel(IVmTransferService service, VmItemViewModel vm)
+    /// <param name="snapshot">The snapshot to export as a new virtual machine, or null to export the virtual machine.</param>
+    public ExportDialogViewModel(IVmTransferService service, VmItemViewModel vm, VmSnapshotInfo? snapshot = null)
         : base(service)
     {
         _vm = vm;
+        _snapshot = snapshot;
     }
 
     /// <inheritdoc />
-    public override string Title => $"Export {_vm.Name}";
+    public override string Title => _snapshot is { } s ? $"Export Snapshot \"{s.Name}\" of {_vm.Name}" : $"Export {_vm.Name}";
+
+    /// <summary>True when the dialog exports the virtual machine. False when it exports one snapshot.</summary>
+    public bool IsWholeVm => _snapshot is null;
+
+    /// <summary>The text at the top of the dialog.</summary>
+    public string Description => _snapshot is { } s
+        ? $"Export copies the snapshot \"{s.Name}\" to a folder on the host, as a new virtual machine with no snapshots. "
+            + "The export has the configuration and the disks of the snapshot. Import the export to make the new virtual machine."
+        : "Export copies the configuration, the virtual hard disks and the snapshots to a folder on the host. "
+            + "You can import the export on this host or on a different host.";
 
     /// <inheritdoc />
     public override string StartText => "_Export";
@@ -37,8 +51,11 @@ public sealed class ExportDialogViewModel : TransferDialogViewModelBase
     /// <summary>The name of the virtual machine.</summary>
     public string VmName => _vm.Name;
 
-    /// <summary>True when the virtual machine runs. Then the dialog shows the live state choices.</summary>
-    public bool IsRunning => _vm.State is not VmState.Off and not VmState.Saved;
+    /// <summary>
+    /// True when the virtual machine runs and the dialog exports the virtual machine. Then the dialog shows the live state choices.
+    /// A snapshot does not change, so its export does not need them.
+    /// </summary>
+    public bool IsRunning => _snapshot is null && _vm.State is not VmState.Off and not VmState.Saved;
 
     /// <summary>The folder on the host that gets the export.</summary>
     public string DestinationFolder
@@ -105,11 +122,13 @@ public sealed class ExportDialogViewModel : TransferDialogViewModelBase
     }
 
     /// <summary>The export settings from the current values.</summary>
-    public VmExportOptions Options => new(
-        DestinationFolder.Trim(),
-        IncludeSnapshots ? SnapshotExportMode.AllSnapshots : SnapshotExportMode.NoSnapshots,
-        _liveState,
-        CreateSubfolder);
+    public VmExportOptions Options => _snapshot is { } s
+        ? VmExportOptions.ForSnapshot(DestinationFolder.Trim(), s.Id, CreateSubfolder)
+        : new(
+            DestinationFolder.Trim(),
+            IncludeSnapshots ? SnapshotExportMode.AllSnapshots : SnapshotExportMode.NoSnapshots,
+            _liveState,
+            CreateSubfolder);
 
     /// <inheritdoc />
     protected override bool CanStart => !string.IsNullOrWhiteSpace(DestinationFolder);
@@ -120,7 +139,9 @@ public sealed class ExportDialogViewModel : TransferDialogViewModelBase
         string resultFolder = ResultFolder;
         await Service.ExportAsync(_vm.Id, Options, progress, cancellationToken);
         _lastFolder = DestinationFolder.Trim();
-        return $"Exported \"{_vm.Name}\" to {resultFolder}.";
+        return _snapshot is { } s
+            ? $"Exported the snapshot \"{s.Name}\" of \"{_vm.Name}\" to {resultFolder}. Use File > Import to make the new virtual machine."
+            : $"Exported \"{_vm.Name}\" to {resultFolder}.";
     }
 
     /// <summary>

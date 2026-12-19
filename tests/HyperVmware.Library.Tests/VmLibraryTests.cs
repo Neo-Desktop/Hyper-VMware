@@ -209,6 +209,44 @@ public sealed class VmLibraryTests
     }
 
     /// <summary>
+    /// Template mode is kept for a virtual machine with no folder and no tags, goes through the JSON text,
+    /// and the entry is removed when template mode goes off.
+    /// </summary>
+    [Fact]
+    public void TemplateMode_IsKeptAndStored()
+    {
+        var library = new VmLibrary();
+        int changes = 0;
+        library.Changed += (_, _) => changes++;
+
+        Assert.True(library.SetTemplate("vm", true));
+        Assert.False(library.SetTemplate("VM", true));
+        Assert.True(library.IsTemplate("VM"));
+        Assert.Equal(1, changes);
+
+        LibraryData? copy = JsonLibraryStore.Deserialize(JsonLibraryStore.Serialize(library.ToData()));
+        Assert.True(new VmLibrary(copy).IsTemplate("vm"));
+
+        Assert.True(library.SetTemplate("vm", false));
+        Assert.False(library.IsTemplate("vm"));
+        Assert.Empty(library.ToData().VirtualMachines);
+    }
+
+    /// <summary>
+    /// Data from an older version has no template value. The value is then false.
+    /// </summary>
+    [Fact]
+    public void TemplateMode_IsOffInOlderData()
+    {
+        LibraryData? data = JsonLibraryStore.Deserialize("""{"Version":1,"VirtualMachines":{"vm":{"Tags":["web"]}}}""");
+
+        var library = new VmLibrary(data);
+
+        Assert.False(library.IsTemplate("vm"));
+        Assert.Equal(new[] { "web" }, library.GetTags("vm"));
+    }
+
+    /// <summary>
     /// The JSON store writes a file and reads it back. A bad file gives null.
     /// </summary>
     [Fact]

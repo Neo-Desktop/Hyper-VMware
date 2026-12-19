@@ -47,6 +47,21 @@ public class VmTransferServiceBaseTests
     }
 
     /// <summary>
+    /// Makes sure that the export of one snapshot needs the snapshot, and that a snapshot is refused for the other modes.
+    /// </summary>
+    [Fact]
+    public void ValidateExport_OneSnapshotNeedsSnapshot()
+    {
+        string vmId = Guid.NewGuid().ToString();
+
+        VmTransferServiceBase.ValidateExport(vmId, VmExportOptions.ForSnapshot(@"D:\Exports", "Microsoft:1"));
+        Assert.Throws<HyperVServiceException>(() =>
+            VmTransferServiceBase.ValidateExport(vmId, new VmExportOptions(@"D:\Exports", SnapshotExportMode.OneSnapshot)));
+        Assert.Throws<HyperVServiceException>(() =>
+            VmTransferServiceBase.ValidateExport(vmId, new VmExportOptions(@"D:\Exports", SnapshotId: "Microsoft:1")));
+    }
+
+    /// <summary>
     /// Makes sure that a copy needs a destination folder, and that "Register in place" does not.
     /// </summary>
     [Fact]

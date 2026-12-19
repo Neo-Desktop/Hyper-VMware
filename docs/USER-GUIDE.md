@@ -237,7 +237,7 @@ You can share host folders with a virtual machine, drop files on its console or 
 
 - To take a snapshot, select a virtual machine, then click VM > Snapshot > Take Snapshot.
 - To go back to the last snapshot, click VM > Snapshot > Revert to Snapshot.
-- To see the snapshot tree, and to go to, branch, delete or rename snapshots, push Ctrl+M (VM > Snapshot > Snapshot Manager).
+- To see the snapshot tree, and to go to, branch, delete, rename, clone or export snapshots, push Ctrl+M (VM > Snapshot > Snapshot Manager).
 
 For the procedures and the limits, see [SNAPSHOTS.md](SNAPSHOTS.md).
 
@@ -247,7 +247,7 @@ For the procedures and the limits, see [SNAPSHOTS.md](SNAPSHOTS.md).
 2. Select the clone source (the current state or a snapshot), the clone type (linked or full), the name and the location.
 3. Click Finish.
 
-A linked clone is fast and small, but it needs the source and its snapshot. A full clone is a complete copy. For the procedure, the rules for linked clones and the limits, see [CLONE.md](CLONE.md).
+A linked clone is fast and small, but it needs the source and its snapshot. A full clone is a complete copy. For the procedure, the rules for linked clones and the limits, see [CLONE.md](CLONE.md). To protect the source of linked clones, turn on VM > Manage > Template Mode. See [TEMPLATES.md](TEMPLATES.md).
 
 ### 4.22 Power on, suspend, pause or power off a virtual machine
 

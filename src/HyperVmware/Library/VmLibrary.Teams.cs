@@ -126,7 +126,7 @@ public sealed partial class VmLibrary
 
     /// <summary>
     /// Moves the library data of a virtual machine to the library of a different host, after the virtual machine
-    /// moved to that host. The target keeps the tags, and puts the virtual machine in the folder with the same path,
+    /// moved to that host. The target keeps the tags and the template mode, and puts the virtual machine in the folder with the same path,
     /// or at the top level when the target has no such folder. The source forgets the virtual machine and removes it
     /// from the start order of its teams.
     /// </summary>
@@ -142,9 +142,11 @@ public sealed partial class VmLibrary
 
         IReadOnlyList<string> tags = source.GetTags(vmId).ToList();
         string path = source.GetFolderPath(source.GetFolderId(vmId));
+        bool isTemplate = source.IsTemplate(vmId);
 
         target.MoveVm(vmId, target.FindFolderByPath(path));
         target.SetTags(vmId, tags);
+        target.SetTemplate(vmId, isTemplate);
         source.Forget(vmId);
     }
 

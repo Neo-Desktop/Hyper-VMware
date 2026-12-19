@@ -1,4 +1,5 @@
 using System.Windows;
+using HyperVmware.Models;
 using HyperVmware.Services;
 using HyperVmware.ViewModels;
 using HyperVmware.Views;
@@ -26,18 +27,33 @@ public partial class MainWindow
             return;
         }
 
+        ShowCloneWizard(vm, this, null);
+    }
+
+    /// <summary>
+    /// Opens the Clone wizard for a virtual machine. After a good clone, the virtual machine list refreshes.
+    /// </summary>
+    /// <param name="vm">The source virtual machine. Null shows a message.</param>
+    /// <param name="owner">The owner window of the wizard, for example the snapshot manager.</param>
+    /// <param name="snapshot">The snapshot to select as the clone source, or null for the current state.</param>
+    private void ShowCloneWizard(VmItemViewModel? vm, Window owner, VmSnapshotInfo? snapshot)
+    {
         // Clone on the host of the virtual machine, which can be different from the current host.
         HostConnection? connection = _viewModel.ConnectionFor(vm);
         if (vm is null || connection is null)
         {
-            MessageBox.Show(this, "Select a virtual machine to clone.", "Clone", MessageBoxButton.OK, MessageBoxImage.Information);
+            MessageBox.Show(owner, "Select a virtual machine to clone.", "Clone", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
         // The default folder from Edit > Preferences is a folder of this computer, so it applies only to the local host.
         string? folder = connection.IsLocal ? App.Preferences.Current.DefaultVmFolder : null;
-        var viewModel = new CloneWizardViewModel(App.CreateCloneService(connection), vm, folder) { CanBrowse = connection.IsLocal };
+        var viewModel = new CloneWizardViewModel(App.CreateCloneService(connection), vm, folder)
+        {
+            CanBrowse = connection.IsLocal,
+            InitialSnapshot = snapshot,
+        };
         viewModel.Completed += async (_, _) => await _viewModel.RefreshAsync();
-        new CloneWizard(viewModel) { Owner = this }.ShowDialog();
+        new CloneWizard(viewModel) { Owner = owner }.ShowDialog();
     }
 }

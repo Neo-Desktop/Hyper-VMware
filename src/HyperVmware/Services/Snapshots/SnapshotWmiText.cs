@@ -16,6 +16,14 @@ public static class SnapshotWmiText
     public static string ToInstanceId(Guid snapshotId) => InstancePrefix + snapshotId.ToString().ToUpperInvariant();
 
     /// <summary>
+    /// Makes the InstanceID of a checkpoint from its GUID text. The clone and export services use the InstanceID.
+    /// </summary>
+    /// <param name="snapshotId">The checkpoint GUID as text.</param>
+    /// <returns>The InstanceID, or the text without a change when it is not a GUID (for example a sample ID).</returns>
+    public static string ToInstanceId(string snapshotId) =>
+        Guid.TryParse(snapshotId, out Guid guid) ? ToInstanceId(guid) : snapshotId;
+
+    /// <summary>
     /// Gets the GUID from an InstanceID of the form "Microsoft:&lt;GUID&gt;".
     /// </summary>
     /// <param name="instanceId">The InstanceID value.</param>

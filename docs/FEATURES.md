@@ -23,7 +23,7 @@ This document gives a short description of each feature and a link to its guide.
 
 - The New Virtual Machine wizard creates virtual machines. Easy Install (unattended setup) installs Windows, Ubuntu and the Red Hat family. See [NEW-VM-WIZARD.md](NEW-VM-WIZARD.md).
 - File > Import VMware or OVF Virtual Machine imports VMware virtual machines (.vmx), OVF and OVA packages, and VMware disks (.vmdk). It converts the disks to VHDX and maps the hardware. See [VMWARE-IMPORT.md](VMWARE-IMPORT.md).
-- Export a virtual machine to a folder, and import it again on the same host or on a different host. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
+- Export a virtual machine to a folder, and import it again on the same host or on a different host. Export one snapshot as a new virtual machine from the Snapshot Manager. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 
 ## Settings
 
@@ -39,7 +39,8 @@ This document gives a short description of each feature and a link to its guide.
 - The toolbar and the VM > Power menu power on, shut down, suspend, pause, power off and reset a virtual machine.
 - Right-click a virtual machine for all its commands, including Rename (F2) and Delete from Disk (Del). See [MANAGE-VMS.md](MANAGE-VMS.md).
 - The Snapshot Manager (Ctrl+M) shows the snapshot tree. It takes, reverts, branches and deletes snapshots. See [SNAPSHOTS.md](SNAPSHOTS.md).
-- Make full clones and linked clones of a virtual machine. See [CLONE.md](CLONE.md).
+- Make full clones and linked clones of a virtual machine, also from a snapshot in the Snapshot Manager. See [CLONE.md](CLONE.md).
+- Template mode protects the parent of linked clones: its snapshots and disks cannot be deleted or moved. See [TEMPLATES.md](TEMPLATES.md).
 - VM > Manage > Migrate moves a virtual machine to a different host while it runs (live migration), to a different folder, or both. See [MIGRATION.md](MIGRATION.md).
 - The summary page of a running virtual machine shows live CPU, memory, disk and network graphs, and the IP addresses and operating system of the guest. See [PERFORMANCE.md](PERFORMANCE.md).
 

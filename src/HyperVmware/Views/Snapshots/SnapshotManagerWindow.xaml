@@ -148,6 +148,11 @@
                                     <MenuItem Header="_Delete" Command="{Binding DeleteCommand}" InputGestureText="Del" />
                                     <MenuItem Header="Delete with _Children..." Command="{Binding DeleteTreeCommand}" InputGestureText="Shift+Del" />
                                     <Separator />
+                                    <MenuItem Header="C_lone..." Command="{Binding CloneCommand}"
+                                              Visibility="{Binding CanTransferSnapshots, Converter={StaticResource BoolToVisibility}}" />
+                                    <MenuItem Header="_Export..." Command="{Binding ExportCommand}"
+                                              Visibility="{Binding CanTransferSnapshots, Converter={StaticResource BoolToVisibility}}" />
+                                    <Separator Visibility="{Binding CanTransferSnapshots, Converter={StaticResource BoolToVisibility}}" />
                                     <MenuItem Header="_Take Snapshot..." Command="{Binding TakeCommand}" />
                                 </ContextMenu>
                             </ListBox.ContextMenu>
@@ -188,6 +193,23 @@
                         <TextBlock Text="Delete with Children..." />
                     </StackPanel>
                 </Button>
+                <StackPanel Visibility="{Binding CanTransferSnapshots, Converter={StaticResource BoolToVisibility}}">
+                    <Separator Margin="0,4,0,10" />
+                    <Button Style="{StaticResource SideButton}" Command="{Binding CloneCommand}"
+                            ToolTip="Make a new virtual machine from the selected snapshot: a linked clone or a full clone">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8C8;" Margin="0,0,8,0" />
+                            <TextBlock Text="Clone..." />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SideButton}" Command="{Binding ExportCommand}"
+                            ToolTip="Export the selected snapshot as a new virtual machine with no snapshots">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xEDE1;" Margin="0,0,8,0" />
+                            <TextBlock Text="Export..." />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
                 <Separator Margin="0,4,0,10" />
                 <Button Style="{StaticResource SideButton}" Command="{Binding RevertCommand}" ToolTip="Go back to the snapshot that the current state comes from">
                     <StackPanel Orientation="Horizontal">
@@ -201,6 +223,14 @@
                         <TextBlock Text="Refresh" />
                     </StackPanel>
                 </Button>
+                <Border Margin="0,10,0,0" Padding="6" Background="{DynamicResource PaneHeaderBrush}" CornerRadius="2"
+                        Visibility="{Binding TemplateNotice, Converter={StaticResource NullToCollapsed}}">
+                    <DockPanel>
+                        <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE72E;" Margin="0,1,6,0"
+                                   Foreground="{DynamicResource AccentDarkBrush}" />
+                        <TextBlock Text="{Binding TemplateNotice}" TextWrapping="Wrap" />
+                    </DockPanel>
+                </Border>
             </StackPanel>
 
             <!-- Details of the selected node: picture, name and description. -->

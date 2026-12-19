@@ -15,6 +15,9 @@ public sealed class WmiHostSession
     /// <summary>The ResourceType of a virtual hard disk (Msvm_StorageAllocationSettingData).</summary>
     public const ushort LogicalDiskResourceType = 31;
 
+    /// <summary>Msvm_VirtualSystemSettingData.VirtualSystemType of a normal snapshot.</summary>
+    public const string SnapshotSystemType = "Microsoft:Hyper-V:Snapshot:Realized";
+
     private readonly HostConnection _connection;
     private ManagementScope? _scope;
     private ManagementScope? _cimScope;
@@ -74,6 +77,28 @@ public sealed class WmiHostSession
         string wql = $"SELECT * FROM Msvm_ComputerSystem WHERE Name = {WmiText.Quote(vmId)}";
         return Query(wql).Cast<ManagementObject>().FirstOrDefault()
             ?? throw new HyperVServiceException("The virtual machine is not on the host. Refresh the list and try again.");
+    }
+
+    /// <summary>
+    /// Gets one snapshot of a virtual machine by its InstanceID. The clone and the export of one snapshot use it.
+    /// </summary>
+    /// <param name="vmId">The unique ID of the virtual machine.</param>
+    /// <param name="snapshotId">The InstanceID of the snapshot.</param>
+    /// <returns>The Msvm_VirtualSystemSettingData of the snapshot. The caller must dispose it.</returns>
+    /// <exception cref="HyperVServiceException">The snapshot is not on the host, or it is not a snapshot of this virtual machine.</exception>
+    public ManagementObject GetSnapshot(string vmId, string snapshotId)
+    {
+        string wql = $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE InstanceID = {WmiText.Quote(snapshotId)}";
+        ManagementObject? snapshot = Query(wql).Cast<ManagementObject>().FirstOrDefault();
+        if (snapshot is null
+            || !string.Equals(snapshot["VirtualSystemIdentifier"] as string, vmId, StringComparison.OrdinalIgnoreCase)
+            || !string.Equals(snapshot["VirtualSystemType"] as string, SnapshotSystemType, StringComparison.Ordinal))
+        {
+            snapshot?.Dispose();
+            throw new HyperVServiceException("The snapshot is not on the host. Refresh the snapshots, then try again.");
+        }
+
+        return snapshot;
     }
 
     /// <summary>

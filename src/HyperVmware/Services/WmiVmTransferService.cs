@@ -10,7 +10,8 @@ namespace HyperVmware.Services;
 /// The host does the file work, so the service works with local and remote hosts.
 /// </summary>
 /// <remarks>
-/// Export: Msvm_VirtualSystemManagementService.ExportSystemDefinition.
+/// Export: Msvm_VirtualSystemManagementService.ExportSystemDefinition. To export one snapshot as a new virtual machine,
+/// CopySnapshotConfiguration is 2 and SnapshotVirtualSystem is the path of the snapshot settings.
 /// Import: <see cref="WmiPlannedImport"/> makes a planned system with ImportSystemDefinition. For a copy, it changes the data folders
 /// of the planned system and copies each disk with <see cref="FullCopyDiskProvisioner"/>.
 /// Then ValidatePlannedSystem and RealizePlannedSystem make the real virtual machine.
@@ -39,8 +40,15 @@ public sealed class WmiVmTransferService : VmTransferServiceBase
             using ManagementObject vm = _session.GetVirtualMachine(vmId);
             using ManagementObject service = _session.GetSingleton("Msvm_VirtualSystemManagementService");
             using ManagementObject settings = GetExportSettings(_session, vm);
+            using ManagementObject? snapshot = options.SnapshotId is { } snapshotId ? _session.GetSnapshot(vmId, snapshotId) : null;
 
             settings["CopySnapshotConfiguration"] = (byte)options.Snapshots;
+            if (snapshot is not null)
+            {
+                // Export one snapshot: the snapshot becomes the current state of the exported virtual machine.
+                settings["SnapshotVirtualSystem"] = snapshot.Path.Path;
+            }
+
             settings["CopyVmStorage"] = true;
             settings["CopyVmRuntimeInformation"] = true;
             settings["CreateVmExportSubdirectory"] = options.CreateSubfolder;
@@ -58,7 +66,7 @@ public sealed class WmiVmTransferService : VmTransferServiceBase
                     ["ExportDirectory"] = folder,
                     ["ExportSettingData"] = settings.GetText(TextFormat.WmiDtd20),
                 },
-                "Exporting the virtual machine",
+                snapshot is null ? "Exporting the virtual machine" : "Exporting the snapshot",
                 progress,
                 0,
                 99,

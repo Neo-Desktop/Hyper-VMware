@@ -71,7 +71,7 @@ Example: `tag:windows -is:off` finds the virtual machines with a "windows" tag t
 The application writes the library of each host to `%LOCALAPPDATA%\HyperVmware\Library\<host>.json`. The file keeps:
 
 - Each folder: identifier, name and parent.
-- Each virtual machine with a folder or tags: the virtual machine GUID, the folder identifier and the tags.
+- Each virtual machine with a folder, tags or template mode: the virtual machine GUID, the folder identifier, the tags and `IsTemplate` (see [TEMPLATES.md](TEMPLATES.md)).
 
 The application writes the file after each change. It writes a temporary file first, then replaces the old file. If the file is not good JSON, the library starts empty.
 
