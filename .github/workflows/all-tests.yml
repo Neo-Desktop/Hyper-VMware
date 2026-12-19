@@ -25,6 +25,8 @@ jobs:
     uses: ./.github/workflows/host-settings-tests.yml
   guest-additions:
     uses: ./.github/workflows/guest-additions.yml
+  drivers:
+    uses: ./.github/workflows/drivers.yml
   conversion:
     uses: ./.github/workflows/conversion.yml
   preferences:

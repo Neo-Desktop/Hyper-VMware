@@ -1,0 +1,49 @@
+; SPDX-License-Identifier: AGPL-3.0-only
+; Installs hvbus.sys as a demand-start kernel driver on Windows NT 4.0 and Windows 2000.
+; Install: right-click this file and select Install, or run
+;   rundll32 setupapi,InstallHinfSection DefaultInstall 132 <path>\HVBUS.INF
+; Remove: rundll32 setupapi,InstallHinfSection DefaultUninstall 132 <path>\HVBUS.INF
+; NT 3.51 has no SetupAPI: make the service key with HVBUS.REG values instead.
+
+[Version]
+Signature = "$Windows NT$"
+Provider = %Provider%
+DriverVer = 12/19/2026,0.1.0.0
+
+[SourceDisksNames]
+1 = %DiskName%,,,
+
+[SourceDisksFiles]
+hvbus.sys = 1
+
+[DestinationDirs]
+DefaultDestDir = 12
+
+[DefaultInstall]
+CopyFiles = Hvbus.Files
+
+[DefaultInstall.Services]
+AddService = hvbus,,Hvbus.Service
+
+[DefaultUninstall]
+DelFiles = Hvbus.Files
+
+[DefaultUninstall.Services]
+DelService = hvbus,0x00000200
+
+[Hvbus.Files]
+hvbus.sys
+
+; ServiceType 1: kernel driver. StartType 3: demand start ("net start hvbus").
+; ErrorControl 1: log a load error and continue.
+[Hvbus.Service]
+DisplayName = %ServiceName%
+ServiceType = 1
+StartType = 3
+ErrorControl = 1
+ServiceBinary = %12%\hvbus.sys
+
+[Strings]
+Provider = "Hyper-VMware"
+DiskName = "Hyper-VMware guest drivers disc"
+ServiceName = "Hyper-VMware VMBus probe"
