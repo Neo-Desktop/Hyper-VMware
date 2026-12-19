@@ -662,6 +662,45 @@
         </StackPanel>
     </DataTemplate>
 
+    <!-- Fibre Channel adapter. -->
+    <DataTemplate DataType="{x:Type s:FibreChannelAdapterPageViewModel}">
+        <StackPanel IsEnabled="{Binding IsEditable}">
+            <GroupBox Header="Virtual SAN" Style="{StaticResource Group}">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="Select the virtual SAN that the adapter connects to. To make or change a virtual SAN, click Edit > Virtual SAN Manager." />
+                    <ComboBox Width="300" HorizontalAlignment="Left" ItemsSource="{Binding SanChoices}" SelectedItem="{Binding SanName}" />
+                </StackPanel>
+            </GroupBox>
+            <GroupBox Header="World wide names" Style="{StaticResource Group}">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="200" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                            <RowDefinition />
+                        </Grid.RowDefinitions>
+                        <TextBlock Text="Set A, WWNN:" Style="{StaticResource FieldLabel}" />
+                        <TextBox Grid.Column="1" FontFamily="Consolas" Text="{Binding NodeA, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="1" Text="Set A, WWPN:" Style="{StaticResource FieldLabel}" />
+                        <TextBox Grid.Row="1" Grid.Column="1" FontFamily="Consolas" Text="{Binding PortA, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="2" Text="Set B, WWNN:" Style="{StaticResource FieldLabel}" />
+                        <TextBox Grid.Row="2" Grid.Column="1" FontFamily="Consolas" Text="{Binding NodeB, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock Grid.Row="3" Text="Set B, WWPN:" Style="{StaticResource FieldLabel}" />
+                        <TextBox Grid.Row="3" Grid.Column="1" FontFamily="Consolas" Text="{Binding PortB, UpdateSourceTrigger=PropertyChanged}" />
+                    </Grid>
+                    <Button Content="Create Addresses" HorizontalAlignment="Left" Margin="0,6,0,0" Padding="8,2" Command="{Binding CreateAddressesCommand}" />
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding AddressNote}" />
+                </StackPanel>
+            </GroupBox>
+            <TextBlock Style="{StaticResource Note}" Text="Hyper-V can add, change or remove this adapter only while the virtual machine is off." />
+        </StackPanel>
+    </DataTemplate>
+
     <!-- Display. -->
     <DataTemplate DataType="{x:Type s:DisplayPageViewModel}">
         <GroupBox Header="Display" Style="{StaticResource Group}">

@@ -187,6 +187,8 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
                     Read(vssd, "HighMmioGapSize") is null ? MmioSettings.Default.HighMmioGapMB : ReadLong(vssd, "HighMmioGapSize")),
                 GpuPartitions = BuildGpuPartitions(parts.GpuPartitions, gpus),
                 AssignedDevices = BuildAssignedDevices(scope, parts.PciDevices, pciDevices),
+                FibreChannelAdapters = BuildFibreChannelAdapters(parts.FcPorts, parts.FcConnections),
+                HostFibreChannel = ReadHostFibreChannel(scope),
                 AvailableGpus = gpus,
                 AvailablePciDevices = pciDevices,
                 HostNuma = ReadHostNuma(scope),
@@ -687,6 +689,12 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
         /// <summary>The assigned PCI Express devices.</summary>
         public List<ManagementObject> PciDevices { get; } = new();
 
+        /// <summary>The virtual Fibre Channel adapters.</summary>
+        public List<ManagementObject> FcPorts { get; } = new();
+
+        /// <summary>The SAN connections of the Fibre Channel adapters, keyed by the relative path of their adapter.</summary>
+        public Dictionary<string, ManagementObject> FcConnections { get; } = new(StringComparer.OrdinalIgnoreCase);
+
         /// <summary>The synthetic display controller. Null when the virtual machine has none.</summary>
         public ManagementObject? Display { get; private set; }
 
@@ -743,6 +751,12 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
                     return;
                 case PciExpressClass:
                     PciDevices.Add(Keep(item));
+                    return;
+                case WmiFibreChannel.PortClass:
+                    FcPorts.Add(Keep(item));
+                    return;
+                case WmiFibreChannel.ConnectionClass:
+                    FcConnections[SafeRelativePath(ReadString(item, "Parent"))] = Keep(item);
                     return;
                 case "Msvm_SyntheticDisplayControllerSettingData" when Display is null:
                     Display = Keep(item);

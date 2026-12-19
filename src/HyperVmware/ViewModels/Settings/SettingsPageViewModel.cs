@@ -152,6 +152,9 @@ public sealed class VmSettingsBuilder
     /// <summary>The assigned PCI Express devices.</summary>
     public List<AssignedDeviceSettings> AssignedDevices { get; } = new();
 
+    /// <summary>The virtual Fibre Channel adapters.</summary>
+    public List<FibreChannelAdapterSettings> FibreChannelAdapters { get; } = new();
+
     /// <summary>
     /// Makes the edited settings. When the virtual machine has passthrough devices, the method also sets
     /// the values that Hyper-V needs for them (see <see cref="PassthroughRequirements"/>).
@@ -177,5 +180,6 @@ public sealed class VmSettingsBuilder
         GpuPartitions = GpuPartitions.ToList(),
         AssignedDevices = AssignedDevices.ToList(),
         AutoProtect = AutoProtect,
+        FibreChannelAdapters = FibreChannelAdapters.ToList(),
     });
 }

@@ -1,5 +1,6 @@
 using HyperVmware.Models;
 using HyperVmware.Models.Settings;
+using HyperVmware.Networking.FibreChannel;
 
 namespace HyperVmware.Services.Settings;
 
@@ -63,7 +64,8 @@ public sealed class DemoVmSettingsService : IVmSettingsService
         {
             if (_store.TryGetValue(vmId, out VmHardwareSettings? stored))
             {
-                return stored;
+                // The SANs can change in the Virtual SAN Manager while the settings are stored.
+                return stored with { HostFibreChannel = DemoHostFibreChannel() };
             }
         }
 
@@ -176,6 +178,7 @@ public sealed class DemoVmSettingsService : IVmSettingsService
                 Resources = g.Resources ?? (Gpus.FirstOrDefault(h => h.Path == g.GpuPath) ?? Gpus[0]).Defaults,
             }).ToList(),
             AssignedDevices = edited.AssignedDevices.Select(d => d with { Id = Fix(d.Id) }).ToList(),
+            FibreChannelAdapters = RealizeFibreChannel(edited.FibreChannelAdapters, Fix),
 
             // The host gives a path to a new battery, and removes the path of a removed battery.
             Battery = edited.Battery is { } battery
@@ -191,6 +194,53 @@ public sealed class DemoVmSettingsService : IVmSettingsService
                 }
                 : null,
         };
+    }
+
+    /// <summary>
+    /// Gives the Fibre Channel values of the demo host: the SANs of the demo Virtual SAN Manager and the port names that the stored settings use.
+    /// </summary>
+    /// <returns>The values.</returns>
+    private HostFibreChannel DemoHostFibreChannel()
+    {
+        List<string> used;
+        lock (_lock)
+        {
+            used = _store.Values.SelectMany(v => v.FibreChannelAdapters).SelectMany(a => new[] { a.Addresses.PortA, a.Addresses.PortB }).ToList();
+        }
+
+        return new HostFibreChannel(DemoVirtualSanService.SanNames, DemoVirtualSanService.Range, used);
+    }
+
+    /// <summary>
+    /// Gives the Fibre Channel adapters as the host keeps them: a new adapter gets a permanent identifier, a SAN connection
+    /// gets an identifier, and an automatic address set gets the next free names of the demo range.
+    /// </summary>
+    /// <param name="adapters">The adapters after the edit.</param>
+    /// <param name="fix">Changes a temporary identifier to a permanent identifier.</param>
+    /// <returns>The adapters.</returns>
+    private List<FibreChannelAdapterSettings> RealizeFibreChannel(IReadOnlyList<FibreChannelAdapterSettings> adapters, Func<string, string> fix)
+    {
+        var used = adapters.SelectMany(a => new[] { a.Addresses.PortA, a.Addresses.PortB }).ToList();
+        var result = new List<FibreChannelAdapterSettings>(adapters.Count);
+        foreach (FibreChannelAdapterSettings adapter in adapters)
+        {
+            FcAddressSet addresses = adapter.Addresses;
+            if (addresses.IsAutomatic && DemoVirtualSanService.Range.Next(used) is { } next)
+            {
+                addresses = next;
+                used.Add(next.PortA);
+                used.Add(next.PortB);
+            }
+
+            result.Add(adapter with
+            {
+                Id = fix(adapter.Id),
+                ConnectionId = adapter.SanName.Length == 0 ? null : adapter.ConnectionId ?? $"demo:{Interlocked.Increment(ref _nextId)}",
+                Addresses = addresses.Normalized(),
+            });
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -285,6 +335,7 @@ public sealed class DemoVmSettingsService : IVmSettingsService
             KeyStorageSupported = !gen2,
             Video = new VideoSettings(Id("video"), VideoResolutionMode.Maximum, 1920, 1080),
             Battery = new BatterySettings(null, false),
+            HostFibreChannel = DemoHostFibreChannel(),
         };
     }
 

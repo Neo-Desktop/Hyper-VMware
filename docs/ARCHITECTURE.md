@@ -33,7 +33,7 @@
 | `src/HyperVmware.Usb` | USB passthrough over USB/IP, without WPF. See [USB-PASSTHROUGH-DESIGN.md](USB-PASSTHROUGH-DESIGN.md). |
 | `src/HyperVmware/Usb`, `ViewModels/Usb` | The USB services of the application and the Removable Devices window. |
 | `tests/HyperVmware.Usb.Tests` | Unit tests of `src/HyperVmware.Usb`. Run them with `dotnet run --project tests/HyperVmware.Usb.Tests`. |
-| `src/HyperVmware.Networking` | Virtual network model and logic, the MAC address types and the DHCP server, without WPF or WMI. See [NETWORK-EDITOR-DETAILS.md](NETWORK-EDITOR-DETAILS.md). |
+| `src/HyperVmware.Networking` | Virtual network model and logic, the MAC address types, the DHCP server and the Fibre Channel rules, without WPF or WMI. See [NETWORK-EDITOR-DETAILS.md](NETWORK-EDITOR-DETAILS.md) and [VIRTUAL-SAN-DETAILS.md](VIRTUAL-SAN-DETAILS.md). |
 | `src/HyperVmware.DhcpService` | The DHCP Windows service for NAT and host-only networks. |
 | `src/HyperVmware.Sharing` | Shared folders and file copy: settings, the Hyper-V socket address, the guest agent protocol, the received-file writer and the drop planner. This library does not need Windows. |
 | `src/HyperVmware.GuestAdditions` | `GuestAdditionsImage`: writes the Guest Additions ISO image. This library does not need Windows. |

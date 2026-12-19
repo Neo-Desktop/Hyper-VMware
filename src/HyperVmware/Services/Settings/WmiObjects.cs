@@ -36,6 +36,26 @@ internal static class WmiObjects
     }
 
     /// <summary>
+    /// Runs a query on a class that an older host, or a host without a feature, does not have.
+    /// The method gives an empty list for an unknown class.
+    /// </summary>
+    /// <param name="scope">The connected WMI scope.</param>
+    /// <param name="wql">The WQL query text.</param>
+    /// <returns>The results. The caller must release them.</returns>
+    public static List<ManagementObject> QueryOptional(ManagementScope scope, string wql)
+    {
+        try
+        {
+            return Query(scope, wql);
+        }
+        catch (ManagementException ex) when (ex.ErrorCode is ManagementStatus.InvalidClass or ManagementStatus.NotFound
+            or ManagementStatus.NotSupported or ManagementStatus.InvalidQuery)
+        {
+            return new List<ManagementObject>();
+        }
+    }
+
+    /// <summary>
     /// Runs a WQL query and gives the first result. The other results are released.
     /// </summary>
     /// <param name="scope">The connected WMI scope.</param>
@@ -104,6 +124,24 @@ internal static class WmiObjects
     /// <returns>The relative path, or an empty text when the input is empty.</returns>
     public static string RelativePath(string? path) =>
         string.IsNullOrEmpty(path) ? string.Empty : new ManagementPath(path).RelativePath;
+
+    /// <summary>
+    /// Gives the relative WMI path of a text. A text that is not a WMI path stays the same.
+    /// </summary>
+    /// <param name="path">The text.</param>
+    /// <returns>The relative path, or the text.</returns>
+    public static string SafeRelativePath(string path)
+    {
+        try
+        {
+            string relative = RelativePath(path);
+            return relative.Length > 0 ? relative : path;
+        }
+        catch (ArgumentException)
+        {
+            return path;
+        }
+    }
 
     /// <summary>
     /// Reads a property. Gives null when the property is not in the class, for example on an older host.

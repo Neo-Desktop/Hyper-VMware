@@ -14,24 +14,6 @@ public sealed partial class WmiVmSettingsService
     private const string PciExpressClass = "Msvm_PciExpressSettingData";
 
     /// <summary>
-    /// Runs a query on a class that an older host does not have. The method gives an empty list for an unknown class.
-    /// </summary>
-    /// <param name="scope">The connected WMI scope.</param>
-    /// <param name="wql">The WQL query text.</param>
-    /// <returns>The results. The caller must release them.</returns>
-    private static List<ManagementObject> QueryOptional(ManagementScope scope, string wql)
-    {
-        try
-        {
-            return Query(scope, wql);
-        }
-        catch (ManagementException ex) when (ex.ErrorCode is ManagementStatus.InvalidClass or ManagementStatus.NotFound or ManagementStatus.NotSupported)
-        {
-            return new List<ManagementObject>();
-        }
-    }
-
-    /// <summary>
     /// Reads an unsigned number property.
     /// </summary>
     /// <param name="item">The WMI object.</param>
@@ -175,24 +157,6 @@ public sealed partial class WmiVmSettingsService
             ?? gpus.FirstOrDefault(g => g.Path.Contains(hostResource, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(g.Name, hostResource, StringComparison.OrdinalIgnoreCase));
         return match?.Path ?? hostResource;
-    }
-
-    /// <summary>
-    /// Gives the relative WMI path of a text. A text that is not a WMI path stays the same.
-    /// </summary>
-    /// <param name="path">The text.</param>
-    /// <returns>The relative path, or the text.</returns>
-    private static string SafeRelativePath(string path)
-    {
-        try
-        {
-            string relative = RelativePath(path);
-            return relative.Length > 0 ? relative : path;
-        }
-        catch (ArgumentException)
-        {
-            return path;
-        }
     }
 
     /// <summary>

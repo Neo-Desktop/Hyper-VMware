@@ -36,6 +36,7 @@ The "Virtual Machine Settings" dialog shows and changes the hardware and the opt
 | Serial Port | Named pipe path, for example `\\.\pipe\com1`. | Yes. |
 | GPU Partition | Host GPU (or any GPU), and the minimum, optimal and maximum VRAM, encode, decode and compute resources. See [GPU-AND-PCI-PASSTHROUGH.md](GPU-AND-PCI-PASSTHROUGH.md). | No. |
 | PCI Device | A host PCI Express device that is dismounted from the host (Discrete Device Assignment). See [GPU-AND-PCI-PASSTHROUGH.md](GPU-AND-PCI-PASSTHROUGH.md). | No. |
+| Fibre Channel Adapter | Virtual SAN, and the WWNN and WWPN of address set A and set B. Up to 4 adapters. See [VIRTUAL-SAN.md](VIRTUAL-SAN.md). | No. |
 | Display | Screen resolution of the synthetic display: the default resolution, all resolutions up to a maximum, or one resolution. | No. |
 | Battery | Pass-through of the host battery. The host must be Windows 10 version 1709 or later, or Windows Server 2016 or later. | No. |
 
@@ -97,7 +98,7 @@ The dialog also sets the stop action, the cache types and the memory-mapped I/O 
 
 1. The dialog validates all the pages. If a page has an error, the dialog shows the page and does not apply.
 2. The dialog compares the edited settings with the settings that it read. It sends only the changes.
-3. The changes are applied in this order: removed devices, options (with the memory-mapped I/O space), processor and memory, key protector, security, integration services, serial ports, new controllers, new drives, changed drives, new network adapters, changed network adapters, GPU partitions and PCI devices.
+3. The changes are applied in this order: removed devices, options (with the memory-mapped I/O space), processor and memory, key protector, security, integration services, serial ports, new controllers, new drives, changed drives, new network adapters, changed network adapters, GPU partitions and PCI devices, Fibre Channel adapters.
 4. If a step fails, the steps after it are not applied. The steps before it stay applied. The dialog reads the settings again and shows the error.
 
 ## 6. Troubleshooting

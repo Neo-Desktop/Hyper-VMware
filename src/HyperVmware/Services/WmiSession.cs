@@ -85,6 +85,42 @@ public sealed class WmiSession
     }
 
     /// <summary>
+    /// Runs an operation on a background thread and changes WMI errors to <see cref="HyperVServiceException"/>.
+    /// The WMI services use this method, so that all their errors name the operation and the host.
+    /// </summary>
+    /// <typeparam name="T">The result type.</typeparam>
+    /// <param name="what">What the operation does, for the error text. For example "read the virtual switches".</param>
+    /// <param name="operation">The operation.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    /// <returns>The result of the operation.</returns>
+    public Task<T> RunAsync<T>(string what, Func<T> operation, CancellationToken cancellationToken) =>
+        Task.Run(() =>
+        {
+            try
+            {
+                return operation();
+            }
+            catch (Exception ex) when (ex is ManagementException or System.Runtime.InteropServices.COMException or UnauthorizedAccessException)
+            {
+                throw new HyperVServiceException($"Cannot {what} on {HostDisplayName}: {ex.Message}", ex);
+            }
+        }, cancellationToken);
+
+    /// <summary>
+    /// Runs an operation without a result. See <see cref="RunAsync{T}"/>.
+    /// </summary>
+    /// <param name="what">What the operation does, for the error text.</param>
+    /// <param name="operation">The operation.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    /// <returns>A task that completes when the operation is done.</returns>
+    public Task RunAsync(string what, Action operation, CancellationToken cancellationToken) =>
+        RunAsync<bool>(what, () =>
+        {
+            operation();
+            return true;
+        }, cancellationToken);
+
+    /// <summary>
     /// Runs a WQL query and gives the results. The caller must release each result.
     /// </summary>
     /// <param name="scope">The connected scope.</param>

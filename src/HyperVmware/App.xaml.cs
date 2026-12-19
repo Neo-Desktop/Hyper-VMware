@@ -44,6 +44,13 @@ public partial class App : Application
         _ => new DemoNetworkService();
 
     /// <summary>
+    /// Makes the virtual SAN service for a host connection. The Virtual SAN Manager uses it.
+    /// The value is set at startup: the demo service with --demo, otherwise the WMI service.
+    /// </summary>
+    public static Func<HostConnection, IVirtualSanService> VirtualSanServiceFactory { get; private set; } =
+        _ => new DemoVirtualSanService();
+
+    /// <summary>
     /// Adds the handlers for unexpected errors, starts the application as administrator when necessary, reads the preferences, makes the main window and the
     /// notification area icon, shows the window, connects to the saved hosts and runs the automatic update check. Demo mode does not read or write the saved host list or the preferences,
     /// and does not check for updates automatically.
@@ -83,6 +90,9 @@ public partial class App : Application
         NetworkServiceFactory = demo
             ? _ => new DemoNetworkService()
             : c => new WmiNetworkService(c);
+        VirtualSanServiceFactory = demo
+            ? _ => new DemoVirtualSanService()
+            : c => new WmiVirtualSanService(c);
 
         Func<HostConnection, IGuestAdditionsService> guestAdditionsFactory = demo
             ? _ => new DemoGuestAdditionsService()
