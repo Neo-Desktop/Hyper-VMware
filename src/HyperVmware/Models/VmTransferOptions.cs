@@ -11,6 +11,12 @@ public enum SnapshotExportMode : byte
 
     /// <summary>Copy only the current state of the virtual machine.</summary>
     NoSnapshots = 1,
+
+    /// <summary>
+    /// Copy one snapshot as the current state of a new virtual machine. The export has no snapshots.
+    /// <see cref="VmExportOptions.SnapshotId"/> names the snapshot.
+    /// </summary>
+    OneSnapshot = 2,
 }
 
 /// <summary>
@@ -52,11 +58,26 @@ public enum VmImportMode
 /// <param name="Snapshots">The snapshots to copy.</param>
 /// <param name="LiveState">How to capture a running virtual machine.</param>
 /// <param name="CreateSubfolder">True to put the export in a subfolder with the name of the virtual machine.</param>
+/// <param name="SnapshotId">
+/// The <see cref="VmSnapshotInfo.Id"/> of the snapshot to export, for <see cref="SnapshotExportMode.OneSnapshot"/>. Null for the other modes.
+/// </param>
 public sealed record VmExportOptions(
     string DestinationFolder,
     SnapshotExportMode Snapshots = SnapshotExportMode.AllSnapshots,
     LiveStateCapture LiveState = LiveStateCapture.SavedState,
-    bool CreateSubfolder = true);
+    bool CreateSubfolder = true,
+    string? SnapshotId = null)
+{
+    /// <summary>
+    /// Makes the settings to export one snapshot as a new virtual machine.
+    /// </summary>
+    /// <param name="destinationFolder">The folder on the host that gets the export.</param>
+    /// <param name="snapshotId">The <see cref="VmSnapshotInfo.Id"/> of the snapshot.</param>
+    /// <param name="createSubfolder">True to put the export in a subfolder with the name of the virtual machine.</param>
+    /// <returns>The settings.</returns>
+    public static VmExportOptions ForSnapshot(string destinationFolder, string snapshotId, bool createSubfolder = true) =>
+        new(destinationFolder, SnapshotExportMode.OneSnapshot, LiveStateCapture.SavedState, createSubfolder, snapshotId);
+}
 
 /// <summary>
 /// The settings of one import.

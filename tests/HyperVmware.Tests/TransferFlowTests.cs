@@ -156,6 +156,30 @@ public class TransferFlowTests
     }
 
     /// <summary>
+    /// Makes sure that the Export dialog for one snapshot exports only that snapshot, with no live state choices,
+    /// and that the demo export completes.
+    /// </summary>
+    /// <returns>A task that completes when the test is done.</returns>
+    [Fact]
+    public async Task ExportDialog_OneSnapshot()
+    {
+        var vm = new VmItemViewModel(new VirtualMachine { Id = VmId, Name = "Web01", State = VmState.Running });
+        var snapshot = new VmSnapshotInfo("Microsoft:5D3B0E5E-0000-4000-8000-000000000001", "Clean install", DateTime.Now, null);
+        var viewModel = new ExportDialogViewModel(new DemoVmTransferService(TimeSpan.Zero), vm, snapshot) { DestinationFolder = @"D:\Exports" };
+
+        Assert.False(viewModel.IsWholeVm);
+        Assert.False(viewModel.IsRunning);
+        Assert.Contains("Clean install", viewModel.Title);
+        Assert.Equal(SnapshotExportMode.OneSnapshot, viewModel.Options.Snapshots);
+        Assert.Equal(snapshot.Id, viewModel.Options.SnapshotId);
+
+        await viewModel.StartAsync();
+
+        Assert.False(viewModel.HasError);
+        Assert.True(viewModel.IsDone);
+    }
+
+    /// <summary>
     /// An <see cref="IProgress{T}"/> that calls its action at once, on the same thread.
     /// <see cref="Progress{T}"/> uses the thread pool in tests, so the order is not known.
     /// </summary>

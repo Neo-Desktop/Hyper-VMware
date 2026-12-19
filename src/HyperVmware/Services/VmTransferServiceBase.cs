@@ -45,6 +45,17 @@ public abstract class VmTransferServiceBase : HostOperationServiceBase, IVmTrans
         }
 
         RequireRootedPath(options.DestinationFolder, "export folder");
+
+        bool oneSnapshot = options.Snapshots == SnapshotExportMode.OneSnapshot;
+        if (oneSnapshot && string.IsNullOrWhiteSpace(options.SnapshotId))
+        {
+            throw new HyperVServiceException("Select a snapshot to export.");
+        }
+
+        if (!oneSnapshot && options.SnapshotId is not null)
+        {
+            throw new HyperVServiceException("A snapshot can be given only for the export of one snapshot.");
+        }
     }
 
     /// <summary>

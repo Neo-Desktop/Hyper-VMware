@@ -58,8 +58,8 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Lets Rename run when the virtual machine has a connection and no operation in progress.
-    /// Delete from Disk also needs a virtual machine that is off or suspended.
+    /// Lets Rename and Template Mode run when the virtual machine has a connection and no operation in progress.
+    /// Delete from Disk also needs a virtual machine that is off or suspended and is not a template.
     /// </summary>
     /// <param name="sender">The window.</param>
     /// <param name="e">The command data.</param>
@@ -70,7 +70,7 @@ public partial class MainWindow
             && TargetVm(e.OriginalSource) is { } vm
             && _viewModel.ConnectionFor(vm) is not null
             && !_vmBusy.Contains(vm.Id)
-            && (e.Command != DeleteVmCommand || VmManageRules.CanDelete(vm.State));
+            && (e.Command != DeleteVmCommand || (VmManageRules.CanDelete(vm.State) && !vm.IsTemplate));
     }
 
     /// <summary>
@@ -122,7 +122,8 @@ public partial class MainWindow
     {
         if (TargetVm(e.OriginalSource) is not { } vm
             || _viewModel.ConnectionFor(vm) is not { } connection
-            || !VmManageRules.CanDelete(vm.State))
+            || !VmManageRules.CanDelete(vm.State)
+            || IsBlockedByTemplate(vm, TemplateGuardedOperation.DeleteVm, "Delete from Disk"))
         {
             return;
         }

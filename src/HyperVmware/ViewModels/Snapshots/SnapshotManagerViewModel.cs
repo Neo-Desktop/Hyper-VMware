@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
+using HyperVmware.Manage;
 using HyperVmware.Models;
 using HyperVmware.Models.Snapshots;
 using HyperVmware.Services;
@@ -9,7 +10,8 @@ namespace HyperVmware.ViewModels.Snapshots;
 
 /// <summary>
 /// The view model of the VMware-style Snapshot Manager of one virtual machine. It shows the checkpoint tree
-/// and takes, applies (Go To, Revert), branches, deletes and renames checkpoints.
+/// and takes, applies (Go To, Revert), branches, deletes and renames checkpoints. It also starts a clone or an export
+/// of one checkpoint. For a template, it does not delete checkpoints, because linked clones can use them.
 /// The main window also uses it without a window, for the VM > Snapshot menu commands.
 /// </summary>
 public sealed class SnapshotManagerViewModel : ObservableObject
@@ -22,6 +24,7 @@ public sealed class SnapshotManagerViewModel : ObservableObject
 
     private readonly ISnapshotService _service;
     private readonly ISnapshotPrompts _prompts;
+    private readonly ISnapshotTransfers? _transfers;
     private readonly Dictionary<string, VmThumbnail?> _thumbnails = new(StringComparer.OrdinalIgnoreCase);
     private SnapshotTree? _tree;
     private SnapshotNodeViewModel? _selectedNode;
@@ -31,6 +34,7 @@ public sealed class SnapshotManagerViewModel : ObservableObject
     private bool _isBusy;
     private string _statusText = string.Empty;
     private string? _errorText;
+    private bool _isTemplate;
 
     /// <summary>
     /// Makes the snapshot manager of one virtual machine. Call <see cref="LoadAsync"/> to read the tree.
@@ -39,10 +43,12 @@ public sealed class SnapshotManagerViewModel : ObservableObject
     /// <param name="vmId">The virtual machine GUID.</param>
     /// <param name="vmName">The virtual machine name.</param>
     /// <param name="prompts">Shows the questions to the user.</param>
-    public SnapshotManagerViewModel(ISnapshotService service, string vmId, string vmName, ISnapshotPrompts prompts)
+    /// <param name="transfers">Opens the Clone wizard and the Export dialog for a checkpoint. Null hides these operations.</param>
+    public SnapshotManagerViewModel(ISnapshotService service, string vmId, string vmName, ISnapshotPrompts prompts, ISnapshotTransfers? transfers = null)
     {
         _service = service;
         _prompts = prompts;
+        _transfers = transfers;
         VmId = vmId;
         VmName = vmName;
 
@@ -50,8 +56,10 @@ public sealed class SnapshotManagerViewModel : ObservableObject
         GoToCommand = new RelayCommand(async _ => await GoToAsync(), _ => CanChange && SelectedSnapshot is not null);
         RevertCommand = new RelayCommand(async _ => await RevertAsync(), _ => CanChange && CurrentSnapshot is not null);
         BranchCommand = new RelayCommand(async _ => await BranchAsync(), _ => CanChange && SelectedSnapshot is not null);
-        DeleteCommand = new RelayCommand(async _ => await DeleteAsync(false), _ => CanChange && SelectedSnapshot is not null);
-        DeleteTreeCommand = new RelayCommand(async _ => await DeleteAsync(true), _ => CanChange && SelectedSnapshot is not null);
+        DeleteCommand = new RelayCommand(async _ => await DeleteAsync(false), _ => CanDelete);
+        DeleteTreeCommand = new RelayCommand(async _ => await DeleteAsync(true), _ => CanDelete);
+        CloneCommand = new RelayCommand(_ => Transfer(t => t.Clone), _ => CanTransfer);
+        ExportCommand = new RelayCommand(_ => Transfer(t => t.Export), _ => CanTransfer);
         SaveDetailsCommand = new RelayCommand(async _ => await SaveDetailsAsync(), _ => CanChange && IsDetailsChanged);
         RefreshCommand = new RelayCommand(async _ => await LoadAsync(), _ => !IsBusy);
     }
@@ -64,6 +72,28 @@ public sealed class SnapshotManagerViewModel : ObservableObject
 
     /// <summary>The virtual machine name.</summary>
     public string VmName { get; }
+
+    /// <summary>
+    /// True when template mode is on for the virtual machine. Then the delete operations are not available.
+    /// </summary>
+    public bool IsTemplate
+    {
+        get => _isTemplate;
+        set
+        {
+            if (SetProperty(ref _isTemplate, value))
+            {
+                OnPropertyChanged(nameof(TemplateNotice));
+                CommandManager.InvalidateRequerySuggested();
+            }
+        }
+    }
+
+    /// <summary>The text that tells why snapshots cannot be deleted. Null when the virtual machine is not a template.</summary>
+    public string? TemplateNotice => VmTemplateRules.BlockReason(_isTemplate, TemplateGuardedOperation.DeleteSnapshot, VmName);
+
+    /// <summary>True when the window shows the Clone and Export operations.</summary>
+    public bool CanTransferSnapshots => _transfers is not null;
 
     /// <summary>The window title.</summary>
     public string Title => $"{VmName} - Snapshot Manager";
@@ -218,6 +248,12 @@ public sealed class SnapshotManagerViewModel : ObservableObject
     /// <summary>Deletes the selected checkpoint and all the checkpoints below it.</summary>
     public RelayCommand DeleteTreeCommand { get; }
 
+    /// <summary>Opens the Clone wizard with the selected checkpoint as the source.</summary>
+    public RelayCommand CloneCommand { get; }
+
+    /// <summary>Opens the Export dialog to export the selected checkpoint as a new virtual machine.</summary>
+    public RelayCommand ExportCommand { get; }
+
     /// <summary>Saves the name and the description of the selected checkpoint.</summary>
     public RelayCommand SaveDetailsCommand { get; }
 
@@ -226,6 +262,12 @@ public sealed class SnapshotManagerViewModel : ObservableObject
 
     /// <summary>True when an operation can start.</summary>
     private bool CanChange => !IsBusy && _tree is not null;
+
+    /// <summary>True when the selected checkpoint can be deleted: an operation can start and template mode is off.</summary>
+    private bool CanDelete => CanChange && SelectedSnapshot is not null && !_isTemplate;
+
+    /// <summary>True when the selected checkpoint can be cloned or exported.</summary>
+    private bool CanTransfer => _transfers is not null && !IsBusy && SelectedSnapshot is not null;
 
     /// <summary>
     /// Reads the tree from the host and shows it. The selection stays on the same checkpoint when it still exists.
@@ -333,6 +375,12 @@ public sealed class SnapshotManagerViewModel : ObservableObject
             return;
         }
 
+        if (TemplateNotice is { } notice)
+        {
+            ErrorText = notice;
+            return;
+        }
+
         int below = CountSnapshotsBelow(target.Node);
         string message = includeChildren && below > 0
             ? $"Delete \"{target.Name}\" and the {below} snapshot(s) below it? You cannot undo this operation."
@@ -368,6 +416,21 @@ public sealed class SnapshotManagerViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Gives the selected checkpoint in the form that the clone and export services use.
+    /// </summary>
+    /// <returns>The checkpoint, or null when no checkpoint is selected.</returns>
+    public VmSnapshotInfo? SelectedSnapshotInfo()
+    {
+        if (SelectedSnapshot?.Node.Snapshot is not { } snapshot)
+        {
+            return null;
+        }
+
+        string? parent = snapshot.ParentId is { } parentId ? SnapshotWmiText.ToInstanceId(parentId) : null;
+        return new VmSnapshotInfo(SnapshotWmiText.ToInstanceId(snapshot.Id), snapshot.Name, snapshot.Created, parent);
+    }
+
+    /// <summary>
     /// Gives the first free name of the form "Snapshot N", as VMware does.
     /// </summary>
     /// <returns>The name.</returns>
@@ -383,6 +446,19 @@ public sealed class SnapshotManagerViewModel : ObservableObject
         }
 
         return $"Snapshot {number}";
+    }
+
+    /// <summary>
+    /// Starts a clone or an export of the selected checkpoint.
+    /// </summary>
+    /// <param name="operation">Selects the operation of <see cref="ISnapshotTransfers"/>.</param>
+    private void Transfer(Func<ISnapshotTransfers, Action<VmSnapshotInfo>> operation)
+    {
+        if (CanTransfer && SelectedSnapshotInfo() is { } snapshot)
+        {
+            ErrorText = null;
+            operation(_transfers!)(snapshot);
+        }
     }
 
     /// <summary>

@@ -1,4 +1,5 @@
 using System.Windows;
+using HyperVmware.Models;
 using HyperVmware.Services;
 using HyperVmware.ViewModels;
 using HyperVmware.Views;
@@ -29,8 +30,20 @@ public partial class MainWindow
             return;
         }
 
-        var viewModel = new ExportDialogViewModel(App.CreateTransferService(connection), vm) { CanBrowse = connection.IsLocal };
-        new ExportDialog(viewModel) { Owner = this }.ShowDialog();
+        ShowExportDialog(vm, connection, this, null);
+    }
+
+    /// <summary>
+    /// Opens the Export dialog for a virtual machine, or for one snapshot of it.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    /// <param name="connection">The host of the virtual machine.</param>
+    /// <param name="owner">The owner window of the dialog, for example the snapshot manager.</param>
+    /// <param name="snapshot">The snapshot to export as a new virtual machine, or null to export the virtual machine.</param>
+    private static void ShowExportDialog(VmItemViewModel vm, HostConnection connection, Window owner, VmSnapshotInfo? snapshot)
+    {
+        var viewModel = new ExportDialogViewModel(App.CreateTransferService(connection), vm, snapshot) { CanBrowse = connection.IsLocal };
+        new ExportDialog(viewModel) { Owner = owner }.ShowDialog();
     }
 
     /// <summary>
