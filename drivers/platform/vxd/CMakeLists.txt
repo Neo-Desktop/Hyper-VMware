@@ -20,7 +20,9 @@ set(HV_VXD ${CMAKE_CURRENT_BINARY_DIR}/hvbus.vxd)
 add_custom_command(
     OUTPUT ${HV_VXD}
     COMMAND ${HV_JWLINK} @${CMAKE_CURRENT_SOURCE_DIR}/hvbus.lnk @${HV_VXD_OBJLIST}
-    DEPENDS ${HV_VXD_OBJECTS} ${CMAKE_CURRENT_SOURCE_DIR}/hvbus.lnk ${HV_VXD_OBJLIST}
+    # The INF goes next to the VxD, so the build output and the CI artifact have both files.
+    COMMAND ${CMAKE_COMMAND} -E copy_if_different ${CMAKE_CURRENT_SOURCE_DIR}/hvbus.inf ${CMAKE_CURRENT_BINARY_DIR}
+    DEPENDS ${HV_VXD_OBJECTS} ${CMAKE_CURRENT_SOURCE_DIR}/hvbus.lnk ${CMAKE_CURRENT_SOURCE_DIR}/hvbus.inf ${HV_VXD_OBJLIST}
     WORKING_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}
     COMMENT "Linking HVBUS.VXD with JWlink"
     VERBATIM)

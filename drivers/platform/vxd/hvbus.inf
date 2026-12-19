@@ -1,0 +1,38 @@
+; SPDX-License-Identifier: AGPL-3.0-only
+; Installs HVBUS.VXD as a static VxD on Windows 95, 98 and Me. It loads at the next restart.
+; Install: right-click this file and select Install, or run
+;   rundll setupx.dll,InstallHinfSection DefaultInstall 132 <path>\HVBUS.INF
+; Remove: rundll setupx.dll,InstallHinfSection DefaultUninstall 132 <path>\HVBUS.INF
+; The VMM loads each StaticVxD value under Services\VxD at boot, the same as a device= line in SYSTEM.INI.
+
+[Version]
+Signature = "$CHICAGO$"
+Provider = %Provider%
+
+[SourceDisksNames]
+1 = %DiskName%,,0
+
+[SourceDisksFiles]
+hvbus.vxd = 1
+
+[DestinationDirs]
+DefaultDestDir = 11
+
+[DefaultInstall]
+CopyFiles = Hvbus.Files
+AddReg = Hvbus.Reg
+
+[DefaultUninstall]
+DelFiles = Hvbus.Files
+DelReg = Hvbus.Reg
+
+[Hvbus.Files]
+hvbus.vxd
+
+[Hvbus.Reg]
+HKLM,System\CurrentControlSet\Services\VxD\HVBUS,StaticVxD,,hvbus.vxd
+HKLM,System\CurrentControlSet\Services\VxD\HVBUS,Start,1,00
+
+[Strings]
+Provider = "Hyper-VMware"
+DiskName = "Hyper-VMware guest drivers disc"

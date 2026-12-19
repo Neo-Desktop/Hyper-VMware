@@ -6,6 +6,7 @@
 drivers/
   CMakeLists.txt, CMakePresets.json   build; presets "host" and "guest"
   cmake/toolchains/                   guest toolchain files
+  cd/                                 test disc: README.TXT and the hvdrivers.iso build
   core/include/hv/                    portable core headers
   core/include/hv/guest/              x86 helpers for guest builds only (CPUID, MSR, port I/O, COM1)
   core/src/                           portable core sources; runtime.cpp is for guest builds only
@@ -24,11 +25,16 @@ cd drivers
 cmake --preset host && cmake --build --preset host && ctest --preset host   # unit tests
 cmake --preset guest && cmake --build --preset guest                       # build/guest/platform/nt/hvbus.sys
                                                                            # build/guest/platform/vxd/hvbus.vxd
+                                                                           # build/guest/cd/hvdrivers.iso
 ```
 
 The NT driver imports only from `ntoskrnl.exe`. The import library comes from `platform/nt/ntoskrnl.def`, our own list of the functions that the driver calls. CI fails if the driver imports anything else.
 
 The VxD is made in two steps. clang compiles the same core to COFF objects, with the same flags as the NT driver. JWlink links them with `platform/vxd/hvbus.lnk` into an LE file with module type 0x38000 (a Windows 9x VxD that loads statically or through VXDLDR). Export ordinal 1 is `HVBUS_DDB`, the Device Descriptor Block. CI checks the LE signature, the module type and the DDB name.
+
+Each driver has an INF file for the right-click Install command: `platform/nt/hvbus.inf` (NT 4.0 and Windows 2000, a demand-start service) and `platform/vxd/hvbus.inf` (Windows 9x, a `StaticVxD` registry value that loads at the next restart). The build copies each INF next to its driver.
+
+When `xorriso` is on `PATH`, the build also writes `hvdrivers.iso`, a test disc with ISO 9660 level 1 and Joliet names. It has `README.TXT`, `NT\` (`HVBUS.SYS`, `HVBUS.INF`, `HVBUS.REG`) and `WIN9X\` (`HVBUS.VXD`, `HVBUS.INF`). CI checks this file list and uploads the disc with the drivers. INF, REG and TXT files keep CR LF line endings (`drivers/.gitattributes`). This disc is for driver tests. The Guest Additions disc will take the same files later.
 
 ## 3. Kernel code rules
 
@@ -50,8 +56,8 @@ The toolchain file sets these rules for all guest code:
    `Set-VMComPort -VMName <vm> -Number 1 -Path \\.\pipe\hvbus`
 2. For NT 3.51 and NT4, turn on processor compatibility for older systems while the VM is off:
    `Set-VMProcessor -VMName <vm> -CompatibilityForOlderOperatingSystemsEnabled $true`
-3. Copy `hvbus.sys` to `%SystemRoot%\System32\drivers` in the guest.
-4. Make the service key. On NT4 and Windows 2000, import `hvbus.reg`, which the build puts next to `hvbus.sys` (and in the CI artifact). On NT 3.51, make the same values with Regedt32.
+3. Insert `hvdrivers.iso` in the VM. On NT4 and Windows 2000, open `NT\` on the disc, right-click `HVBUS.INF` and select Install. This copies the driver and makes the service.
+4. If the Install command does not make the service (possible on NT4), or on NT 3.51: copy `HVBUS.SYS` to `%SystemRoot%\System32\drivers`, then import `HVBUS.REG` (NT4) or make its values with Regedt32 (NT 3.51), and restart.
 5. Connect a terminal to `\\.\pipe\hvbus` (for example PuTTY, serial line `\\.\pipe\hvbus`).
 6. In the guest, run `net start hvbus`. Then run `net stop hvbus`.
 
@@ -71,11 +77,10 @@ hvbus: unload
 ### 4.2 Windows 95, 98 or ME
 
 1. Do steps 1 and 2 of section 4.1 (COM1 pipe and processor compatibility).
-2. Copy `hvbus.vxd` to `C:\WINDOWS\SYSTEM` in the guest.
-3. In `C:\WINDOWS\SYSTEM.INI`, add this line to the `[386Enh]` section: `device=hvbus.vxd`
-4. Connect a terminal to `\\.\pipe\hvbus`, then restart the guest.
+2. Insert `hvdrivers.iso` in the VM. Open `WIN9X\` on the disc, right-click `HVBUS.INF` and select Install. Or, by hand: copy `HVBUS.VXD` to `C:\WINDOWS\SYSTEM` and add `device=hvbus.vxd` to the `[386Enh]` section of `SYSTEM.INI`.
+3. Connect a terminal to `\\.\pipe\hvbus`, then restart the guest.
 
-The VxD runs the probe at `Device_Init`, early in the boot. The output is the same as for NT, but the first line says `on Windows 9x` and there is no `unload` line, because a VxD that loads from SYSTEM.INI stays loaded. To remove it, delete the line from SYSTEM.INI. If Windows does not start, start it in safe mode (F8), which does not load the VxD, and send the last COM1 lines.
+The VxD runs the probe at `Device_Init`, early in the boot. The output is the same as for NT, but the first line says `on Windows 9x` and there is no `unload` line, because a static VxD stays loaded. To remove it, run `rundll setupx.dll,InstallHinfSection DefaultUninstall 132 <disc>\WIN9X\HVBUS.INF`, or delete the SYSTEM.INI line if you added it by hand. If Windows does not start, start it in safe mode (F8), which does not load the VxD, and send the last COM1 lines.
 
 ### 4.3 What to record
 

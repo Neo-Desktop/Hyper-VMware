@@ -47,10 +47,10 @@ jobs:
         working-directory: drivers
     steps:
       - uses: actions/checkout@v7
-      - name: Install CMake and Ninja if the image has none
+      - name: Install CMake, Ninja and xorriso if the image has none
         run: |
-          if ! command -v cmake >/dev/null || ! command -v ninja >/dev/null; then
-            apt-get update && apt-get install -y --no-install-recommends cmake ninja-build
+          if ! command -v cmake >/dev/null || ! command -v ninja >/dev/null || ! command -v xorriso >/dev/null; then
+            apt-get update && apt-get install -y --no-install-recommends cmake ninja-build xorriso
           fi
       - name: Restore JWlink
         id: jwlink-cache
@@ -86,10 +86,19 @@ jobs:
           test "$sig" = "LE"
           test "$flags" = "00038000"
           grep -a -q "HVBUS   " "$f"
+      - name: Check the files on the disc image
+        run: |
+          xorriso -indev build/guest/cd/hvdrivers.iso -find / -type f 2>/dev/null | sort > /tmp/disc.txt
+          cat /tmp/disc.txt
+          printf "%s\n" "'/NT/HVBUS.INF'" "'/NT/HVBUS.REG'" "'/NT/HVBUS.SYS'" "'/README.TXT'" "'/WIN9X/HVBUS.INF'" "'/WIN9X/HVBUS.VXD'" > /tmp/expected.txt
+          diff /tmp/expected.txt /tmp/disc.txt
       - uses: actions/upload-artifact@v7
         with:
           name: hvbus-guest
           path: |
             drivers/build/guest/platform/nt/hvbus.sys
             drivers/build/guest/platform/nt/hvbus.reg
+            drivers/build/guest/platform/nt/hvbus.inf
             drivers/build/guest/platform/vxd/hvbus.vxd
+            drivers/build/guest/platform/vxd/hvbus.inf
+            drivers/build/guest/cd/hvdrivers.iso
