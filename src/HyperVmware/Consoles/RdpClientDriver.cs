@@ -299,7 +299,10 @@ internal sealed class RdpClientDriver : IDisposable
 
         advanced.AuthenticationLevel = endpoint.Kind == RdpSessionKind.GuestNetwork ? 2 : 0;
         advanced.SmartSizing = options.SmartSizing && !options.RemoteProgramMode;
-        advanced.RelativeMouseMode = endpoint.Kind == RdpSessionKind.Basic;
+        // Absolute mouse mode for each session kind. The Hyper-V host changes the positions to the input that the guest
+        // mouse device needs. Relative mode on a basic session reverses the vertical movement of the guest pointer
+        // on Windows 11 24H2 and later hosts: the pointer moves up when the local pointer moves down.
+        advanced.RelativeMouseMode = false;
         advanced.EnableAutoReconnect = true;
         advanced.ContainerHandledFullScreen = 0;
         advanced.DisplayConnectionBar = true;
