@@ -2,8 +2,6 @@
 
 The thumbnail bar is at the bottom of the main window, above the status bar. It shows a small live picture of each powered-on virtual machine of all connected hosts, as the thumbnail bar of VMware Workstation does.
 
-![The thumbnail bar below the Home tab](images/home.png)
-
 ## 1. Procedures
 
 ### 1.1 Switch to a running virtual machine

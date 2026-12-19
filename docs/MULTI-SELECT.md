@@ -2,8 +2,6 @@
 
 You can select more than one virtual machine in the Home list and in the library tree, as in VMware Workstation. The power and snapshot commands then act on all selected virtual machines. The selected virtual machines can be on different hosts.
 
-![The Home list with three selected virtual machines](images/home-multi-select.png)
-
 ## 1. Procedures
 
 ### 1.1 Select more than one virtual machine
