@@ -39,9 +39,11 @@ This document gives a short description of each feature and a link to its guide.
 - The toolbar and the VM > Power menu power on, shut down, suspend, pause, power off and reset a virtual machine.
 - Right-click a virtual machine for all its commands, including Rename (F2) and Delete from Disk (Del). See [MANAGE-VMS.md](MANAGE-VMS.md).
 - The Snapshot Manager (Ctrl+M) shows the snapshot tree. It takes, reverts, branches and deletes snapshots. See [SNAPSHOTS.md](SNAPSHOTS.md).
+- AutoProtect takes a snapshot each half hour, hour or day while a virtual machine runs, and keeps a maximum number of AutoProtect snapshots. See [SNAPSHOTS.md](SNAPSHOTS.md#27-use-autoprotect).
 - Make full clones and linked clones of a virtual machine. See [CLONE.md](CLONE.md).
 - VM > Manage > Migrate moves a virtual machine to a different host while it runs (live migration), to a different folder, or both. See [MIGRATION.md](MIGRATION.md).
 - The summary page of a running virtual machine shows live CPU, memory, disk and network graphs, and the IP addresses and operating system of the guest. See [PERFORMANCE.md](PERFORMANCE.md).
+- VM > Manage > Resource Metering shows the average processor, memory, disk and network use over time, and turns metering on, off or resets it. See [RESOURCE-METERING.md](RESOURCE-METERING.md).
 
 ## Disks and networks
 

@@ -593,6 +593,40 @@
         </StackPanel>
     </DataTemplate>
 
+    <!-- AutoProtect: snapshots at an interval, kept on this computer. -->
+    <DataTemplate DataType="{x:Type s:AutoProtectPageViewModel}">
+        <StackPanel>
+            <GroupBox Header="AutoProtect" Style="{StaticResource Group}">
+                <StackPanel>
+                    <CheckBox Content="_Enable AutoProtect" IsChecked="{Binding Enabled}" FontWeight="SemiBold" />
+                    <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap"
+                               Text="AutoProtect takes a snapshot at the interval while the virtual machine is powered on and this application runs. When there are more AutoProtect snapshots than the maximum, AutoProtect deletes the oldest. Snapshots that you take are not deleted." />
+                    <StackPanel Margin="0,8,0,0" IsEnabled="{Binding Enabled}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Interval:" Style="{StaticResource FieldLabel}" Width="190" />
+                            <ComboBox Width="160" ItemsSource="{x:Static s:AutoProtectPageViewModel.IntervalChoices}" DisplayMemberPath="Text"
+                                      SelectedValuePath="Value" SelectedValue="{Binding Interval}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                            <TextBlock Text="Maximum AutoProtect snapshots:" Style="{StaticResource FieldLabel}" Width="190" />
+                            <TextBox Width="70" Text="{Binding MaxSnapshots, UpdateSourceTrigger=PropertyChanged}" />
+                        </StackPanel>
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Note}" Text="{Binding ScheduleText}" TextWrapping="Wrap"
+                               Visibility="{Binding Enabled, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
+            </GroupBox>
+            <Border Background="{DynamicResource WarningBackBrush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1"
+                    CornerRadius="2" Padding="8,6" Margin="0,8,0,0"
+                    Visibility="{Binding CheckpointsDisabled, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock TextWrapping="Wrap"
+                           Text="Snapshots are disabled on the Snapshots page. AutoProtect cannot take snapshots until you select a snapshot type." />
+            </Border>
+            <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap" Margin="0,8,0,0"
+                       Text="Hyper-V does not keep these settings. This computer keeps them for this virtual machine. To keep an AutoProtect snapshot, remove the first line of its description in the Snapshot Manager." />
+        </StackPanel>
+    </DataTemplate>
+
     <!-- Integration services. -->
     <DataTemplate DataType="{x:Type s:IntegrationServicesPageViewModel}">
         <GroupBox Header="Services offered to the guest" Style="{StaticResource Group}">

@@ -1,0 +1,73 @@
+<Window x:Class="HyperVmware.Views.Metering.ResourceMeteringDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="{Binding Title}"
+        Width="560" Height="560" MinWidth="460" MinHeight="420"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+        Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
+    <DockPanel Margin="14">
+        <!-- Header: icon, name and state. -->
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+            <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE9D9;" FontSize="28"
+                       Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" VerticalAlignment="Top" />
+            <StackPanel>
+                <TextBlock Text="{Binding VmName}" FontSize="16" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,2,0,0" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Error of the last operation. -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource ErrorBackBrush}" BorderBrush="{DynamicResource ErrorBrush}"
+                BorderThickness="1" Padding="8" Margin="0,0,0,10"
+                Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock Text="{Binding ErrorText}" TextWrapping="Wrap" Foreground="{DynamicResource ErrorBrush}" />
+        </Border>
+
+        <!-- Buttons. -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+            <Button DockPanel.Dock="Right" Content="Close" Width="84" IsCancel="True" />
+            <StackPanel Orientation="Horizontal">
+                <Button Content="{Binding ToggleText}" Command="{Binding ToggleCommand}" MinWidth="84" Padding="8,2" Margin="0,0,6,0" />
+                <Button Content="_Reset Counters..." Command="{Binding ResetCommand}" MinWidth="84" Padding="8,2" Margin="0,0,6,0"
+                        ToolTip="Set all the values to zero. Metering stays on." />
+                <Button Content="Re_fresh" Command="{Binding RefreshCommand}" MinWidth="84" Padding="8,2" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- Values and network traffic. -->
+        <StackPanel>
+            <TextBlock Text="Usage" Style="{StaticResource SectionHeader}" Margin="0,0,0,4" />
+            <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,6,0,0">
+                <ItemsControl ItemsSource="{Binding Rows}" Focusable="False">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="200" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{Binding Key}" Style="{StaticResource DetailLabel}" />
+                                <TextBlock Grid.Column="1" Text="{Binding Value}" Style="{StaticResource DetailValue}" />
+                            </Grid>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </Border>
+
+            <TextBlock Text="Network traffic by remote address" Style="{StaticResource SectionHeader}" Margin="0,12,0,4"
+                       Visibility="{Binding IsEnabled, Converter={StaticResource BoolToVisibility}}" />
+            <ListView ItemsSource="{Binding Traffic}" Height="110"
+                      Visibility="{Binding IsEnabled, Converter={StaticResource BoolToVisibility}}">
+                <ListView.View>
+                    <GridView>
+                        <GridViewColumn Header="Remote address" Width="200" DisplayMemberBinding="{Binding RemoteAddress}" />
+                        <GridViewColumn Header="Received (MB)" Width="120" DisplayMemberBinding="{Binding InboundMegabytes, StringFormat=N1}" />
+                        <GridViewColumn Header="Sent (MB)" Width="120" DisplayMemberBinding="{Binding OutboundMegabytes, StringFormat=N1}" />
+                    </GridView>
+                </ListView.View>
+            </ListView>
+            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,8,0,0"
+                       Text="Hyper-V keeps these values with the virtual machine. The values are averages and totals since metering started or since the last reset." />
+        </StackPanel>
+    </DockPanel>
+</Window>

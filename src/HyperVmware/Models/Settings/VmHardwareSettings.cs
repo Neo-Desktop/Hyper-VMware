@@ -1,4 +1,5 @@
 using HyperVmware.Models;
+using HyperVmware.Models.Snapshots;
 
 namespace HyperVmware.Models.Settings;
 
@@ -85,6 +86,12 @@ public sealed record VmHardwareSettings
 
     /// <summary>The PCI Express devices that are dismounted from the host, so that they can be assigned. Empty when there are none.</summary>
     public IReadOnlyList<HostPciDevice> AvailablePciDevices { get; init; } = Array.Empty<HostPciDevice>();
+
+    /// <summary>
+    /// The AutoProtect settings. Hyper-V does not keep them: <c>AutoProtectSettingsService</c> reads and writes them
+    /// on this computer, and the host settings services ignore them.
+    /// </summary>
+    public AutoProtectSettings AutoProtect { get; init; } = AutoProtectSettings.Off;
 }
 
 /// <summary>

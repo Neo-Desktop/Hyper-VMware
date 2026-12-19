@@ -71,6 +71,7 @@ public sealed class VmSettingsEditor : ObservableObject
         OptionsPages.Add(new GeneralPageViewModel(original));
         OptionsPages.Add(new AutomaticActionsPageViewModel(original));
         OptionsPages.Add(new CheckpointsPageViewModel(original));
+        OptionsPages.Add(new AutoProtectPageViewModel(original));
         OptionsPages.Add(new IntegrationServicesPageViewModel(original));
         OptionsPages.Add(new FirmwarePageViewModel(original));
         if (original.Generation != 1)

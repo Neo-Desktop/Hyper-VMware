@@ -51,6 +51,9 @@ public sealed class SnapshotNodeViewModel
     /// <summary>True when the node is a checkpoint.</summary>
     public bool IsSnapshot => Node.Kind == SnapshotNodeKind.Snapshot;
 
+    /// <summary>True when AutoProtect took the checkpoint. The view shows a clock icon.</summary>
+    public bool IsAutoProtect => Node.Snapshot is { } s && AutoProtectRules.IsAutoProtect(s);
+
     /// <summary>True when the node is "You Are Here".</summary>
     public bool IsCurrentState => Node.Kind == SnapshotNodeKind.CurrentState;
 
@@ -72,6 +75,7 @@ public sealed class SnapshotNodeViewModel
     {
         SnapshotNodeKind.Root => "\uE7F4",
         SnapshotNodeKind.CurrentState => "\uE707",
+        _ when IsAutoProtect => "\uE823",
         _ => "\uE722",
     };
 
@@ -80,7 +84,7 @@ public sealed class SnapshotNodeViewModel
     {
         SnapshotNodeKind.Root => $"{Name}: the base of the snapshot tree",
         SnapshotNodeKind.CurrentState => "The current state of the virtual machine",
-        _ => string.Join(Environment.NewLine, new[] { Name, CreatedText, Notes }.Where(t => t.Length > 0)),
+        _ => string.Join(Environment.NewLine, new[] { Name, IsAutoProtect ? "AutoProtect snapshot" : string.Empty, CreatedText, Notes }.Where(t => t.Length > 0)),
     };
 
     /// <summary>The left edge of the node on the canvas.</summary>

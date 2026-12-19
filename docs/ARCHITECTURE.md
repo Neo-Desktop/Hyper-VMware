@@ -248,7 +248,11 @@ The library `HyperVmware.EasyInstall` has no Windows dependencies. It holds the 
 
 ## 15. Snapshots
 
-Snapshots use a separate service, `ISnapshotService`, with a WMI and a demo implementation, and a pure tree and layout class, `SnapshotTree`. The files are in the `Snapshots` subfolders of `Models`, `Services`, `ViewModels` and `Views`. For the design and the WMI calls, see [SNAPSHOTS.md](SNAPSHOTS.md#4-design).
+Snapshots use a separate service, `ISnapshotService`, with a WMI and a demo implementation, and a pure tree and layout class, `SnapshotTree`. The files are in the `Snapshots` subfolders of `Models`, `Services`, `ViewModels` and `Views`. For the design and the WMI calls, see [SNAPSHOTS-DETAILS.md](SNAPSHOTS-DETAILS.md).
+
+AutoProtect adds `AutoProtectRules` (pure rules), `AutoProtectScheduler` (a one-minute timer in `App.AutoProtect`) and `AutoProtectSettingsService`, a decorator of `IVmSettingsService` that keeps the AutoProtect settings on this computer. `AutoProtectStore` and `VmDisplaySettingsStore` derive from `VmJsonFileStore<T>`, which keeps one JSON file for each virtual machine.
+
+Resource metering uses the same service shape: `IVmMeteringService`, `VmMeteringServiceBase`, `WmiVmMeteringService` and `DemoVmMeteringService`. `MeteringReportBuilder` joins the rows of four host-wide queries without WMI types. For the design, see [RESOURCE-METERING-DETAILS.md](RESOURCE-METERING-DETAILS.md).
 
 ## 16. Multiple hosts
 
@@ -311,7 +315,7 @@ For the procedures, see [MIGRATION.md](MIGRATION.md) and [TEAMS.md](TEAMS.md).
 - `IVmManageService` has `RenameAsync` and `DeleteAsync`. `VmManageServiceBase` checks the arguments through `ServiceGuard`. `WmiVmManageService` and `DemoVmManageService` do the work.
 - `MainWindow.RenameVmCommand` and `MainWindow.DeleteVmCommand` are routed commands. The context menu, VM > Manage, the keys F2 and Delete in the library and the Home list, and the tab link use them.
 - `RunVmOperationAsync` runs one power, rename or delete operation at a time for each virtual machine, shows the error and refreshes the list.
-- `HostServiceCache<T>` keeps the power service and the snapshot service of the last host.
+- `HostServiceCache<T>` keeps the power service, the snapshot service and the metering service of the last host.
 - The context menu sets its command target to the clicked item, so that `TargetVm` gives the clicked virtual machine.
 
 For the procedures and the WMI calls, see [MANAGE-VMS.md](MANAGE-VMS.md).

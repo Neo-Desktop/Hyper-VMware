@@ -1,0 +1,35 @@
+name: metering-tests
+
+# The unit tests cover resource metering: the report builder that joins the WMI rows, the texts,
+# the service base with the demo service and the view model of the Resource Metering dialog.
+# A pull request runs them only when that logic or the tests change. A push to main always runs them.
+on:
+  # all-tests.yml calls this workflow for nightly builds and releases.
+  workflow_call:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - src/HyperVmware/Metering/**
+      - src/HyperVmware/Performance/PerformanceFormat.cs
+      - src/HyperVmware/Services/Wmi/WmiText.cs
+      - src/HyperVmware/Services/ServiceGuard.cs
+      - src/HyperVmware/Services/HyperVServiceException.cs
+      - src/HyperVmware/Services/Metering/**
+      - src/HyperVmware/ViewModels/ObservableObject.cs
+      - src/HyperVmware/ViewModels/Settings/DelegateCommand.cs
+      - src/HyperVmware/ViewModels/Metering/**
+      - tests/HyperVmware.Metering.Tests/**
+      - .github/workflows/metering-tests.yml
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 8.0.x
+      # An xunit v3 test project is an executable. "dotnet run" works with each SDK.
+      - name: Test
+        run: dotnet run --project tests/HyperVmware.Metering.Tests/HyperVmware.Metering.Tests.csproj -c Release

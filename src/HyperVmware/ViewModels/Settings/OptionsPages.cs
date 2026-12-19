@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using HyperVmware.Models;
 using HyperVmware.Models.Settings;
+using HyperVmware.Models.Snapshots;
 using HyperVmware.Services.Settings;
 
 namespace HyperVmware.ViewModels.Settings;
@@ -271,6 +272,104 @@ public sealed class CheckpointsPageViewModel : SettingsPageViewModel
         Type,
         SupportsAutomaticCheckpoints ? AutomaticCheckpoints : null,
         CheckpointPath.Trim());
+}
+
+/// <summary>
+/// The "AutoProtect" options page, as in VMware Workstation. AutoProtect takes a snapshot at a fixed interval while the
+/// virtual machine and the application run. Hyper-V has no such function, so the application keeps these settings on this computer.
+/// </summary>
+public sealed class AutoProtectPageViewModel : SettingsPageViewModel
+{
+    private bool _enabled;
+    private AutoProtectInterval _interval;
+    private int _maxSnapshots;
+
+    /// <summary>
+    /// Makes the page.
+    /// </summary>
+    /// <param name="original">The settings that the service read.</param>
+    public AutoProtectPageViewModel(VmHardwareSettings original)
+        : base(original)
+    {
+        _enabled = original.AutoProtect.Enabled;
+        _interval = original.AutoProtect.Interval;
+        _maxSnapshots = original.AutoProtect.MaxSnapshots;
+    }
+
+    /// <summary>The choices for the interval.</summary>
+    public static IReadOnlyList<Choice<AutoProtectInterval>> IntervalChoices { get; } = Enum.GetValues<AutoProtectInterval>()
+        .Select(i => new Choice<AutoProtectInterval>(i, AutoProtectRules.TextOf(i)))
+        .ToArray();
+
+    /// <inheritdoc />
+    public override string Title => "AutoProtect";
+
+    /// <inheritdoc />
+    public override string Glyph => "\uE823";
+
+    /// <inheritdoc />
+    public override string Summary => AutoProtectRules.Summary(Current);
+
+    /// <inheritdoc />
+    public override int SortRank => 2;
+
+    /// <summary>True when AutoProtect takes snapshots.</summary>
+    public bool Enabled
+    {
+        get => _enabled;
+        set => Edit(ref _enabled, value);
+    }
+
+    /// <summary>The time between two snapshots.</summary>
+    public AutoProtectInterval Interval
+    {
+        get => _interval;
+        set
+        {
+            if (Edit(ref _interval, value))
+            {
+                OnPropertyChanged(nameof(ScheduleText));
+            }
+        }
+    }
+
+    /// <summary>The most AutoProtect snapshots to keep.</summary>
+    public int MaxSnapshots
+    {
+        get => _maxSnapshots;
+        set
+        {
+            if (Edit(ref _maxSnapshots, value))
+            {
+                OnPropertyChanged(nameof(ScheduleText));
+            }
+        }
+    }
+
+    /// <summary>The text that tells how far back the AutoProtect snapshots go, for example "The snapshots cover the last 3 hours of use."</summary>
+    public string ScheduleText
+    {
+        get
+        {
+            TimeSpan span = AutoProtectRules.PeriodOf(Interval) * Math.Clamp(MaxSnapshots, AutoProtectSettings.MinKept, AutoProtectSettings.MaxKept);
+            string text = span.TotalDays >= 1 ? $"{span.TotalDays:0.#} days" : $"{span.TotalHours:0.#} hours";
+            return $"The AutoProtect snapshots go back approximately {text} of run time.";
+        }
+    }
+
+    /// <summary>
+    /// True when the snapshot type on the "Snapshots" page is "Disabled". Then Hyper-V refuses the AutoProtect snapshots.
+    /// </summary>
+    public bool CheckpointsDisabled => Original.Checkpoints.Type == CheckpointType.Disabled;
+
+    /// <summary>The settings with the values of the page.</summary>
+    private AutoProtectSettings Current => new() { Enabled = Enabled, Interval = Interval, MaxSnapshots = MaxSnapshots };
+
+    /// <inheritdoc />
+    public override void Contribute(VmSettingsBuilder builder) => builder.AutoProtect = Current;
+
+    /// <inheritdoc />
+    protected override string? Validate() => Enabled ? AutoProtectRules.Validate(Current) : null;
 }
 
 /// <summary>

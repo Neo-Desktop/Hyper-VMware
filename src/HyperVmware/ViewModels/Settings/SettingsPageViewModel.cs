@@ -93,6 +93,7 @@ public sealed class VmSettingsBuilder
         Memory = original.Memory;
         IntegrationServices = original.IntegrationServices;
         Floppy = original.Floppy;
+        AutoProtect = original.AutoProtect;
     }
 
     /// <summary>The general settings.</summary>
@@ -134,6 +135,9 @@ public sealed class VmSettingsBuilder
     /// <summary>The COM ports.</summary>
     public List<ComPortSettings> ComPorts { get; } = new();
 
+    /// <summary>The AutoProtect settings.</summary>
+    public Models.Snapshots.AutoProtectSettings AutoProtect { get; set; }
+
     /// <summary>The GPU partition adapters.</summary>
     public List<GpuPartitionSettings> GpuPartitions { get; } = new();
 
@@ -162,5 +166,6 @@ public sealed class VmSettingsBuilder
         Floppy = Floppy,
         GpuPartitions = GpuPartitions.ToList(),
         AssignedDevices = AssignedDevices.ToList(),
+        AutoProtect = AutoProtect,
     });
 }
