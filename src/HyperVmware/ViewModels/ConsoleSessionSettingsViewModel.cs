@@ -27,6 +27,7 @@ public sealed class ConsoleSessionSettingsViewModel : ObservableObject
     private bool _fitToWindow;
     private SessionResolution _resolution;
     private bool _autofitGuest;
+    private bool _hostMouseInput;
     private bool _clipboard;
     private bool _printers;
     private bool _smartCards;
@@ -55,6 +56,7 @@ public sealed class ConsoleSessionSettingsViewModel : ObservableObject
         }
 
         _autofitGuest = settings.AutofitGuest;
+        _hostMouseInput = settings.HostMouseInput;
         ConsoleResources resources = settings.GetResources();
         _clipboard = resources.Clipboard;
         _printers = resources.Printers;
@@ -131,6 +133,13 @@ public sealed class ConsoleSessionSettingsViewModel : ObservableObject
         set => SetProperty(ref _autofitGuest, value);
     }
 
+    /// <summary>True to send the mouse of a basic session through the emulated PS/2 mouse of the host.</summary>
+    public bool HostMouseInput
+    {
+        get => _hostMouseInput;
+        set => SetProperty(ref _hostMouseInput, value);
+    }
+
     /// <summary>True to share the clipboard.</summary>
     public bool Clipboard
     {
@@ -193,6 +202,7 @@ public sealed class ConsoleSessionSettingsViewModel : ObservableObject
             EnhancedSession = _enhancedSession,
             Resolution = _fitToWindow ? null : _resolution.ToString(),
             AutofitGuest = _autofitGuest,
+            HostMouseInput = _hostMouseInput,
             Resources = resources == ConsoleResources.Default ? null : resources,
         };
     }

@@ -21,6 +21,13 @@
             enhanced sessions, and you must sign in to the guest. A basic session works with each guest, also before the guest starts.
         </TextBlock>
 
+        <!-- Mouse of a basic session, for guests with no Hyper-V mouse driver. -->
+        <CheckBox Content="Send the _mouse through the emulated PS/2 mouse" IsChecked="{Binding HostMouseInput}" Margin="0,0,0,4" />
+        <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" Margin="20,0,0,12">
+            Use this for a guest with no integration services, for example Windows 2000, when the mouse moves up and down in the
+            wrong direction. Only a basic session uses it. Click in the console to capture the mouse. Push Ctrl+Alt to release it.
+        </TextBlock>
+
         <GroupBox Header="Display" Padding="8" Margin="0,0,0,10" IsEnabled="{Binding EnhancedSession}">
             <StackPanel>
                 <RadioButton GroupName="Resolution" Content="_Fit the resolution to the console" IsChecked="{Binding FitToWindow}" Margin="0,0,0,4" />

@@ -59,6 +59,15 @@ public interface IVmInputService : IDisposable
     Task SendPointerAsync(string vmId, int x, int y, PointerButtons previous, PointerButtons current);
 
     /// <summary>
+    /// Moves the pointer of the emulated PS/2 mouse by an offset and changes its button state.
+    /// Use this for a guest that has no Hyper-V mouse driver (no integration services), for example Windows 2000.
+    /// </summary>
+    /// <param name="vmId">The virtual machine GUID.</param>
+    /// <param name="input">The movement, the wheel steps and the buttons. The vertical movement is as on the screen: positive moves down.</param>
+    /// <returns>A task that completes when the host accepts the input.</returns>
+    Task SendRelativePointerAsync(string vmId, RelativePointerInput input);
+
+    /// <summary>
     /// Types text on the keyboard of a virtual machine, one step after the other.
     /// The guest gets the keys as if a person typed them.
     /// </summary>
@@ -93,6 +102,9 @@ public sealed class DemoVmInputService : IVmInputService
     /// <inheritdoc />
     public Task SendPointerAsync(string vmId, int x, int y, PointerButtons previous, PointerButtons current)
         => Task.CompletedTask;
+
+    /// <inheritdoc />
+    public Task SendRelativePointerAsync(string vmId, RelativePointerInput input) => Task.CompletedTask;
 
     /// <inheritdoc />
     public Task<bool> TypeTextAsync(string vmId, GuestKeyboardText text, CancellationToken cancellationToken = default)

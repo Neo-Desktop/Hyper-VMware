@@ -2,7 +2,7 @@ name: display-tests
 
 # The unit tests cover the platform-neutral display logic in src/HyperVmware/Displays:
 # monitor layouts, Remote Desktop endpoints, Unity programs, the display settings store,
-# the console session settings and the console keyboard input.
+# the console session settings, the console keyboard input and the PS/2 pointer queue.
 # A pull request runs them only when that logic or its tests change.
 # A push to main always runs them, as part of the full test suite.
 on:
@@ -17,6 +17,8 @@ on:
       - src/HyperVmware/Services/AtomicFile.cs
       - src/HyperVmware/Services/GuestKeyboardText.cs
       - src/HyperVmware/Services/GuestKeyCombo.cs
+      - src/HyperVmware/Services/IVmInputService.cs
+      - src/HyperVmware/Services/RelativePointerQueue.cs
       - tests/HyperVmware.Display.Tests/**
       - .github/workflows/display-tests.yml
 
