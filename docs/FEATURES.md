@@ -8,6 +8,8 @@ This document gives a short description of each feature and a link to its guide.
 - Sort virtual machines in a library tree with folders and tags, and find them with search. See [LIBRARY.md](LIBRARY.md).
 - The Home tab shows a list of all virtual machines, with CPU and memory graphs. The list refreshes each 5 seconds.
 - A library folder can be a team. Its virtual machines power on in a start order with a delay, and power off together. See [TEAMS.md](TEAMS.md).
+- Select more than one virtual machine with Ctrl+click and Shift+click. The power and snapshot commands act on all selected virtual machines. See [MULTI-SELECT.md](MULTI-SELECT.md).
+- The thumbnail bar shows a live picture of each powered-on virtual machine. Click a picture to switch to its tab. See [THUMBNAIL-BAR.md](THUMBNAIL-BAR.md).
 
 ## Console and display
 
@@ -30,6 +32,8 @@ This document gives a short description of each feature and a link to its guide.
 ![The Memory page of the settings dialog](images/settings-memory.png)
 
 - VM > Settings (Ctrl+D) changes memory, processors, disks, network adapters, firmware, integration services and more. See [VM-SETTINGS.md](VM-SETTINGS.md).
+- Disk IOPS limits, trunk and private VLANs, bandwidth weight, virtual NUMA, video resolution and battery pass-through. See [VM-SETTINGS-ADVANCED.md](VM-SETTINGS-ADVANCED.md).
+- Legacy network adapters, key storage drives, physical (pass-through) disks, shared disks and VHD Set files. See [VM-SETTINGS-DEVICES.md](VM-SETTINGS-DEVICES.md).
 - Add GPU partitions (GPU-P) and host PCI devices (Discrete Device Assignment). See [GPU-AND-PCI-PASSTHROUGH.md](GPU-AND-PCI-PASSTHROUGH.md).
 - Generation 1 virtual machines have a floppy drive. Create, insert and eject .vfd images in the settings or in VM > Removable Devices.
 - The Access Control page encrypts and shields a virtual machine with a virtual TPM and a key protector. See [VM-ENCRYPTION.md](VM-ENCRYPTION.md).
@@ -37,7 +41,7 @@ This document gives a short description of each feature and a link to its guide.
 ## Manage virtual machines
 
 - The toolbar and the VM > Power menu power on, shut down, suspend, pause, power off and reset a virtual machine.
-- Right-click a virtual machine for all its commands, including Rename (F2) and Delete from Disk (Del). See [MANAGE-VMS.md](MANAGE-VMS.md).
+- Right-click a virtual machine for all its commands, including Rename (F2), Delete from Disk (Del) and Upgrade Configuration Version. See [MANAGE-VMS.md](MANAGE-VMS.md).
 - The Snapshot Manager (Ctrl+M) shows the snapshot tree. It takes, reverts, branches and deletes snapshots. See [SNAPSHOTS.md](SNAPSHOTS.md).
 - AutoProtect takes a snapshot each half hour, hour or day while a virtual machine runs, and keeps a maximum number of AutoProtect snapshots. See [SNAPSHOTS.md](SNAPSHOTS.md#210-use-autoprotect).
 - Make full clones and linked clones of a virtual machine, also from a snapshot in the Snapshot Manager. See [CLONE.md](CLONE.md).

@@ -68,6 +68,12 @@ public sealed class VmSettingsChangePlan
     /// <summary>The floppy drive before and after the edit. Null when the floppy drive did not change.</summary>
     public (FloppyDriveSettings Old, FloppyDriveSettings New)? ChangedFloppy { get; private init; }
 
+    /// <summary>The display settings after the edit. Null when the video resolution did not change.</summary>
+    public VideoSettings? ChangedVideo { get; private init; }
+
+    /// <summary>The battery settings after the edit. Null when the battery pass-through did not change.</summary>
+    public BatterySettings? ChangedBattery { get; private init; }
+
     /// <summary>The COM ports with a changed pipe path.</summary>
     public IReadOnlyList<ComPortSettings> ChangedComPorts { get; private init; } = Array.Empty<ComPortSettings>();
 
@@ -78,7 +84,7 @@ public sealed class VmSettingsChangePlan
         && RemovedControllers.Count == 0 && AddedControllers.Count == 0
         && RemovedDrives.Count == 0 && AddedDrives.Count == 0 && ChangedDrives.Count == 0
         && RemovedAdapters.Count == 0 && AddedAdapters.Count == 0 && ChangedAdapters.Count == 0
-        && ChangedComPorts.Count == 0 && ChangedFloppy is null
+        && ChangedComPorts.Count == 0 && ChangedFloppy is null && ChangedVideo is null && ChangedBattery is null
         && RemovedGpuPartitions.Count == 0 && AddedGpuPartitions.Count == 0 && ChangedGpuPartitions.Count == 0
         && RemovedAssignedDevices.Count == 0 && AddedAssignedDevices.Count == 0;
 
@@ -129,6 +135,10 @@ public sealed class VmSettingsChangePlan
             ChangedAdapters = changedAdapters,
             ChangedComPorts = changedPorts.Select(p => p.New).ToList(),
             ChangedFloppy = CompareFloppy(original.Floppy, edited.Floppy),
+            ChangedVideo = original.Video is not null && edited.Video is not null && original.Video != edited.Video ? edited.Video : null,
+            ChangedBattery = original.Battery is not null && edited.Battery is not null && original.Battery.Enabled != edited.Battery.Enabled
+                ? edited.Battery
+                : null,
             RemovedGpuPartitions = removedGpus,
             AddedGpuPartitions = addedGpus,
             ChangedGpuPartitions = changedGpus,

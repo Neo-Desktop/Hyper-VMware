@@ -67,6 +67,13 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
         _hostStore = hostStore;
         _credentials = credentials ?? new MemoryCredentialStore();
         Library = new LibraryPaneViewModel(Hosts, () => CurrentHost);
+        Selection = new VmSelection<VmItemViewModel>((vm, on) => vm.IsMultiSelected = on);
+        Selection.Changed += (_, _) =>
+        {
+            OnPropertyChanged(nameof(SelectionText));
+            OnPropertyChanged(nameof(HasMultipleSelection));
+        };
+        ThumbnailBar = new ThumbnailBarViewModel(OpenVmTab);
 
         Home = new HomeTabViewModel(this);
         Tabs.Add(Home);
@@ -95,6 +102,21 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
     /// <summary>The Home tab.</summary>
     public HomeTabViewModel Home { get; }
 
+    /// <summary>
+    /// The virtual machines that the user selects in the Home list or in the library tree (Ctrl+click and Shift+click).
+    /// The power and snapshot commands act on all of them (see <see cref="ResolveTargets"/>).
+    /// </summary>
+    public VmSelection<VmItemViewModel> Selection { get; }
+
+    /// <summary>True when more than one virtual machine is selected. The library tree then marks each selected virtual machine.</summary>
+    public bool HasMultipleSelection => Selection.IsMultiple;
+
+    /// <summary>The status bar text for a multiple selection, for example "3 virtual machines selected". Null for one or no selection.</summary>
+    public string? SelectionText => Selection.IsMultiple ? $"{Selection.Count} virtual machines selected" : null;
+
+    /// <summary>The thumbnail bar of the powered-on virtual machines.</summary>
+    public ThumbnailBarViewModel ThumbnailBar { get; }
+
     /// <summary>The hosts of the library, in the order that the user added them.</summary>
     public ObservableCollection<HostViewModel> Hosts { get; } = new();
 
@@ -117,9 +139,12 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
             {
                 if (value is VmItemViewModel vm)
                 {
+                    // A virtual machine tab is the target of the commands, so the multiple selection ends.
                     SelectedVm = vm;
+                    Selection.Select(vm);
                 }
 
+                ThumbnailBar.OnTabChanged(value);
                 OnCurrentHostChanged();
             }
         }
@@ -198,6 +223,15 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
     /// <returns>The virtual machine, or null when there is none.</returns>
     public VmItemViewModel? ResolveTarget(object? parameter) =>
         parameter as VmItemViewModel ?? SelectedTab as VmItemViewModel ?? SelectedVm;
+
+    /// <summary>
+    /// Gives the virtual machines that a power or snapshot command acts on, with the rules of <see cref="VmSelection{T}.Resolve"/>:
+    /// the multiple selection when the clicked virtual machine is in it, or when no virtual machine was clicked.
+    /// Else the clicked virtual machine, or else the virtual machine of <see cref="ResolveTarget"/>.
+    /// </summary>
+    /// <param name="clicked">The virtual machine of the clicked row, tree item or link. Null for a toolbar button, a menu or a key.</param>
+    /// <returns>The virtual machines. An empty list when there is none.</returns>
+    public IReadOnlyList<VmItemViewModel> ResolveTargets(VmItemViewModel? clicked) => Selection.Resolve(clicked, ResolveTarget(null));
 
     /// <summary>
     /// Gives the connection of the host of a virtual machine. Use this, not <see cref="Connection"/>, for a command on a virtual machine,
@@ -477,6 +511,13 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
         }
 
         CollectionMerger.MergeByReference(VirtualMachines, _allScratch);
+        if (Selection.Count > 0)
+        {
+            var present = new HashSet<VmItemViewModel>(_allScratch, ReferenceEqualityComparer.Instance);
+            Selection.Retain(present.Contains);
+        }
+
+        ThumbnailBar.Sync(_allScratch);
 
         var failed = Hosts.Where(h => h.HasError).ToList();
         ErrorText = failed.Count switch

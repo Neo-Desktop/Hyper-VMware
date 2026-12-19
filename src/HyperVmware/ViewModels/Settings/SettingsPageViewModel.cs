@@ -93,8 +93,16 @@ public sealed class VmSettingsBuilder
         Memory = original.Memory;
         IntegrationServices = original.IntegrationServices;
         Floppy = original.Floppy;
+        Video = original.Video;
+        Battery = original.Battery;
         AutoProtect = original.AutoProtect;
     }
+
+    /// <summary>The display settings. The Display page sets them. Null when the virtual machine has no synthetic display.</summary>
+    public VideoSettings? Video { get; set; }
+
+    /// <summary>The battery settings. The Battery page sets them. Null when the host does not support a virtual battery.</summary>
+    public BatterySettings? Battery { get; set; }
 
     /// <summary>The general settings.</summary>
     public GeneralSettings General { get; set; }
@@ -164,6 +172,8 @@ public sealed class VmSettingsBuilder
         NetworkAdapters = NetworkAdapters.ToList(),
         ComPorts = ComPorts.ToList(),
         Floppy = Floppy,
+        Video = Video,
+        Battery = Battery,
         GpuPartitions = GpuPartitions.ToList(),
         AssignedDevices = AssignedDevices.ToList(),
         AutoProtect = AutoProtect,
