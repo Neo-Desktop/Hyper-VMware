@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\HyperVmware.Networking\HyperVmware.Networking.csproj" />
+    <ProjectReference Include="..\..\src\HyperVmware.DhcpService\HyperVmware.DhcpService.csproj" />
   </ItemGroup>
 
   <ItemGroup>

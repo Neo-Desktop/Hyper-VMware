@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The built-in DHCP service of the Virtual Network Editor. It runs as the Windows service "HyperVmwareDhcp"
+    and gives addresses on the NAT and host-only networks that have DHCP on. Hyper-V has no DHCP service.
+    The release build publishes it trimmed, as one file, next to HyperVmware.exe.
+    Start it with "console" to run it in a terminal, for a test.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>HyperVmware.DhcpService</RootNamespace>
+    <AssemblyName>HyperVmware.DhcpService</AssemblyName>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <Product>Hyper-VMware DHCP Service</Product>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="HyperVmware.Networking.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HyperVmware.Networking\HyperVmware.Networking.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.ServiceProcess.ServiceController" Version="8.0.1" />
+  </ItemGroup>
+
+</Project>
