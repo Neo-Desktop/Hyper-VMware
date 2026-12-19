@@ -13,10 +13,10 @@
       }
     },
     {
-      "name": "nt",
-      "displayName": "NT drivers (i386)",
+      "name": "guest",
+      "displayName": "Windows guest drivers (i386): hvbus.sys and HVBUS.VXD",
       "generator": "Ninja",
-      "binaryDir": "${sourceDir}/build/nt",
+      "binaryDir": "${sourceDir}/build/guest",
       "toolchainFile": "${sourceDir}/cmake/toolchains/i386-windows-kernel.cmake",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "MinSizeRel"
@@ -25,7 +25,7 @@
   ],
   "buildPresets": [
     { "name": "host", "configurePreset": "host" },
-    { "name": "nt", "configurePreset": "nt" }
+    { "name": "guest", "configurePreset": "guest" }
   ],
   "testPresets": [
     { "name": "host", "configurePreset": "host", "output": { "outputOnFailure": true } }

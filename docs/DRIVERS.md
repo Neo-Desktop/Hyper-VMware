@@ -8,8 +8,8 @@ Hyper-V gives older guests only emulated devices: IDE disks, a VESA adapter with
 |---|---|---|
 | MS-DOS (with JemmEx) | JEMM loadable module | `HVBUS.JLM` (planned) |
 | Windows 3.x enhanced mode | VxD | `HVBUS.386` (planned) |
-| Windows 95, 98, ME | VxD | `HVBUS.VXD` (planned) |
-| NT 3.51, NT4 | Legacy kernel driver | `hvbus.sys` (phase 0 done) |
+| Windows 95, 98, ME | VxD | `HVBUS.VXD` (phase 0 built, VM test pending) |
+| NT 3.51, NT4 | Legacy kernel driver | `hvbus.sys` (phase 0 built, VM test pending) |
 | Windows 2000 | WDM bus driver | `hvbus.sys` (planned; the NT driver runs there until then) |
 
 ## 2. Design in one paragraph

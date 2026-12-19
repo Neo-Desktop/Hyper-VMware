@@ -4,27 +4,31 @@
 
 ```
 drivers/
-  CMakeLists.txt, CMakePresets.json   build; presets "host" and "nt"
+  CMakeLists.txt, CMakePresets.json   build; presets "host" and "guest"
   cmake/toolchains/                   guest toolchain files
   core/include/hv/                    portable core headers
   core/include/hv/guest/              x86 helpers for guest builds only (CPUID, MSR, port I/O, COM1)
   core/src/                           portable core sources; runtime.cpp is for guest builds only
   platform/nt/                        hvbus.sys for NT 3.51, NT4 and Windows 2000
+  platform/vxd/                       HVBUS.VXD for Windows 95, 98 and ME
   tests/                              host unit tests with a fake platform
   bench/                              benchmarks, run outside CI
 ```
 
 ## 2. Build
 
-CI builds the guest drivers in the clang-retro image (`ghcr.io/clang-retro/win32`). Any clang 18 or later with lld and `llvm-dlltool` also builds them.
+CI builds the guest drivers in the clang-retro image (`ghcr.io/clang-retro/win32`). Any clang 18 or later with lld and `llvm-dlltool` also builds them. The VxD also needs [JWlink](https://github.com/Baron-von-Riedesel/JWlink), because lld cannot write the LE format. Build it with `make -f GccUnix.mak`, then put `jwlink` on `PATH` or set `JWLINK_DIR`. Without JWlink, CMake skips the VxD and builds the rest. CI builds JWlink from a fixed commit and caches it.
 
 ```
 cd drivers
 cmake --preset host && cmake --build --preset host && ctest --preset host   # unit tests
-cmake --preset nt && cmake --build --preset nt                             # build/nt/platform/nt/hvbus.sys
+cmake --preset guest && cmake --build --preset guest                       # build/guest/platform/nt/hvbus.sys
+                                                                           # build/guest/platform/vxd/hvbus.vxd
 ```
 
 The NT driver imports only from `ntoskrnl.exe`. The import library comes from `platform/nt/ntoskrnl.def`, our own list of the functions that the driver calls. CI fails if the driver imports anything else.
+
+The VxD is made in two steps. clang compiles the same core to COFF objects, with the same flags as the NT driver. JWlink links them with `platform/vxd/hvbus.lnk` into an LE file with module type 0x38000 (a Windows 9x VxD that loads statically or through VXDLDR). Export ordinal 1 is `HVBUS_DDB`, the Device Descriptor Block. CI checks the LE signature, the module type and the DDB name.
 
 ## 3. Kernel code rules
 
@@ -35,10 +39,12 @@ The toolchain file sets these rules for all guest code:
 - No exceptions, no RTTI, no thread-safe statics, no stack probes, no stack protector. There is no runtime for them.
 - No global constructors. Global objects are `constinit`, so the loader only copies their data.
 - No 64-bit division. The formatter prints 64-bit values in hexadecimal with shifts only, so the drivers need no `__udivdi3`.
-- Headers for OS interfaces are our own, written from public documentation (`platform/nt/include/ntmin.h`). Do not copy DDK headers.
+- Headers for OS interfaces are our own, written from public documentation (`platform/nt/include/ntmin.h`, `platform/vxd/vmm.h`). Do not copy DDK headers.
 - Each function has a summary comment above it.
 
-## 4. Phase 0 test in a VM (NT4 or Windows 2000)
+## 4. Phase 0 test in a VM
+
+### 4.1 NT4 or Windows 2000
 
 1. On the host, connect COM1 of the VM to a named pipe:
    `Set-VMComPort -VMName <vm> -Number 1 -Path \\.\pipe\hvbus`
@@ -62,6 +68,17 @@ hvbus: probe done, Hyper-V found
 hvbus: unload
 ```
 
+### 4.2 Windows 95, 98 or ME
+
+1. Do steps 1 and 2 of section 4.1 (COM1 pipe and processor compatibility).
+2. Copy `hvbus.vxd` to `C:\WINDOWS\SYSTEM` in the guest.
+3. In `C:\WINDOWS\SYSTEM.INI`, add this line to the `[386Enh]` section: `device=hvbus.vxd`
+4. Connect a terminal to `\\.\pipe\hvbus`, then restart the guest.
+
+The VxD runs the probe at `Device_Init`, early in the boot. The output is the same as for NT, but the first line says `on Windows 9x` and there is no `unload` line, because a VxD that loads from SYSTEM.INI stays loaded. To remove it, delete the line from SYSTEM.INI. If Windows does not start, start it in safe mode (F8), which does not load the VxD, and send the last COM1 lines.
+
+### 4.3 What to record
+
 Record the `IA32_APIC_BASE` line for each system. It is the first input of phase 1: if the local APIC is disabled, SynIC interrupts cannot arrive until a driver turns it on.
 
 The probe only reads. It reads a Hyper-V MSR only when the privilege mask allows it, so it cannot cause a general protection fault.
@@ -83,4 +100,5 @@ The probe only reads. It reads a Hyper-V MSR only when the privilege mask allows
 
 - The image has no PE checksum. NT does not check it for demand-start drivers. Check boot-start loading in phase 2.
 - The NT driver runs on Windows 2000 as a legacy driver until the WDM layer exists.
-- There is no VxD, JLM or WDM build yet. The VxD build needs JWlink for the LE format.
+- There is no Windows 3.x VxD (HVBUS.386), JLM or WDM build yet. HVBUS.386 needs a 3.x DDB and the 3.x LE module type, which JWlink makes with `format windows vxd` without `dynamic`.
+- The phase 0 VxD keeps all code and data locked. Phase 2 adds init-only and pageable segments, and `_PageAllocate` for the ring buffers.

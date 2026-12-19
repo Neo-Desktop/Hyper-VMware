@@ -90,4 +90,17 @@ protected:
     ~GuestPlatformBase() = default;
 };
 
+/// A guest platform base that also owns COM1 as a log channel. The NT and VxD layers derive from it.
+class SerialLogPlatform : public GuestPlatformBase {
+public:
+    /// Prepares COM1 for logging. Call once, before the first log line.
+    void Init() const { com1_.Init(); }
+
+protected:
+    ~SerialLogPlatform() = default;
+
+    /// COM1, which Hyper-V connects to a named pipe on the host.
+    SerialPort com1_{0x3F8};
+};
+
 }  // namespace hv::x86

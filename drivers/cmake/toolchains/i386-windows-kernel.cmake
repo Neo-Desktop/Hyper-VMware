@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-only
-# Toolchain for 32-bit Windows kernel code: NT drivers now, and VxDs later.
+# Toolchain for 32-bit Windows kernel code: NT drivers (linked by lld) and VxDs (COFF objects linked by JWlink).
 # CI uses the clang from the clang-retro win32 image. Any clang 18 or later with lld also works.
 set(CMAKE_SYSTEM_NAME Generic)
 set(CMAKE_SYSTEM_PROCESSOR i386)
