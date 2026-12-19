@@ -14,7 +14,7 @@ namespace HyperVmware.Services;
 /// configuration that Microsoft documents for "Set up a NAT network".
 /// </remarks>
 [SupportedOSPlatform("windows")]
-public sealed class WmiNetworkService : NetworkServiceBase
+public sealed partial class WmiNetworkService : NetworkServiceBase
 {
     private const string SwitchServiceQuery = "SELECT * FROM Msvm_VirtualEthernetSwitchManagementService";
     private const string ExternalPortClass = "Msvm_ExternalEthernetPort";
@@ -35,6 +35,9 @@ public sealed class WmiNetworkService : NetworkServiceBase
     /// </summary>
     /// <param name="connection">The host and the credentials to use.</param>
     public WmiNetworkService(HostConnection connection)
+        : base(
+            connection.IsLocal ? new LocalDhcpConfigStore() : null,
+            "The DHCP service runs only on this computer. Start Hyper-VMware on the host to use DHCP on its networks.")
     {
         _session = new WmiSession(connection);
     }
@@ -82,7 +85,7 @@ public sealed class WmiNetworkService : NetworkServiceBase
         }, cancellationToken);
 
     /// <inheritdoc />
-    public override Task<IReadOnlyList<VirtualSwitch>> GetSwitchesAsync(CancellationToken cancellationToken = default) =>
+    protected override Task<IReadOnlyList<VirtualSwitch>> ReadSwitchesCoreAsync(CancellationToken cancellationToken) =>
         Run("read the virtual switches", () =>
         {
             // Read the host-side data once. A loop over the switches then uses these maps.
@@ -105,7 +108,7 @@ public sealed class WmiNetworkService : NetworkServiceBase
         }, cancellationToken);
 
     /// <inheritdoc />
-    protected override Task CreateCoreAsync(VirtualSwitch definition, CancellationToken cancellationToken) =>
+    protected override Task<string> CreateCoreAsync(VirtualSwitch definition, CancellationToken cancellationToken) =>
         Run($"make switch \"{definition.Name}\"", () =>
         {
             using ManagementObject service = SwitchService();
@@ -118,10 +121,15 @@ public sealed class WmiNetworkService : NetworkServiceBase
                 data["Notes"] = new[] { definition.Notes };
                 data["IOVPreferred"] = definition.IovEnabled;
                 data["BandwidthReservationMode"] = (uint)definition.BandwidthMode;
+                if (definition.EmbeddedTeaming)
+                {
+                    data["TeamingEnabled"] = true;
+                }
+
                 settings = data.GetText(TextFormat.WmiDtd20);
             }
 
-            string[] ports = BuildPortSettings(definition, keepExternal: false, keepHost: false);
+            string[] ports = BuildPortSettings(definition, definition.AllAdapterIds(), addHost: definition.HasHostAdapter);
 
             using ManagementBaseObject output = _session.InvokeAndWait(service, "DefineSystem", input =>
             {
@@ -139,8 +147,14 @@ public sealed class WmiNetworkService : NetworkServiceBase
                 id = (string)created["Name"];
             }
 
+            if (definition.EmbeddedTeaming)
+            {
+                SetTeaming(id, definition.LoadBalancing, cancellationToken);
+            }
+
             ApplyHostSide(definition with { Id = id }, previous: null,
                 SwitchChanges.ManagementVlan | SwitchChanges.HostAddress | SwitchChanges.Nat | SwitchChanges.PortForwards);
+            return id;
         }, cancellationToken);
 
     /// <inheritdoc />
@@ -183,13 +197,24 @@ public sealed class WmiNetworkService : NetworkServiceBase
                 }
             }
 
-            // 3. Ports: the type, the physical adapter and the host connection.
-            if (changes.HasFlag(SwitchChanges.Ports))
+            // 3. Ports: the type, the physical adapters (with the team members) and the host connection.
+            if ((changes & (SwitchChanges.Ports | SwitchChanges.Team)) != 0)
             {
-                UpdatePorts(settings, service, original, updated, cancellationToken);
+                UpdatePorts(settings, service, updated, cancellationToken);
             }
 
-            // 4. The host side: VLAN, address, NAT and port forwarding.
+            if (changes.HasFlag(SwitchChanges.Team) && original.LoadBalancing != updated.LoadBalancing)
+            {
+                SetTeaming(updated.Id, updated.LoadBalancing, cancellationToken);
+            }
+
+            // 4. Extensions: on, off and order.
+            if (changes.HasFlag(SwitchChanges.Extensions))
+            {
+                ApplyExtensions(original, updated, cancellationToken);
+            }
+
+            // 5. The host side: VLAN, address, NAT and port forwarding.
             ApplyHostSide(updated, original, changes);
         }, cancellationToken);
 
@@ -228,9 +253,11 @@ public sealed class WmiNetworkService : NetworkServiceBase
         string notes = string.Empty;
         bool iov = false;
         var bandwidth = BandwidthMode.Default;
-        string? adapterId = null;
-        string? adapterName = null;
+        var adapters = new List<(string Id, string? Name)>();
         bool hostPort = false;
+        bool teaming = false;
+        var loadBalancing = TeamLoadBalancing.Dynamic;
+        IReadOnlyList<SwitchExtension> extensions = Array.Empty<SwitchExtension>();
         int? vlan = null;
 
         using (ManagementObject? settings = WmiSession.FirstRelated(vswitch, "Msvm_VirtualEthernetSwitchSettingData"))
@@ -240,6 +267,13 @@ public sealed class WmiNetworkService : NetworkServiceBase
                 notes = settings["Notes"] is string[] lines ? string.Join(Environment.NewLine, lines) : string.Empty;
                 iov = settings["IOVPreferred"] is true;
                 bandwidth = (BandwidthMode)WmiSession.ToUInt32(settings["BandwidthReservationMode"]);
+                teaming = HasProperty(settings, "TeamingEnabled") && settings["TeamingEnabled"] is true;
+                if (teaming)
+                {
+                    loadBalancing = ReadLoadBalancing(settings);
+                }
+
+                extensions = ReadExtensions(id, settings);
 
                 foreach (ManagementObject port in settings.GetRelated(PortSettingClass))
                 {
@@ -252,7 +286,12 @@ public sealed class WmiNetworkService : NetworkServiceBase
                                 vlan = ReadAccessVlan(port);
                                 break;
                             case PortRole.External:
-                                (adapterId, adapterName) = ReadAdapter(port);
+                                (string? adapterId, string? adapterName) = ReadAdapter(port);
+                                if (adapterId is not null)
+                                {
+                                    adapters.Add((adapterId, adapterName));
+                                }
+
                                 break;
                         }
                     }
@@ -260,7 +299,7 @@ public sealed class WmiNetworkService : NetworkServiceBase
             }
         }
 
-        SwitchType type = adapterId is not null ? SwitchType.External : hostPort ? SwitchType.Internal : SwitchType.Private;
+        SwitchType type = adapters.Count > 0 ? SwitchType.External : hostPort ? SwitchType.Internal : SwitchType.Private;
         Ipv4Subnet? subnet = hostPort && addresses.TryGetValue($"vEthernet ({name})", out Ipv4Subnet found) ? found : null;
 
         string? natName = null;
@@ -284,8 +323,12 @@ public sealed class WmiNetworkService : NetworkServiceBase
             Id = id,
             Name = name,
             Type = type,
-            ExternalAdapterId = adapterId,
-            ExternalAdapterName = adapterName,
+            ExternalAdapterId = adapters.Count > 0 ? adapters[0].Id : null,
+            ExternalAdapterName = adapters.Count > 0 ? adapters[0].Name : null,
+            EmbeddedTeaming = teaming && adapters.Count > 0,
+            TeamAdapterIds = teaming ? adapters.Skip(1).Select(a => a.Id).ToList() : Array.Empty<string>(),
+            LoadBalancing = loadBalancing,
+            Extensions = extensions,
             AllowManagementOS = hostPort,
             ManagementVlanId = vlan,
             Subnet = subnet,
@@ -434,19 +477,19 @@ public sealed class WmiNetworkService : NetworkServiceBase
     /// Makes the port settings for a switch, as embedded instance text for DefineSystem or AddResourceSettings.
     /// </summary>
     /// <param name="definition">The switch.</param>
-    /// <param name="keepExternal">True when the switch has the correct external port already. The method does not make it again.</param>
-    /// <param name="keepHost">True when the switch has a host port already. The method does not make it again.</param>
+    /// <param name="externalAdapterIds">The physical adapters that need a new external port. A SET team has more than one.</param>
+    /// <param name="addHost">True to add a host port.</param>
     /// <returns>The port settings to add.</returns>
-    private string[] BuildPortSettings(VirtualSwitch definition, bool keepExternal, bool keepHost)
+    private string[] BuildPortSettings(VirtualSwitch definition, IEnumerable<string> externalAdapterIds, bool addHost)
     {
         var ports = new List<string>(2);
-
-        if (definition.Type == SwitchType.External && !keepExternal)
+        foreach (string adapterId in externalAdapterIds)
         {
-            ports.Add(MakePort($"{definition.Name}_External", ExternalAdapterPath(definition.ExternalAdapterId!)));
+            string suffix = ports.Count == 0 ? string.Empty : $"_{ports.Count + 1}";
+            ports.Add(MakePort($"{definition.Name}_External{suffix}", ExternalAdapterPath(adapterId)));
         }
 
-        if (definition.HasHostAdapter && !keepHost)
+        if (addHost)
         {
             ports.Add(MakePort(definition.Name, HostSystemPath()));
         }
@@ -501,17 +544,16 @@ public sealed class WmiNetworkService : NetworkServiceBase
     }
 
     /// <summary>
-    /// Changes the ports of a switch to match a new type, adapter or host connection.
+    /// Changes the ports of a switch to match a new type, new adapters (also the members of a SET team) or a new
+    /// host connection. A port that the updated switch still needs stays, so that its traffic does not stop.
     /// </summary>
     /// <param name="settings">The switch settings.</param>
     /// <param name="service">The switch management service.</param>
-    /// <param name="original">The switch as the host has it now.</param>
     /// <param name="updated">The switch as the user wants it.</param>
     /// <param name="cancellationToken">Token to stop the wait.</param>
-    private void UpdatePorts(
-        ManagementObject settings, ManagementObject service, VirtualSwitch original, VirtualSwitch updated, CancellationToken cancellationToken)
+    private void UpdatePorts(ManagementObject settings, ManagementObject service, VirtualSwitch updated, CancellationToken cancellationToken)
     {
-        bool keepExternal = false;
+        var wantedAdapters = new List<string>(updated.AllAdapterIds());
         bool keepHost = false;
         var remove = new List<string>();
 
@@ -522,11 +564,11 @@ public sealed class WmiNetworkService : NetworkServiceBase
                 switch (ClassifyPort(port))
                 {
                     case PortRole.External:
-                        bool sameAdapter = updated.Type == SwitchType.External
-                            && string.Equals(original.ExternalAdapterId, updated.ExternalAdapterId, StringComparison.OrdinalIgnoreCase);
-                        if (sameAdapter)
+                        string? adapterId = ReadAdapter(port).Id;
+                        int index = wantedAdapters.FindIndex(id => string.Equals(id, adapterId, StringComparison.OrdinalIgnoreCase));
+                        if (index >= 0)
                         {
-                            keepExternal = true;
+                            wantedAdapters.RemoveAt(index);
                         }
                         else
                         {
@@ -549,20 +591,39 @@ public sealed class WmiNetworkService : NetworkServiceBase
             }
         }
 
-        if (remove.Count > 0)
+        string[] add = BuildPortSettings(updated, wantedAdapters, addHost: updated.HasHostAdapter && !keepHost);
+        string target = settings.Path.Path;
+        void Add()
         {
-            _session.InvokeAndWait(service, "RemoveResourceSettings", input => input["ResourceSettings"] = remove.ToArray(), cancellationToken).Dispose();
+            if (add.Length > 0)
+            {
+                _session.InvokeAndWait(service, "AddResourceSettings", input =>
+                {
+                    input["AffectedConfiguration"] = target;
+                    input["ResourceSettings"] = add;
+                }, cancellationToken).Dispose();
+            }
         }
 
-        string[] add = BuildPortSettings(updated, keepExternal, keepHost);
-        if (add.Length > 0)
+        void Remove()
         {
-            string target = settings.Path.Path;
-            _session.InvokeAndWait(service, "AddResourceSettings", input =>
+            if (remove.Count > 0)
             {
-                input["AffectedConfiguration"] = target;
-                input["ResourceSettings"] = add;
-            }, cancellationToken).Dispose();
+                _session.InvokeAndWait(service, "RemoveResourceSettings", input => input["ResourceSettings"] = remove.ToArray(), cancellationToken).Dispose();
+            }
+        }
+
+        // A switch without a team accepts only one external port, so remove the old port first.
+        // A team adds the new members first, so that it always has a member while it changes.
+        if (updated.EmbeddedTeaming)
+        {
+            Add();
+            Remove();
+        }
+        else
+        {
+            Remove();
+            Add();
         }
     }
 
