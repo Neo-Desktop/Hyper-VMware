@@ -730,16 +730,77 @@
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
     </Style>
 
-    <!-- Lists keep the standard templates. The selection colors of the standard items are transparent blue, which suits both palettes. -->
+    <!--
+      The frame of a list. The standard Windows template paints a disabled list white in both themes, for example the device list
+      of the settings dialog while it reads the settings. This template keeps the pane color and dims the items.
+      ListView without a view uses it too.
+    -->
+    <ControlTemplate x:Key="ListTemplate" TargetType="ListBox">
+        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" Padding="1" SnapsToDevicePixels="True">
+            <ScrollViewer x:Name="Scroller" Focusable="False" Padding="{TemplateBinding Padding}">
+                <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+            </ScrollViewer>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Scroller" Property="Opacity" Value="0.5" />
+            </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="IsGrouping" Value="True" />
+                    <Condition Property="VirtualizingPanel.IsVirtualizingWhenGrouping" Value="False" />
+                </MultiTrigger.Conditions>
+                <Setter Property="ScrollViewer.CanContentScroll" Value="False" />
+            </MultiTrigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <!-- The frame of a list view with columns. The scroll area has the column headers of the GridView. -->
+    <ControlTemplate x:Key="GridListTemplate" TargetType="ListView">
+        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                BorderThickness="{TemplateBinding BorderThickness}" Padding="1" SnapsToDevicePixels="True">
+            <ScrollViewer x:Name="Scroller" Focusable="False" Padding="{TemplateBinding Padding}"
+                          Style="{DynamicResource {x:Static GridView.GridViewScrollViewerStyleKey}}">
+                <ItemsPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+            </ScrollViewer>
+        </Border>
+        <ControlTemplate.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Scroller" Property="Opacity" Value="0.5" />
+            </Trigger>
+            <MultiTrigger>
+                <MultiTrigger.Conditions>
+                    <Condition Property="IsGrouping" Value="True" />
+                    <Condition Property="VirtualizingPanel.IsVirtualizingWhenGrouping" Value="False" />
+                </MultiTrigger.Conditions>
+                <Setter Property="ScrollViewer.CanContentScroll" Value="False" />
+            </MultiTrigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
+
+    <!-- Lists. The items have their own styles above. -->
     <Style TargetType="ListBox">
         <Setter Property="Background" Value="{DynamicResource PaneBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+        <Setter Property="ScrollViewer.PanningMode" Value="Both" />
+        <Setter Property="Stylus.IsFlicksEnabled" Value="False" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template" Value="{StaticResource ListTemplate}" />
     </Style>
-    <Style TargetType="ListView">
-        <Setter Property="Background" Value="{DynamicResource PaneBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource InputBorderBrush}" />
-        <Setter Property="Foreground" Value="{DynamicResource TextBrush}" />
+    <!-- List views. A list view with a GridView has column headers; one with no view shows the items as a list. -->
+    <Style TargetType="ListView" BasedOn="{StaticResource {x:Type ListBox}}">
+        <Setter Property="Template" Value="{StaticResource GridListTemplate}" />
+        <Style.Triggers>
+            <Trigger Property="View" Value="{x:Null}">
+                <Setter Property="Template" Value="{StaticResource ListTemplate}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
     <Style TargetType="TreeView">
         <Setter Property="Background" Value="{DynamicResource PaneBrush}" />

@@ -169,6 +169,22 @@ public sealed class ThemeTests
     }
 
     /// <summary>
+    /// Lists, list views and scroll bars have their own templates. The standard Windows templates paint a disabled list white
+    /// and a scroll bar light gray, also in the dark theme.
+    /// </summary>
+    /// <param name="type">The control type.</param>
+    [Theory]
+    [InlineData("ListBox")]
+    [InlineData("ListView")]
+    [InlineData("ScrollBar")]
+    public void ControlsWithLightStandardTemplatesHaveTheirOwnTemplate(string type)
+    {
+        XElement style = XDocument.Load(SourceTree.AppFile("Themes/Controls.xaml")).Root!.Elements(Presentation + "Style")
+            .Single(s => s.Attribute(Xaml + "Key") is null && TypeName(s.Attribute("TargetType")!.Value) == type);
+        Assert.True(HasTemplateSetter(style), $"{type} has no template of its own.");
+    }
+
+    /// <summary>
     /// The menus, submenus and context menus have no scroll bar. Each scroll area in their templates uses the menu scroll style,
     /// which shows arrows only when the items are higher than the screen.
     /// </summary>
