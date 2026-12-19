@@ -33,12 +33,13 @@
 | `src/HyperVmware.Usb` | USB passthrough over USB/IP, without WPF. See [USB-PASSTHROUGH-DESIGN.md](USB-PASSTHROUGH-DESIGN.md). |
 | `src/HyperVmware/Usb`, `ViewModels/Usb` | The USB services of the application and the Removable Devices window. |
 | `tests/HyperVmware.Usb.Tests` | Unit tests of `src/HyperVmware.Usb`. Run them with `dotnet run --project tests/HyperVmware.Usb.Tests`. |
-| `src/HyperVmware/Networking` | Virtual network model and logic without WPF or WMI. See [NETWORK-EDITOR.md](NETWORK-EDITOR.md). |
+| `src/HyperVmware.Networking` | Virtual network model and logic, the MAC address types and the DHCP server, without WPF or WMI. See [NETWORK-EDITOR-DETAILS.md](NETWORK-EDITOR-DETAILS.md). |
+| `src/HyperVmware.DhcpService` | The DHCP Windows service for NAT and host-only networks. |
 | `src/HyperVmware.Sharing` | Shared folders and file copy: settings, the Hyper-V socket address, the guest agent protocol, the received-file writer and the drop planner. This library does not need Windows. |
 | `src/HyperVmware.GuestAdditions` | `GuestAdditionsImage`: writes the Guest Additions ISO image. This library does not need Windows. |
 | `guest-additions` | The guest installers. They go into the ISO image. |
 | `tests/HyperVmware.Tests` | Unit tests (xUnit) for the application. |
-| `tests/HyperVmware.Networking.Tests` | Unit tests for `Networking`. They run on Linux and Windows without WPF. |
+| `tests/HyperVmware.Networking.Tests` | Unit tests for `HyperVmware.Networking` and the DHCP service. They run on Linux and Windows without WPF. |
 | `tests/HyperVmware.GuestAdditions.Tests` | Tests for the ISO image. |
 | `tests/HyperVmware.Sharing.Tests` | Tests for the sharing library and the guest agents. |
 | `tools/SharingBenchmark` | Synthetic benchmarks for the transfer path. |
@@ -192,7 +193,7 @@ The command VM > Install Guest Additions puts the Hyper-VMware Guest Additions C
 | `build.yml` | Each push to main, and each pull request that changes more than documentation | Builds the solution, runs the `HyperVmware.Tests` unit tests on Windows, and uploads demo screenshots. |
 | `sharing.yml` | Pull requests that change the sharing library or the guest agents, and each push to main | Runs the sharing tests on Linux (with the Python agent) and Windows (with the PowerShell agent). |
 | `guest-additions.yml` | Pull requests that change the Guest Additions, and each push to main | Runs the ISO tests, the ISO tool, ShellCheck and PSScriptAnalyzer. |
-| `test.yml` | Pull requests that change `src/HyperVmware/Networking` or its tests, and each push to main | Runs the `Networking` unit tests on Linux. |
+| `test.yml` | Pull requests that change `src/HyperVmware.Networking`, `src/HyperVmware.DhcpService` or their tests, and each push to main | Runs the `Networking` unit tests on Linux. |
 | `display-tests.yml` | Pull requests that change `src/HyperVmware/Displays` or its tests, and each push to main | Runs the `Displays` unit tests on Linux. |
 | `easy-install.yml` | Pull requests that change `src/HyperVmware.EasyInstall` or its tests, and each push to main | Runs the Easy Install tests on Linux. |
 | `conversion.yml` | Pull requests that change `src/HyperVmware.Conversion`, the provisioning code of `src/HyperVmware.EasyInstall`, or the conversion tests, and each push to main | Runs the conversion tests on Linux and Windows. |
