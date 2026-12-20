@@ -350,6 +350,7 @@ The Hyper-V Settings dialog changes the default folders, NUMA spanning, live mig
 
 - `Themes/Colors.Light.xaml` and `Themes/Colors.Dark.xaml` are the palettes. `Themes/Controls.xaml` styles the standard controls with the palette brushes. `Themes/Workstation.xaml` has the named styles.
 - `ThemeManager` puts one palette into the application resources. `WindowsSystemThemeSource` tells it when the Windows app mode changes. All views use the palette brushes with `DynamicResource`, so the colors change in the open windows.
+- `StandardMenuPlacement` makes menus open as in other Windows applications: a submenu opens at the right of its item and a menu opens below the left edge of its menu bar item. WPF otherwise opens them to the left when the Windows handedness setting (Tablet PC Settings) is "Right-handed". A menu goes to the other side only at the edge of the screen. `App.OnStartup` applies it.
 
 For the rules for views, see [THEMES.md](THEMES.md).
 

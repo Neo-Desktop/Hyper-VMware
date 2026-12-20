@@ -94,6 +94,10 @@ public partial class App : Application
             return;
         }
 
+        // Open submenus at the right and menus below their left edge, as in other Windows applications,
+        // also when the Windows handedness setting is "Right-handed".
+        StandardMenuPlacement.Apply();
+
         var options = new StartupOptions(e.Args);
         bool demo = options.Demo;
         string? host = options.Host;
