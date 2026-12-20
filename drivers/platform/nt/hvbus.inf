@@ -31,8 +31,9 @@ DelFiles = Hvbus.Files
 [DefaultUninstall.Services]
 DelService = hvbus,0x00000200
 
+; Flag 0x4 (no version check): always replace hvbus.sys, also with an older or equal build.
 [Hvbus.Files]
-hvbus.sys
+hvbus.sys,,,0x00000004
 
 ; ServiceType 1: kernel driver. StartType 3: demand start ("net start hvbus").
 ; ErrorControl 1: log a load error and continue.

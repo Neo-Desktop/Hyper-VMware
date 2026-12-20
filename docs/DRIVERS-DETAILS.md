@@ -30,6 +30,8 @@ cmake --preset guest && cmake --build --preset guest                       # bui
 
 The NT driver imports only from `ntoskrnl.exe`. The import library comes from `platform/nt/ntoskrnl.def`, our own list of the functions that the driver calls. CI fails if the driver imports anything else. The linker writes the PE checksum (`-Xlink=-release`): Windows 2000 does not load a driver whose checksum is 0, and reports error 0xC0000221. CI fails if the checksum is 0.
 
+Each driver logs its build ID first, for example `hvbus: build 0.1.42 (eb72ea4)`: the version, the CI run number and the commit. `hvbus.sys` also has a version resource with the same ID (Properties > Version). CMake makes `hv/build_id.h` from `cmake/templates/build_id.h.in` at configure time, so a local build shows the commit of the last configure. The NT INF always replaces `hvbus.sys` (copy flag 0x4), so a new disc installs over an old build.
+
 The VxD is made in two steps. clang compiles the same core to COFF objects, with the same flags as the NT driver. JWlink links them with `platform/vxd/hvbus.lnk` into an LE file with module type 0x38000 (a Windows 9x VxD that loads statically or through VXDLDR). Export ordinal 1 is `HVBUS_DDB`, the Device Descriptor Block. CI checks the LE signature, the module type and the DDB name.
 
 Each driver has an INF file for the right-click Install command: `platform/nt/hvbus.inf` (NT 4.0 and Windows 2000, a demand-start service) and `platform/vxd/hvbus.inf` (Windows 9x, a `StaticVxD` registry value that loads at the next restart). The build copies each INF next to its driver.
@@ -64,6 +66,7 @@ The toolchain file sets these rules for all guest code:
 Expected COM1 output (the values change with the host):
 
 ```
+hvbus: build 0.1.42 (eb72ea4)
 hvbus: probe start on NT
 hv: vendor "Microsoft Hv" maxleaf 4000000c hyperv yes
 hv: host 10.0 build 26100 privileges 00002e7f synic yes hypercall yes vmbus possible

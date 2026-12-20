@@ -8,6 +8,9 @@ Connect COM1 of the VM to a named pipe on the host to read the report.
 Windows NT 4.0 and Windows 2000
   1. Open the NT folder. Right-click HVBUS.INF and select Install.
   2. Run "net start hvbus" to load the driver and "net stop hvbus" to unload it.
+  To see which build is installed, open the Properties of
+  %SystemRoot%\System32\drivers\hvbus.sys and select the Version tab.
+  The first COM1 line also shows the build.
   If the Install command does not make the service on NT 4.0, double-click
   HVBUS.REG, copy HVBUS.SYS to %SystemRoot%\System32\drivers, and restart.
 
