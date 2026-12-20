@@ -45,6 +45,11 @@ public static class GuestOsDetector
             return DetectWindows(volume, label);
         }
 
+        if (DetectLegacyWindows(volume) is { } legacy)
+        {
+            return Simple(legacy, label);
+        }
+
         if (label.StartsWith("Ubuntu", StringComparison.OrdinalIgnoreCase) || volume.HasRootEntry("casper"))
         {
             return Simple(GuestOsCatalog.Ubuntu, label);
@@ -108,6 +113,30 @@ public static class GuestOsDetector
 
         string version = images.Count > 0 ? images[0].Name : label;
         return new GuestOsDetection(profile, version, editions);
+    }
+
+    /// <summary>
+    /// Finds a Windows version that is older than Windows Vista from the files in the root of the disc.
+    /// Windows 95, 98 and Me keep Setup in WIN95, WIN98 or WIN9X. Windows NT 4.0, 2000, XP and Server 2003 keep it in I386.
+    /// Windows 2000 discs have CDROM_NT.5, and Windows XP and Server 2003 discs have WIN51.
+    /// </summary>
+    /// <param name="volume">The disc data.</param>
+    /// <returns>The profile, or null when the disc is not an old Windows installer.</returns>
+    private static GuestOsProfile? DetectLegacyWindows(IsoVolumeInfo volume)
+    {
+        if (volume.HasRootEntry("WIN95") || volume.HasRootEntry("WIN98") || volume.HasRootEntry("WIN9X"))
+        {
+            return GuestOsCatalog.Windows9x;
+        }
+
+        if (!volume.HasRootEntry("I386"))
+        {
+            return null;
+        }
+
+        return volume.HasRootEntry("WIN51") ? GuestOsCatalog.WindowsXp
+            : volume.HasRootEntry("CDROM_NT.5") || volume.HasRootEntry("CDROM_IP.5") ? GuestOsCatalog.Windows2000
+            : GuestOsCatalog.WindowsNt4;
     }
 
     /// <summary>

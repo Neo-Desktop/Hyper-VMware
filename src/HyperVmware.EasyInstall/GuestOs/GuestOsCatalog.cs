@@ -91,6 +91,35 @@ public static class GuestOsCatalog
         DiskGB = 32,
     };
 
+    /// <summary>
+    /// Windows XP and Windows Server 2003. They have no driver for the synthetic network adapter.
+    /// </summary>
+    public static GuestOsProfile WindowsXp { get; } = Legacy("windows-xp", "Windows XP or Server 2003", GuestOsFamily.Windows, memoryMB: 512, diskGB: 16, cpuCompatibility: false);
+
+    /// <summary>
+    /// Windows 2000. It has no driver for the synthetic network adapter.
+    /// </summary>
+    public static GuestOsProfile Windows2000 { get; } = Legacy("windows-2000", "Windows 2000", GuestOsFamily.Windows, memoryMB: 512, diskGB: 8, cpuCompatibility: false);
+
+    /// <summary>
+    /// Windows NT 4.0. Setup stops with a STOP error on a new processor without the processor compatibility.
+    /// The 2 GB disk is the largest boot partition that Setup can make.
+    /// NT 4.0 without a service pack stops with STOP 0x0A at the first start with more memory, so the profile uses 64 MB.
+    /// Increase the memory after Service Pack 6a is installed.
+    /// </summary>
+    public static GuestOsProfile WindowsNt4 { get; } = Legacy("windows-nt4", "Windows NT 4.0", GuestOsFamily.Windows, memoryMB: 64, diskGB: 2, cpuCompatibility: true);
+
+    /// <summary>
+    /// Windows 95, Windows 98 and Windows Me. They need the processor compatibility and at most 512 MB of memory.
+    /// The 2 GB disk is the largest FAT16 partition, which all three can use.
+    /// </summary>
+    public static GuestOsProfile Windows9x { get; } = Legacy("windows-9x", "Windows 9x (95, 98, Me)", GuestOsFamily.Windows, memoryMB: 256, diskGB: 2, cpuCompatibility: true);
+
+    /// <summary>
+    /// MS-DOS and the operating systems that are compatible with it. They need the processor compatibility.
+    /// </summary>
+    public static GuestOsProfile MsDos { get; } = Legacy("ms-dos", "MS-DOS", GuestOsFamily.Other, memoryMB: 32, diskGB: 2, cpuCompatibility: true);
+
     /// <summary>An operating system that is not in the list.</summary>
     public static GuestOsProfile Other { get; } = new()
     {
@@ -107,6 +136,7 @@ public static class GuestOsCatalog
     public static IReadOnlyList<GuestOsProfile> All { get; } = new[]
     {
         Windows11, Windows10, WindowsServer2025, WindowsServer2022, WindowsServer2019,
+        WindowsXp, Windows2000, WindowsNt4, Windows9x, MsDos,
         Ubuntu, RedHat, Debian, OtherLinux, Other,
     };
 
@@ -140,5 +170,31 @@ public static class GuestOsCatalog
         DiskGB = 64,
         SecureBoot = SecureBootTemplate.MicrosoftWindows,
         Editions = server ? ServerEditions : ClientEditions,
+    };
+
+    /// <summary>
+    /// Makes a profile for an operating system that is older than Windows Vista.
+    /// All of them use generation 1, one processor, static memory, an IDE boot disk and a legacy network adapter.
+    /// Easy Install is not available, because their Setup does not read autounattend.xml.
+    /// </summary>
+    /// <param name="id">The identifier.</param>
+    /// <param name="name">The display name. It is also the first virtual machine name, so it must not have \ / : * ? " &lt; &gt; |.</param>
+    /// <param name="family">The group.</param>
+    /// <param name="memoryMB">The recommended static memory in megabytes.</param>
+    /// <param name="diskGB">The recommended disk size in gigabytes.</param>
+    /// <param name="cpuCompatibility">True when the guest needs the processor compatibility for older operating systems.</param>
+    /// <returns>The profile.</returns>
+    private static GuestOsProfile Legacy(string id, string name, GuestOsFamily family, int memoryMB, int diskGB, bool cpuCompatibility) => new()
+    {
+        Id = id,
+        DisplayName = name,
+        Family = family,
+        MemoryMB = memoryMB,
+        Processors = 1,
+        DiskGB = diskGB,
+        Generation = 1,
+        SecureBoot = SecureBootTemplate.Off,
+        NeedsProcessorCompatibility = cpuCompatibility,
+        NeedsLegacyNetworkAdapter = true,
     };
 }

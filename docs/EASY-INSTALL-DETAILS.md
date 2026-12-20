@@ -75,16 +75,27 @@ If the boot command fails, the virtual machine stays. The wizard shows a warning
 |---|---|
 | Write the answer disc | File write to the host. Remote host: the administrative share `\\host\X$`. |
 | Define the virtual machine | `Msvm_VirtualSystemManagementService.DefineSystem` with `ElementName`, `VirtualSystemSubType` (`Microsoft:Hyper-V:SubType:1` or `:2`), the data roots, `SecureBootEnabled`, `SecureBootTemplateId` and `Notes`. |
-| Memory and processors | `ModifyResourceSettings` on `Msvm_MemorySettingData` and `Msvm_ProcessorSettingData`. |
+| Memory and processors | `ModifyResourceSettings` on `Msvm_MemorySettingData` and `Msvm_ProcessorSettingData`. `LimitCPUID` is true when the plan has `CompatibilityForOlderOperatingSystems`. |
 | Virtual hard disk | `Msvm_ImageManagementService.CreateVirtualHardDisk` (type 3 dynamic, format 3 VHDX). |
 | Disk and DVD drives | `AddResourceSettings` with the default settings of the primordial resource pools. Generation 2: a SCSI controller with the disk at location 0, the DVD at 1 and the answer disc at 2. Generation 1: the disk at IDE 0:0, the DVD at IDE 1:0 and the answer disc at IDE 1:1. |
-| Network | `AddResourceSettings`: a synthetic Ethernet port, then an Ethernet connection to the `Msvm_VirtualEthernetSwitch`. |
+| Network | `AddResourceSettings`: a synthetic Ethernet port (`Microsoft:Hyper-V:Synthetic Ethernet Port`), or an emulated port (`Microsoft:Hyper-V:Emulated Ethernet Port`) for a legacy adapter, then an Ethernet connection to the `Msvm_VirtualEthernetSwitch`. |
 | Boot order | Generation 2: `BootSourceOrder` sorted by the SCSI location in `FirmwareDevicePath` (disk, DVD, network). Generation 1: `BootOrder` = hard disk, CD, network, floppy. Then `ModifySystemSettings`. |
 | Start | `Msvm_ComputerSystem.RequestStateChange(2)`. |
 
 The disk is first in the boot order. The empty disk does not start, so the firmware starts the DVD. After the installation, the disk starts, and the installer does not start again.
 
 A method that returns 4096 starts a job. The provisioner waits until `JobState` is 7 (completed). If a step fails before the start, the provisioner calls `DestroySystem` and deletes the disk and the answer disc.
+
+### Detection of older Windows discs
+
+Discs older than Windows Vista have no `sources` folder. `GuestOsDetector` uses the root entries:
+
+| Root entries | Profile |
+|---|---|
+| `WIN95`, `WIN98` or `WIN9X` | Windows 9x (95, 98, Me) |
+| `I386` and `WIN51` | Windows XP or Server 2003 |
+| `I386` and `CDROM_NT.5` or `CDROM_IP.5` | Windows 2000 |
+| `I386` only | Windows NT 4.0 |
 
 ## 6. Performance
 

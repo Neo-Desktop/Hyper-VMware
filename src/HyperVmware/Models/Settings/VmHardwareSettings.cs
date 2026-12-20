@@ -242,6 +242,12 @@ public sealed record ProcessorSettings(
     int ThreadsPerCore,
     bool HostResourceProtection)
 {
+    /// <summary>
+    /// True to limit the processor functions, so that an older operating system such as Windows NT 4.0 can run
+    /// (Hyper-V LimitCPUID).
+    /// </summary>
+    public bool CompatibilityForOlderOperatingSystems { get; init; }
+
     /// <summary>The most virtual processors in one virtual NUMA node. Zero when the host does not give the value.</summary>
     public int NumaProcessorsPerNode { get; init; }
 

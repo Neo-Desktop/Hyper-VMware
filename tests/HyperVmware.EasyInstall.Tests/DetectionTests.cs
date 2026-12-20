@@ -28,6 +28,14 @@ public class DetectionTests
     [InlineData("SSS_X64FREV_EN-US_DV9", "README.TXT", "windows-server-2025")]
     [InlineData("archlinux-2024-12-01-x86_64", "arch,boot", "other-linux")]
     [InlineData("MYDISC", "", "other")]
+    [InlineData("NTWKS40A", "I386,ALPHA,MIPS,PPC,DRVLIB,SUPPORT", "windows-nt4")]
+    [InlineData("NTSRV40A", "I386,ALPHA,CLIENTS", "windows-nt4")]
+    [InlineData("W2PFPP_EN", "I386,CDROM_NT.5,CDROM_IP.5,SETUP.EXE", "windows-2000")]
+    [InlineData("WXPFPP_EN", "I386,WIN51,WIN51IP,SETUP.EXE", "windows-xp")]
+    [InlineData("ARMEVOL_EN", "I386,WIN51,WIN51IS", "windows-xp")]
+    [InlineData("WIN98 SE", "WIN98,TOOLS,SETUP.EXE", "windows-9x")]
+    [InlineData("W95UPG", "WIN95,ADMIN", "windows-9x")]
+    [InlineData("WINME", "WIN9X,ADD-ONS", "windows-9x")]
     public void DetectsByLabelAndRoot(string label, string root, string expectedId)
     {
         var volume = new IsoVolumeInfo(label, root.Split(',', StringSplitOptions.RemoveEmptyEntries));

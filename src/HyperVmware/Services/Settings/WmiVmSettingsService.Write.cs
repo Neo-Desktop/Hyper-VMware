@@ -325,6 +325,7 @@ public sealed partial class WmiVmSettingsService
                 Write(item, "Limit", (long)Math.Round(cpu.LimitPercent * 1000));
                 Write(item, "Weight", cpu.Weight);
                 Write(item, "LimitProcessorFeatures", cpu.CompatibilityForMigration);
+                TryWrite(item, "LimitCPUID", cpu.CompatibilityForOlderOperatingSystems);
                 TryWrite(item, "ExposeVirtualizationExtensions", cpu.NestedVirtualization);
                 TryWrite(item, "HwThreadsPerCore", cpu.ThreadsPerCore);
                 TryWrite(item, "EnableHostResourceProtection", cpu.HostResourceProtection);

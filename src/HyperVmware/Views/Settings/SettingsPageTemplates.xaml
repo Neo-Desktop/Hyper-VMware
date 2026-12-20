@@ -231,6 +231,7 @@
                 <StackPanel IsEnabled="{Binding CanEditTopology}">
                     <CheckBox Content="Virtualize Intel VT-x/EPT or AMD-V/RVI (nested virtualization)" IsChecked="{Binding NestedVirtualization}" />
                     <CheckBox Content="Migrate to a physical computer with a different processor version" IsChecked="{Binding CompatibilityForMigration}" />
+                    <CheckBox Content="Limit processor functions to run an older operating system such as Windows NT 4.0" IsChecked="{Binding CompatibilityForOlderOperatingSystems}" />
                     <CheckBox Content="Enable host resource protection" IsChecked="{Binding HostResourceProtection}" />
                 </StackPanel>
             </GroupBox>

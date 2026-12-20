@@ -219,6 +219,7 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
         (int)ReadLong(cpu, "HwThreadsPerCore"),
         ReadBool(cpu, "EnableHostResourceProtection"))
     {
+        CompatibilityForOlderOperatingSystems = ReadBool(cpu, "LimitCPUID"),
         NumaProcessorsPerNode = (int)ReadLong(cpu, "MaxProcessorsPerNumaNode"),
         NumaNodesPerSocket = (int)ReadLong(cpu, "MaxNumaNodesPerSocket"),
     };

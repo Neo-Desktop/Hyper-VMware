@@ -36,6 +36,7 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
     private const string HardDiskType = "Microsoft:Hyper-V:Virtual Hard Disk";
     private const string DvdDiskType = "Microsoft:Hyper-V:Virtual CD/DVD Disk";
     private const string EthernetPortType = "Microsoft:Hyper-V:Synthetic Ethernet Port";
+    private const string EmulatedEthernetPortType = "Microsoft:Hyper-V:Emulated Ethernet Port";
     private const string EthernetConnectionType = "Microsoft:Hyper-V:Ethernet Connection";
 
     /// <summary>The Secure Boot template "Microsoft Windows".</summary>
@@ -172,6 +173,7 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
             memory["Reservation"] = plan.DynamicMemory ? Math.Min(512UL, startup) : startup;
             memory["Limit"] = plan.DynamicMemory ? 1048576UL : startup;
             processor["VirtualQuantity"] = (ulong)plan.Processors;
+            processor["LimitCPUID"] = plan.CompatibilityForOlderOperatingSystems;
 
             using ManagementObject service = WmiHost.GetManagementService(Scope);
             Call(service, "ModifyResourceSettings", p => p["ResourceSettings"] = new[]
@@ -277,9 +279,14 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
             using ManagementObject settings = SystemSettings(vmId);
             string configuration = settings.Path.Path;
 
-            using ManagementObject port = WmiHost.GetDefaultSettings(Scope, EthernetPortType);
+            using ManagementObject port = WmiHost.GetDefaultSettings(Scope, adapter.Legacy ? EmulatedEthernetPortType : EthernetPortType);
             port["ElementName"] = adapter.Name;
-            port["VirtualSystemIdentifiers"] = new[] { "{" + Guid.NewGuid().ToString().ToUpperInvariant() + "}" };
+            if (!adapter.Legacy)
+            {
+                // Only the synthetic adapter has a VMBus channel identifier.
+                port["VirtualSystemIdentifiers"] = new[] { "{" + Guid.NewGuid().ToString().ToUpperInvariant() + "}" };
+            }
+
             port["StaticMacAddress"] = adapter.StaticMacAddress is not null;
             if (adapter.StaticMacAddress is { } mac)
             {

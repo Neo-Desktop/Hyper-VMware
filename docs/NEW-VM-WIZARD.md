@@ -15,6 +15,23 @@ Easy Install installs the guest operating system without user input. The wizard 
 | Ubuntu Server 20.04 and later, Ubuntu Desktop 24.04 and later | Yes | cloud-init `user-data` with `autoinstall` |
 | RHEL, Rocky Linux, AlmaLinux, CentOS Stream, Fedora Server or Everything | Yes | Kickstart `ks.cfg` |
 | Debian, Fedora live discs, other Linux, other | No | None. Install the operating system in the console. |
+| Windows XP, Server 2003, 2000, NT 4.0, 9x, MS-DOS | No | None. The wizard applies the legacy hardware. Refer to [Older operating systems](#older-operating-systems). |
+
+### Older operating systems
+
+Windows NT 4.0 Setup stops with a blue screen on a new processor if Hyper-V does not limit the processor functions. The wizard prevents this problem. When you select an old operating system, or when the wizard finds one on the disc, the wizard sets these values:
+
+| Operating system | Processor compatibility | Memory | Disk |
+|---|---|---|---|
+| Windows XP, Windows Server 2003 | Off | 512 MB | 16 GB |
+| Windows 2000 | Off | 512 MB | 8 GB |
+| Windows NT 4.0 | On | 64 MB (increase after Service Pack 6a) | 2 GB |
+| Windows 9x (95, 98, Me) | On | 256 MB | 2 GB |
+| MS-DOS | On | 32 MB | 2 GB |
+
+All of these operating systems also get generation 1 (BIOS), 1 processor, static memory, the boot disk on IDE 0:0 and a legacy network adapter. The legacy adapter is an emulated DEC 21140. These operating systems have a driver for it, but not for the synthetic adapter.
+
+You can change each value on the Customize Hardware page. For a virtual machine that exists, select **Limit processor functions to run an older operating system** on the Processors page of the settings. The virtual machine must be off.
 
 ## 2. Open the wizard
 
@@ -32,7 +49,7 @@ Do one of these steps:
 | Easy Install Information | Type the full name, the user name and the password. For Windows, you can also type a product key and select the edition. This page shows only for Easy Install. |
 | Name the Virtual Machine | Type the name and the folder on the host. |
 | Specify Disk Capacity | Type the maximum size of the virtual hard disk. The disk is a dynamically expanding VHDX file. |
-| Customize Hardware | Change the memory, the processors, the network switch, the generation and Secure Boot. The wizard sets the recommended values for the operating system. |
+| Customize Hardware | Change the memory, the processors, the network switch, the legacy network adapter, the generation, Secure Boot and the processor compatibility for older operating systems. The wizard sets the recommended values for the operating system. |
 | Ready to Create Virtual Machine | Examine the settings. Select or clear **Power on this virtual machine after creation**. |
 
 Click **Finish** on any page to go to the end. The wizard checks all pages first. If a page has an error, the wizard shows that page.

@@ -174,6 +174,7 @@ public sealed class ProcessorPageViewModel : SettingsPageViewModel
     private double _limit;
     private int _weight;
     private bool _compatibility;
+    private bool _olderOs;
     private bool _nested;
     private int _threadsPerCore;
     private bool _hostProtection;
@@ -205,6 +206,7 @@ public sealed class ProcessorPageViewModel : SettingsPageViewModel
         _limit = p.LimitPercent;
         _weight = p.Weight;
         _compatibility = p.CompatibilityForMigration;
+        _olderOs = p.CompatibilityForOlderOperatingSystems;
         _nested = p.NestedVirtualization;
         _threadsPerCore = p.ThreadsPerCore;
         _hostProtection = p.HostResourceProtection;
@@ -275,6 +277,13 @@ public sealed class ProcessorPageViewModel : SettingsPageViewModel
     {
         get => _compatibility;
         set => Edit(ref _compatibility, value);
+    }
+
+    /// <summary>True to limit the processor functions for an older operating system such as Windows NT 4.0.</summary>
+    public bool CompatibilityForOlderOperatingSystems
+    {
+        get => _olderOs;
+        set => Edit(ref _olderOs, value);
     }
 
     /// <summary>True to expose the virtualization extensions (Intel VT-x or AMD-V) to the guest.</summary>
@@ -359,6 +368,7 @@ public sealed class ProcessorPageViewModel : SettingsPageViewModel
         builder.Processor = new ProcessorSettings(
             Count, ReservePercent, LimitPercent, Weight, CompatibilityForMigration, NestedVirtualization, ThreadsPerCore, HostResourceProtection)
         {
+            CompatibilityForOlderOperatingSystems = CompatibilityForOlderOperatingSystems,
             NumaProcessorsPerNode = numaChanged ? NumaProcessorsPerNode : original.NumaProcessorsPerNode,
             NumaNodesPerSocket = numaChanged ? NumaNodesPerSocket : original.NumaNodesPerSocket,
         };
