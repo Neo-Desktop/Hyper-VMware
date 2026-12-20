@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.IO;
+using System.Reflection;
 using System.Text.RegularExpressions;
+using System.Windows;
 using System.Xml.Linq;
 using HyperVmware.Themes;
 using Xunit;
@@ -299,6 +301,26 @@ public sealed class ThemeTests
     /// <returns>The type name.</returns>
     private static string TypeName(string targetType) =>
         targetType.StartsWith("{x:Type ", StringComparison.Ordinal) ? targetType[8..^1].Trim() : targetType;
+
+    /// <summary>
+    /// Menus open to the right, as in other Windows applications, also when the Windows handedness setting is "Right-handed".
+    /// The test sets the cached WPF value to true, as Windows does for that setting, then applies the override.
+    /// The test fails if a new version of WPF removes the private field that the override changes.
+    /// </summary>
+    [Fact]
+    public void MenusOpenToTheRight()
+    {
+        FieldInfo? field = typeof(SystemParameters).GetField(
+            StandardMenuPlacement.CacheFieldName, BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.NotNull(field);
+
+        _ = SystemParameters.MenuDropAlignment;
+        field.SetValue(null, true);
+        Assert.True(SystemParameters.MenuDropAlignment);
+
+        Assert.True(StandardMenuPlacement.Apply());
+        Assert.False(SystemParameters.MenuDropAlignment);
+    }
 
     /// <summary>
     /// Calculates the WCAG contrast ratio of two colors.
