@@ -7,7 +7,7 @@ namespace HyperVmware.Services;
 
 /// <summary>
 /// Sends input to virtual machines through the Hyper-V WMI devices Msvm_Keyboard and Msvm_SyntheticMouse
-/// (or Msvm_Ps2Mouse when there is no synthetic mouse), and reads the display size from Msvm_VideoHead.
+/// (or Msvm_Ps2Mouse when there is no synthetic mouse, and always for relative movements), and reads the display size from Msvm_VideoHead.
 /// The service keeps the device objects of each virtual machine, so that each input needs one WMI call only.
 /// </summary>
 [SupportedOSPlatform("windows")]
@@ -77,28 +77,83 @@ public sealed class WmiVmInputService : IVmInputService
             }
 
             mouse.InvokeMethod("SetAbsolutePosition", new object[] { x, y });
-
-            foreach ((PointerButtons button, uint index) in ButtonMap)
-            {
-                bool was = previous.HasFlag(button), now = current.HasFlag(button);
-                if (was != now)
-                {
-                    mouse.InvokeMethod("SetButtonState", new object[] { index, now });
-                }
-            }
+            SetButtons(mouse, previous, current);
 
             // RFB sends a wheel step as a press and a release of button 4 or 5. Act on the press only.
             if (current.HasFlag(PointerButtons.WheelUp) && !previous.HasFlag(PointerButtons.WheelUp))
             {
-                mouse.InvokeMethod("SetScrollPosition", new object[] { WheelDelta });
+                Scroll(mouse, 1);
             }
             else if (current.HasFlag(PointerButtons.WheelDown) && !previous.HasFlag(PointerButtons.WheelDown))
             {
-                mouse.InvokeMethod("SetScrollPosition", new object[] { -WheelDelta });
+                Scroll(mouse, -1);
             }
 
             return null;
         });
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Msvm_Ps2Mouse.SetRelativePosition gives the offset to the guest as PS/2 mouse data, where a positive vertical
+    /// offset moves the pointer up. Thus the service negates the vertical movement. The host takes at most 127 pixels in
+    /// each call, so a larger movement uses more than one call.
+    /// </remarks>
+    public Task SendRelativePointerAsync(string vmId, RelativePointerInput input)
+    {
+        if (input.IsEmpty)
+        {
+            return Task.CompletedTask;
+        }
+
+        return RunAsync<object?>(vmId, devices =>
+        {
+            ManagementObject? mouse = devices.Ps2Mouse;
+            if (mouse is null)
+            {
+                return null;
+            }
+
+            foreach ((sbyte dx, sbyte dy) in input.SplitMovement())
+            {
+                mouse.InvokeMethod("SetRelativePosition", new object[] { dx, (sbyte)-dy });
+            }
+
+            SetButtons(mouse, input.Previous, input.Current);
+            Scroll(mouse, input.WheelSteps);
+            return null;
+        });
+    }
+
+    /// <summary>
+    /// Pushes or releases each mouse button whose state changes.
+    /// </summary>
+    /// <param name="mouse">The synthetic or PS/2 mouse.</param>
+    /// <param name="previous">The buttons that were down.</param>
+    /// <param name="current">The buttons that are down now.</param>
+    private static void SetButtons(ManagementObject mouse, PointerButtons previous, PointerButtons current)
+    {
+        foreach ((PointerButtons button, uint index) in ButtonMap)
+        {
+            bool was = previous.HasFlag(button), now = current.HasFlag(button);
+            if (was != now)
+            {
+                mouse.InvokeMethod("SetButtonState", new object[] { index, now });
+            }
+        }
+    }
+
+    /// <summary>
+    /// Turns the mouse wheel.
+    /// </summary>
+    /// <param name="mouse">The synthetic or PS/2 mouse.</param>
+    /// <param name="steps">The wheel steps. Positive scrolls up. Zero does nothing.</param>
+    private static void Scroll(ManagementObject mouse, int steps)
+    {
+        if (steps != 0)
+        {
+            mouse.InvokeMethod("SetScrollPosition", new object[] { steps * WheelDelta });
+        }
     }
 
     /// <inheritdoc />
@@ -212,9 +267,11 @@ public sealed class WmiVmInputService : IVmInputService
     /// The WMI device objects of one virtual machine.
     /// </summary>
     /// <param name="Keyboard">The keyboard, or null.</param>
-    /// <param name="Mouse">The synthetic or PS/2 mouse, or null.</param>
+    /// <param name="Mouse">The synthetic mouse, or the PS/2 mouse when there is no synthetic mouse, or null.</param>
+    /// <param name="Ps2Mouse">The emulated PS/2 mouse, or null.</param>
     /// <param name="Video">The first video head, or null.</param>
-    private sealed record Devices(ManagementObject? Keyboard, ManagementObject? Mouse, ManagementObject? Video) : IDisposable
+    private sealed record Devices(ManagementObject? Keyboard, ManagementObject? Mouse, ManagementObject? Ps2Mouse, ManagementObject? Video)
+        : IDisposable
     {
         /// <summary>
         /// Finds the devices of a virtual machine.
@@ -225,9 +282,11 @@ public sealed class WmiVmInputService : IVmInputService
         public static Devices Find(ManagementScope scope, string id)
         {
             string where = $"WHERE SystemName = '{id}'";
+            ManagementObject? ps2 = WmiSession.First(scope, $"SELECT * FROM Msvm_Ps2Mouse {where}");
             return new Devices(
                 WmiSession.First(scope, $"SELECT * FROM Msvm_Keyboard {where}"),
-                WmiSession.First(scope, $"SELECT * FROM Msvm_SyntheticMouse {where}") ?? WmiSession.First(scope, $"SELECT * FROM Msvm_Ps2Mouse {where}"),
+                WmiSession.First(scope, $"SELECT * FROM Msvm_SyntheticMouse {where}") ?? ps2,
+                ps2,
                 WmiSession.First(scope, $"SELECT * FROM Msvm_VideoHead {where}"));
         }
 
@@ -237,7 +296,12 @@ public sealed class WmiVmInputService : IVmInputService
         public void Dispose()
         {
             Keyboard?.Dispose();
-            Mouse?.Dispose();
+            if (!ReferenceEquals(Mouse, Ps2Mouse))
+            {
+                Mouse?.Dispose();
+            }
+
+            Ps2Mouse?.Dispose();
             Video?.Dispose();
         }
     }

@@ -37,6 +37,13 @@ public sealed record VmDisplaySettings
     public bool AutofitGuest { get; init; } = true;
 
     /// <summary>
+    /// True to send the mouse of a basic session through the emulated PS/2 mouse of the host, not through Remote Desktop.
+    /// Use it for a guest with no Hyper-V mouse driver (no integration services), for example Windows 2000: Remote Desktop
+    /// reverses the vertical movement for such a guest. A click in the console captures the mouse, and Ctrl+Alt releases it.
+    /// </summary>
+    public bool HostMouseInput { get; init; }
+
+    /// <summary>
     /// Gives the local resources for enhanced sessions.
     /// </summary>
     /// <returns>The resources, or the default resources when none are set.</returns>

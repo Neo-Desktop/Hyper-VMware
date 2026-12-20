@@ -140,7 +140,7 @@ Sign in with an account that has Hyper-V permissions on the host. The host firew
 
 ### 4.6 Close a virtual machine tab
 
-1. Click the X on the tab.
+1. Click the X on the tab, or click the tab with the middle mouse button.
 
 You cannot close the Home tab.
 

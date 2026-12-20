@@ -22,13 +22,19 @@ namespace HyperVmware.Consoles;
 /// The resolution of an enhanced session on one monitor. Null to let the control use the size of its window.
 /// A basic session ignores it: the guest sets the resolution.
 /// </param>
+/// <param name="HostMouseInput">
+/// True when the console sends the mouse through the emulated PS/2 mouse of the host (<see cref="HostMouseCapture"/>).
+/// A basic session then uses absolute mouse mode, so that a mouse event that reaches the control does not move the pointer of
+/// a guest with no Hyper-V mouse driver in the reversed direction.
+/// </param>
 public sealed record RdpSessionOptions(
     bool SmartSizing = true,
     MonitorLayout? Monitors = null,
     bool StartFullScreen = false,
     bool RemoteProgramMode = false,
     ConsoleResources? Resources = null,
-    SessionResolution? DesktopSize = null);
+    SessionResolution? DesktopSize = null,
+    bool HostMouseInput = false);
 
 /// <summary>
 /// Drives one Remote Desktop ActiveX control (mstscax.dll): it sets the properties, connects, disconnects
@@ -299,7 +305,7 @@ internal sealed class RdpClientDriver : IDisposable
 
         advanced.AuthenticationLevel = endpoint.Kind == RdpSessionKind.GuestNetwork ? 2 : 0;
         advanced.SmartSizing = options.SmartSizing && !options.RemoteProgramMode;
-        advanced.RelativeMouseMode = endpoint.Kind == RdpSessionKind.Basic;
+        advanced.RelativeMouseMode = endpoint.Kind == RdpSessionKind.Basic && !options.HostMouseInput;
         advanced.EnableAutoReconnect = true;
         advanced.ContainerHandledFullScreen = 0;
         advanced.DisplayConnectionBar = true;

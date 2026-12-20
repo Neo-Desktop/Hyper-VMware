@@ -1072,6 +1072,8 @@
                         Background="{DynamicResource PaneBrush}" BorderBrush="{DynamicResource BorderBrush}" Padding="0">
                 <TabControl.ItemContainerStyle>
                     <Style TargetType="TabItem" BasedOn="{StaticResource WorkstationTabItem}">
+                        <!-- A middle click on a tab closes it, as in VMware Workstation and web browsers. -->
+                        <EventSetter Event="MouseUp" Handler="OnTabMouseUp" />
                         <Setter Property="HeaderTemplate">
                             <Setter.Value>
                                 <DataTemplate>
