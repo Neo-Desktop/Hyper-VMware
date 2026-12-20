@@ -10,6 +10,8 @@ namespace HyperVmware.Startup;
 /// <item><c>--demo</c>: use sample data. Hyper-V is not necessary. The application does not ask for administrator rights.</item>
 /// <item><c>--host NAME</c>: add the host NAME to the library, if it is not there.</item>
 /// <item><c>--no-elevate</c>: do not ask for administrator rights. The application runs with the rights of the user.</item>
+/// <item><c>--no-splash</c>: do not show the splash screen.</item>
+/// <item><c>--startup-trace</c>: write the duration of each startup step to a log file. See <see cref="StartupTimeline"/>.</item>
 /// <item><c>--elevation-requested</c>: internal. The application adds it when it starts itself again as administrator,
 /// so that it does not ask two times.</item>
 /// </list>
@@ -28,6 +30,12 @@ public sealed class StartupOptions
     /// <summary>The internal option that marks a process that the application started as administrator.</summary>
     public const string ElevationRequestedOption = "--elevation-requested";
 
+    /// <summary>The option that stops the splash screen.</summary>
+    public const string NoSplashOption = "--no-splash";
+
+    /// <summary>The option that writes the duration of each startup step to a log file.</summary>
+    public const string StartupTraceOption = "--startup-trace";
+
     private readonly string[] _args;
 
     /// <summary>
@@ -41,6 +49,8 @@ public sealed class StartupOptions
         NoElevate = HasFlag(_args, NoElevateOption);
         ElevationRequested = HasFlag(_args, ElevationRequestedOption);
         Host = ReadOption(_args, HostOption);
+        NoSplash = HasFlag(_args, NoSplashOption);
+        StartupTrace = HasFlag(_args, StartupTraceOption);
     }
 
     /// <summary>True with <c>--demo</c>.</summary>
@@ -51,6 +61,12 @@ public sealed class StartupOptions
 
     /// <summary>True with <c>--elevation-requested</c>: this process was started as administrator by the application.</summary>
     public bool ElevationRequested { get; }
+
+    /// <summary>True with <c>--no-splash</c>.</summary>
+    public bool NoSplash { get; }
+
+    /// <summary>True with <c>--startup-trace</c>.</summary>
+    public bool StartupTrace { get; }
 
     /// <summary>The value of <c>--host</c>, or null when the option is not there.</summary>
     public string? Host { get; }

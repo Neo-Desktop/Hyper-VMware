@@ -71,6 +71,6 @@ To build the files of a tag again, go to Actions > release > Run workflow and se
 
 The script `.github/scripts/Publish-App.ps1` publishes the application, `hvrun.exe` and the DHCP service for one architecture. `package.yml` uses it for the release files. `build.yml` uses it for each pull request, and uploads the files for win-x64 as the artifact `HyperVmware-pr<number>-win-x64`. To test a pull request, open its build run on the Actions page, download the artifact, extract it and run `HyperVmware.exe`.
 
-The application is published with `PublishSingleFile` and `EnableCompressionInSingleFile`. Trimming is not used, because WPF does not support it.
+The application and `hvrun.exe` are published with `PublishSingleFile` and `PublishReadyToRun`, without compression, so that they start quickly. The release zip file compresses them. Trimming is not used, because WPF does not support it. The DHCP service is trimmed and compressed.
 
 The Guest Additions ISO contains the legacy Windows files from `vmguest.iso` when the URL in `.github/legacy-windows.env` or the secret `VMGUEST_ISO_URL` is set. For the details, see [GUEST-ADDITIONS.md](GUEST-ADDITIONS.md).
