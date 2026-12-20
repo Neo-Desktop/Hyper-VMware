@@ -104,8 +104,10 @@ public static class GuestOsCatalog
     /// <summary>
     /// Windows NT 4.0. Setup stops with a STOP error on a new processor without the processor compatibility.
     /// The 2 GB disk is the largest boot partition that Setup can make.
+    /// NT 4.0 without a service pack stops with STOP 0x0A at the first start with more memory, so the profile uses 64 MB.
+    /// Increase the memory after Service Pack 6a is installed.
     /// </summary>
-    public static GuestOsProfile WindowsNt4 { get; } = Legacy("windows-nt4", "Windows NT 4.0", GuestOsFamily.Windows, memoryMB: 256, diskGB: 2, cpuCompatibility: true);
+    public static GuestOsProfile WindowsNt4 { get; } = Legacy("windows-nt4", "Windows NT 4.0", GuestOsFamily.Windows, memoryMB: 64, diskGB: 2, cpuCompatibility: true);
 
     /// <summary>
     /// Windows 95, Windows 98 and Windows Me. They need the processor compatibility and at most 512 MB of memory.

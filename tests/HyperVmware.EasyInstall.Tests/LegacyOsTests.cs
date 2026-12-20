@@ -69,6 +69,7 @@ public class LegacyOsTests
         Assert.True(plan.LegacyNetworkAdapter);
         Assert.Equal(1, plan.Generation);
         Assert.Equal(2, plan.DiskGB);
+        Assert.Equal(64, plan.MemoryMB);
         PlannedNetworkAdapter adapter = Assert.Single(plan.EffectiveNetworkAdapters);
         Assert.True(adapter.Legacy);
         Assert.Equal("Default Switch", adapter.SwitchName);

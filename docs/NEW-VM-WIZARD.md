@@ -25,7 +25,7 @@ Windows NT 4.0 Setup stops with a blue screen on a new processor if Hyper-V does
 |---|---|---|---|
 | Windows XP, Windows Server 2003 | Off | 512 MB | 16 GB |
 | Windows 2000 | Off | 512 MB | 8 GB |
-| Windows NT 4.0 | On | 256 MB | 2 GB |
+| Windows NT 4.0 | On | 64 MB (increase after Service Pack 6a) | 2 GB |
 | Windows 9x (95, 98, Me) | On | 256 MB | 2 GB |
 | MS-DOS | On | 32 MB | 2 GB |
 
