@@ -137,6 +137,32 @@ public sealed class FloppyTests
     }
 
     /// <summary>
+    /// The page accepts each floppy image format for an existing image, and only .vfd for a new blank disk,
+    /// because Hyper-V makes the new disk.
+    /// </summary>
+    /// <param name="path">The path that the user types.</param>
+    [Theory]
+    [InlineData(@"D:\Floppy\dos.img")]
+    [InlineData(@"D:\Floppy\DISK1.IMA")]
+    [InlineData(@"D:\Floppy\vmware.flp")]
+    [InlineData(@"D:\Floppy\winimage.imz")]
+    [InlineData(@"D:\Floppy\archive.imd")]
+    [InlineData(@"D:\Floppy\boot.img.gz")]
+    public void OtherImageFormatsAreAccepted(string path)
+    {
+        var editor = new VmSettingsEditor(TestData.Settings(TestData.Gen1Off));
+        FloppyDrivePageViewModel page = editor.HardwarePages.OfType<FloppyDrivePageViewModel>().Single();
+        page.HasMedia = true;
+        page.MediaPath = path;
+        Assert.False(page.HasError);
+        Assert.Contains("*.imd", page.BrowseFilter);
+
+        page.CreateNew = true;
+        Assert.True(page.HasError);
+        Assert.DoesNotContain("*.imd", page.BrowseFilter);
+    }
+
+    /// <summary>
     /// The DVD drive and the floppy drive share the empty-or-file rules.
     /// </summary>
     [Fact]
@@ -145,6 +171,8 @@ public sealed class FloppyTests
         Assert.Null(ImageMediaRules.Validate(false, string.Empty, ".iso", "an ISO image file"));
         Assert.Equal("Select an ISO image file, or select \"Empty\".", ImageMediaRules.Validate(true, " ", ".iso", "an ISO image file"));
         Assert.Equal("The file must have the extension .vfd.", ImageMediaRules.Validate(true, @"C:\a.img", ".vfd", "a file"));
+        Assert.Equal("The file must have one of these extensions: .vfd, .img.", ImageMediaRules.Validate(true, @"C:\a.iso", "a file", new[] { ".vfd", ".img" }));
+        Assert.Null(ImageMediaRules.Validate(true, @"C:\a.IMG", "a file", new[] { ".vfd", ".img" }));
         Assert.Equal("disk.vfd", ImageMediaRules.FileName(@"\\server\share\disk.vfd"));
         Assert.Equal("Empty", ImageMediaRules.Summary(true, string.Empty));
     }

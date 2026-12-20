@@ -362,6 +362,9 @@ public sealed record FloppyDriveSettings(string Id, string? MediaId, string Medi
     /// <summary>The file name extension of a virtual floppy disk.</summary>
     public const string Extension = ".vfd";
 
+    /// <summary>The file dialog filter for a new blank virtual floppy disk.</summary>
+    public const string NewDiskFilter = "Virtual floppy disks (*.vfd)|*.vfd|All files (*.*)|*.*";
+
     /// <summary>The size of a virtual floppy disk that Hyper-V makes: a 1.44 MB, 3.5 inch disk.</summary>
     public const long DiskBytes = 1_474_560;
 

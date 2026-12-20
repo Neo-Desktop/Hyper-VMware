@@ -85,7 +85,7 @@ Click VM > Removable Devices. The menu shows the DVD drives, the floppy drive (g
 |---|---|---|
 | CD/DVD | Insert Disc Image | Puts an ISO file in the drive. For a remote host, type the path of the file on the host. |
 | CD/DVD | Eject | Removes the disc image. |
-| Floppy | Insert Floppy Image | Puts a virtual floppy disk (.vfd file) in the drive. |
+| Floppy | Insert Floppy Image | Puts a floppy disk image in the drive: .vfd, .img, .ima, .flp, .dsk, .imd, .imz or .gz. The application writes a .vfd copy of a file of another format. See [FLOPPY-IMAGES.md](FLOPPY-IMAGES.md). |
 | Floppy | Create Blank Floppy Image | Makes a new blank 1.44 MB .vfd file on the host and puts it in the drive. Format the disk in the guest. The path must be a new file. |
 | Floppy | Eject | Removes the floppy disk. |
 | Network adapter | Connect to (switch) | Connects the adapter to the switch. |

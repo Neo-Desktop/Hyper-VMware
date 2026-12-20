@@ -30,7 +30,7 @@ The "Virtual Machine Settings" dialog shows and changes the hardware and the opt
 | Physical Hard Disk | An offline disk of the host. Device node for a new disk. | Add and remove on a SCSI controller. |
 | Key Storage Drive | Generation 1 only. No values. The guest keeps its BitLocker keys on it. | No. |
 | CD/DVD | Empty, or an ISO file. Device node for a new drive. | The ISO file. |
-| Floppy | Generation 1 only. Empty, or a virtual floppy disk (.vfd file). "Create a new blank floppy image" makes a new 1.44 MB file. | Yes. |
+| Floppy | Generation 1 only. Empty, or a floppy disk image (.vfd, .img, .ima, .flp, .dsk, .imd, .imz or .gz file). "Create a new blank floppy image" makes a new 1.44 MB .vfd file. See [FLOPPY-IMAGES.md](FLOPPY-IMAGES.md). | Yes. |
 | Network Adapter | Name, virtual switch, VLAN (access, trunk or private VLAN), minimum and maximum bandwidth, bandwidth weight, dynamic or static MAC address, MAC address spoofing, DHCP guard, router advertisement guard, NIC teaming, VMQ, SR-IOV, port mirroring, device naming and protected network. | All values except the MAC address. |
 | SCSI Controller | No values. You can add up to 4 controllers. You can remove a controller that has no drives. | No. |
 | Serial Port | Named pipe path, for example `\\.\pipe\com1`. | Yes. |
@@ -67,11 +67,13 @@ Each generation 1 virtual machine has one floppy drive. You cannot add or remove
 
 1. Select Floppy.
 2. Click "Use floppy image file".
-3. Type the path of the .vfd file on the host, or click Browse.
-4. To make a new disk, select "Create a new blank floppy image". The path must be a new file.
+3. Type the path of the image file on the host, or click Browse.
+4. To make a new disk, select "Create a new blank floppy image". The path must be a new .vfd file.
 5. Click OK or Apply.
 
 To eject the disk, click "Empty (no media)". You can do these steps while the virtual machine runs. A new disk has no file system: format it in the guest. To start the guest from the floppy disk, move Floppy to the top of the boot order on the Firmware page.
+
+Hyper-V uses only .vfd files with a 720 KB or 1.44 MB disk. For another format or a smaller disk, the application writes a .vfd copy next to the image (for example, dos.img.vfd) and uses the copy. For the formats, the sizes and the limits, see [FLOPPY-IMAGES.md](FLOPPY-IMAGES.md).
 
 ### 3.4 Add a GPU partition or a PCI device
 
