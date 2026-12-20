@@ -76,6 +76,12 @@ jobs:
           imports=$(llvm-readobj --coff-imports build/guest/platform/nt/hvbus.sys | awk '/^  Name:/ {print $2}' | sort -u)
           echo "Imports: $imports"
           test "$imports" = "ntoskrnl.exe"
+      - name: Check that the NT driver has a PE checksum
+        # Windows 2000 refuses a driver with checksum 0 (error 0xC0000221).
+        run: |
+          sum=$(llvm-readobj --file-headers build/guest/platform/nt/hvbus.sys | awk '/CheckSum:/ {print $2}')
+          echo "CheckSum: $sum"
+          test -n "$sum" && test "$sum" != "0x0"
       - name: Check that HVBUS.VXD is a Windows 9x dynamic VxD with a DDB
         run: |
           f=build/guest/platform/vxd/hvbus.vxd

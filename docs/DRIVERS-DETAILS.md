@@ -28,7 +28,7 @@ cmake --preset guest && cmake --build --preset guest                       # bui
                                                                            # build/guest/cd/hvdrivers.iso
 ```
 
-The NT driver imports only from `ntoskrnl.exe`. The import library comes from `platform/nt/ntoskrnl.def`, our own list of the functions that the driver calls. CI fails if the driver imports anything else.
+The NT driver imports only from `ntoskrnl.exe`. The import library comes from `platform/nt/ntoskrnl.def`, our own list of the functions that the driver calls. CI fails if the driver imports anything else. The linker writes the PE checksum (`-Xlink=-release`): Windows 2000 does not load a driver whose checksum is 0, and reports error 0xC0000221. CI fails if the checksum is 0.
 
 The VxD is made in two steps. clang compiles the same core to COFF objects, with the same flags as the NT driver. JWlink links them with `platform/vxd/hvbus.lnk` into an LE file with module type 0x38000 (a Windows 9x VxD that loads statically or through VXDLDR). Export ordinal 1 is `HVBUS_DDB`, the Device Descriptor Block. CI checks the LE signature, the module type and the DDB name.
 
@@ -103,7 +103,6 @@ The probe only reads. It reads a Hyper-V MSR only when the privilege mask allows
 
 ## 6. Known limits of phase 0
 
-- The image has no PE checksum. NT does not check it for demand-start drivers. Check boot-start loading in phase 2.
 - The NT driver runs on Windows 2000 as a legacy driver until the WDM layer exists.
 - There is no Windows 3.x VxD (HVBUS.386), JLM or WDM build yet. HVBUS.386 needs a 3.x DDB and the 3.x LE module type, which JWlink makes with `format windows vxd` without `dynamic`.
 - The phase 0 VxD keeps all code and data locked. Phase 2 adds init-only and pageable segments, and `_PageAllocate` for the ring buffers.

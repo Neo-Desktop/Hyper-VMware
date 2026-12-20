@@ -22,7 +22,9 @@ target_link_options(hvbus_nt PRIVATE
     -Wl,--dynamicbase
     -Wl,--image-base,0x10000
     -Wl,--build-id=none
-    -Wl,--strip-all)
+    -Wl,--strip-all
+    # NT 3.51 to Windows 2000 reject a kernel driver whose PE checksum is 0 (STATUS_IMAGE_CHECKSUM_MISMATCH).
+    -Wl,-Xlink=-release)
 target_link_libraries(hvbus_nt PRIVATE ${NTOSKRNL_LIB})
 
 # Put the INF and the service key file next to hvbus.sys, so the build output and the CI artifact have all three.
