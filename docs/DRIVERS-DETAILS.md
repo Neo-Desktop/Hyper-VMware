@@ -99,14 +99,22 @@ The probe only reads. It reads a Hyper-V MSR only when the privilege mask allows
 | System | Build | Host | Local APIC | SynIC (SCONTROL) | Result |
 |---|---|---|---|---|---|
 | Windows 2000 (5.00.2195) | 0.1.8 | 10.0 build 26100 | enabled, `fee00800` | 1 (on) | Loads and unloads. Probe done, Hyper-V found. |
-| NT4 | | | | | not tested |
+| NT4 (build 1381, no service pack) | 0.1.8 | 10.0 build 26100 | global enable on, `fee00900` | 1 (on) | Loads and unloads. Probe done, Hyper-V found. |
 | Windows 98 | | | | | not tested |
 
 Notes on the Windows 2000 result:
 
-- The local APIC is on, because Windows 2000 uses an APIC HAL on this VM. SynIC interrupts can arrive through it, so phase 1 on Windows 2000 needs no timer polling.
-- Bit 8 (BSP) of `IA32_APIC_BASE` is clear, so `DriverEntry` ran on an application processor. The VM has more than one virtual processor. Phase 2 must set up the SynIC on each processor that gets VMBus interrupts.
+- Bit 11 of `IA32_APIC_BASE` is the global enable. It is on after a processor reset, so it does not show that the HAL uses the local APIC. The HAL tells that.
+- Bit 8 (BSP) is clear, so `DriverEntry` ran on an application processor. The HAL started the other processors, so it is a multiprocessor HAL, and multiprocessor HALs use the local APIC. SynIC interrupts can arrive through it, so phase 1 on Windows 2000 needs no timer polling. Phase 2 must set up the SynIC on each processor that gets VMBus interrupts.
 - The guest OS ID and the hypercall MSR are 0: Windows 2000 does not use Hyper-V. Our driver must write both before it can make a hypercall.
+
+Notes on the NT4 result:
+
+- NT4 has 1 processor and the "Standard PC" HAL, which uses the 8259 PIC, not the local APIC. The global enable bit is on only because it is the reset value. The local APIC is probably off in software (bit 8 of the spurious-interrupt vector register).
+- So NT4 is the hard case for phase 1. The spike must read the spurious-interrupt vector register and LVT LINT0, then try to turn on the local APIC for the SynIC vector only, and keep LINT0 in virtual-wire mode so that the 8259 interrupts still arrive. If that fails, NT4 uses timer polling.
+
+General:
+
 - An image with PE checksum 0 fails with 0xC0000221 (`STATUS_IMAGE_CHECKSUM_MISMATCH`). Build 0.1.8 writes the checksum.
 
 ## 5. Benchmarks
