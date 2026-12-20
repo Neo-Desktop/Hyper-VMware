@@ -92,6 +92,8 @@ public partial class App
         _showingError = true;
         try
         {
+            // The message box must not be behind the splash screen.
+            CloseSplash();
             string text = ErrorLog.UserMessage(error, path);
             Window? owner = MainWindow is { IsLoaded: true, IsVisible: true } window ? window : null;
             if (owner is null)

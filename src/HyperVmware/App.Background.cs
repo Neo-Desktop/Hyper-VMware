@@ -18,9 +18,6 @@ public partial class App
     /// <summary>One HTTP client for the life of the process, as .NET recommends.</summary>
     private static readonly HttpClient Http = new();
 
-    /// <summary>The name part of the named event that finds a running instance in the same Windows session.</summary>
-    private const string InstanceName = "HyperVmware-5A3C9E61";
-
     private TrayIcon? _tray;
     private SessionInstance? _instance;
 
@@ -46,14 +43,26 @@ public partial class App
     /// </summary>
     /// <param name="window">The main window.</param>
     /// <param name="viewModel">The main view model.</param>
+    /// <remarks>
+    /// The icon uses Windows Forms. Windows Forms loads slowly, so the icon is made after the main window shows (see <see cref="ShowTrayIcon"/>).
+    /// </remarks>
     private void StartBackgroundMode(MainWindow window, MainViewModel viewModel)
     {
-        _tray = new TrayIcon(window, viewModel, Preferences);
         window.HideOnClose = () => TrayPolicy.HideOnClose(Preferences.Current, viewModel.VirtualMachines.Any(v => v.State == VmState.Running));
         window.HiddenToBackground += (_, _) => _tray?.TellAboutBackground();
 
         // When Windows signs out or shuts down, the window must close and not hide.
         SessionEnding += (_, _) => window.ExitApplication();
+    }
+
+    /// <summary>
+    /// Makes the notification area icon. Call this after the main window shows.
+    /// </summary>
+    /// <param name="window">The main window.</param>
+    /// <param name="viewModel">The main view model.</param>
+    private void ShowTrayIcon(MainWindow window, MainViewModel viewModel)
+    {
+        _tray ??= new TrayIcon(window, viewModel, Preferences);
     }
 
     /// <summary>
@@ -72,38 +81,7 @@ public partial class App
     }
 
     /// <summary>
-    /// Makes sure that only one instance runs in the Windows session, and that it runs as administrator.
-    /// </summary>
-    /// <param name="options">The command line options.</param>
-    /// <returns>True when this process must continue. False when this process must close.</returns>
-    /// <remarks>
-    /// The steps are:
-    /// <list type="number">
-    /// <item>When an instance runs, tell it to show its window, and close. The first instance can be hidden in the notification area.
-    /// This step comes first, so that a second start does not show the administrator prompt.</item>
-    /// <item>When this process is not elevated and <c>--no-elevate</c> is not given, start the application again as administrator, and close.
-    /// When the user does not agree to the administrator prompt, continue without administrator rights.</item>
-    /// <item>Claim the instance of the Windows session. When another instance started in the meantime, tell it to show its window, and close.</item>
-    /// </list>
-    /// </remarks>
-    private bool StartSingleElevatedInstance(StartupOptions options)
-    {
-        if (SessionInstance.SignalExisting(InstanceName))
-        {
-            return false;
-        }
-
-        if (options.ShouldRequestElevation(ProcessElevation.IsElevated)
-            && ProcessElevation.RelaunchElevated(options.ElevatedArguments()) == ElevationResult.Started)
-        {
-            return false;
-        }
-
-        return SessionInstance.TryClaim(InstanceName, out _instance);
-    }
-
-    /// <summary>
-    /// Shows the main window when a second instance starts. See <see cref="StartSingleElevatedInstance"/>.
+    /// Shows the main window when a second instance starts. See <see cref="Program"/>.
     /// </summary>
     /// <param name="window">The main window.</param>
     private void ListenForSecondInstance(MainWindow window)

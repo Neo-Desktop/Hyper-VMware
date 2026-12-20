@@ -22,6 +22,7 @@
     <Compile Include="$(AppSource)Services\AtomicFile.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Models\VmState.cs" LinkBase="App\Models" />
     <Compile Include="$(AppSource)Startup\StartupOptions.cs" LinkBase="App\Startup" />
+    <Compile Include="$(AppSource)Startup\StartupTimeline.cs" LinkBase="App\Startup" />
   </ItemGroup>
 
   <ItemGroup>

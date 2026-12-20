@@ -31,17 +31,23 @@ $properties = @()
 if ($Version) { $properties += "-p:Version=$Version" }
 if ($VersionSuffix) { $properties += "-p:VersionSuffix=$VersionSuffix" }
 
-# The settings that all programs use. Compression makes each file approximately half the size.
+# The settings that all programs use.
 $common = @('-c', 'Release', '-r', $Rid, '--self-contained',
-    '-p:PublishSingleFile=true', '-p:EnableCompressionInSingleFile=true', '-p:DebugType=embedded',
+    '-p:PublishSingleFile=true', '-p:DebugType=embedded',
     '-o', $Output) + $properties
 
+# The settings for a program that must start quickly:
+# - No compression in the single file. A compressed file must decompress each assembly at each start.
+#   The release zip file compresses the program, so the download size stays almost the same.
+# - ReadyToRun compiles the code of the program before the release, so that less code is compiled at each start.
+$fastStart = @('-p:EnableCompressionInSingleFile=false', '-p:PublishReadyToRun=true', '-p:IncludeNativeLibrariesForSelfExtract=true')
+
 # WPF does not support trimming. hvrun.exe goes next to the application.
-# The DHCP service of the Virtual Network Editor has no UI, so it can be trimmed.
+# The DHCP service of the Virtual Network Editor has no UI and starts one time, so it is trimmed and compressed.
 $projects = @(
-    @{ Path = 'src/HyperVmware'; Extra = @('-p:IncludeNativeLibrariesForSelfExtract=true') },
-    @{ Path = 'src/HyperVmware.Cli'; Extra = @('-p:IncludeNativeLibrariesForSelfExtract=true') },
-    @{ Path = 'src/HyperVmware.DhcpService'; Extra = @('-p:PublishTrimmed=true') }
+    @{ Path = 'src/HyperVmware'; Extra = $fastStart },
+    @{ Path = 'src/HyperVmware.Cli'; Extra = $fastStart },
+    @{ Path = 'src/HyperVmware.DhcpService'; Extra = @('-p:PublishTrimmed=true', '-p:EnableCompressionInSingleFile=true') }
 )
 
 foreach ($project in $projects) {
