@@ -185,7 +185,8 @@ public sealed class RdpVmConsole : VmConsoleBase
 
         bool reconnect = previous.EnhancedSession != current.EnhancedSession
             || (current.EnhancedSession && (previous.GetResources() != current.GetResources() || previous.Resolution != current.Resolution))
-            || previous.GetResources().WindowsKeys != current.GetResources().WindowsKeys;
+            || previous.GetResources().WindowsKeys != current.GetResources().WindowsKeys
+            || (!current.EnhancedSession && previous.HostMouseInput != current.HostMouseInput);
         if (reconnect)
         {
             _notice = null;
@@ -278,7 +279,7 @@ public sealed class RdpVmConsole : VmConsoleBase
         _multiMonitor = false;
         Reconnect(
             RdpEndpoint.VmConnect(_connection, VmId, enhanced: false),
-            new RdpSessionOptions(Stretch, Resources: SessionSettings.GetResources()));
+            new RdpSessionOptions(Stretch, Resources: SessionSettings.GetResources(), HostMouseInput: SessionSettings.HostMouseInput));
     }
 
     /// <summary>
