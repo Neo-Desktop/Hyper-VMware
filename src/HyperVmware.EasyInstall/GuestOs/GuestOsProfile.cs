@@ -41,6 +41,22 @@ public sealed record GuestOsProfile
     /// <summary>The recommended Secure Boot template for generation 2.</summary>
     public SecureBootTemplate SecureBoot { get; init; } = SecureBootTemplate.MicrosoftUefiCertificateAuthority;
 
+    /// <summary>
+    /// True when the guest needs the processor compatibility for older operating systems
+    /// (Hyper-V LimitCPUID, PowerShell -CompatibilityForOlderOperatingSystemsEnabled).
+    /// Windows NT 4.0, Windows 9x and MS-DOS stop with an error during Setup on a new processor without it.
+    /// </summary>
+    public bool NeedsProcessorCompatibility { get; init; }
+
+    /// <summary>
+    /// True when the guest has no driver for the synthetic network adapter.
+    /// The wizard then adds a legacy (emulated DEC 21140) network adapter. Generation 1 only.
+    /// </summary>
+    public bool NeedsLegacyNetworkAdapter { get; init; }
+
+    /// <summary>True for an operating system that is older than Windows Vista and starts only from BIOS firmware.</summary>
+    public bool IsLegacy => NeedsProcessorCompatibility || NeedsLegacyNetworkAdapter;
+
     /// <summary>The editions to show when the installer disc does not list its own editions. Empty for Linux.</summary>
     public IReadOnlyList<WindowsEdition> Editions { get; init; } = Array.Empty<WindowsEdition>();
 

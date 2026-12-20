@@ -113,6 +113,12 @@ public sealed class NewVmDraft
     /// <summary>The switch for the network adapter. Null for no network.</summary>
     public string? SwitchName { get; set; }
 
+    /// <summary>True to add the network adapter as a legacy (emulated) adapter. Only generation 1 uses it.</summary>
+    public bool LegacyNetworkAdapter { get; set; }
+
+    /// <summary>True to limit the processor functions for an older operating system such as Windows NT 4.0.</summary>
+    public bool CompatibilityForOlderOperatingSystems { get; set; }
+
     /// <summary>The generation: 1 or 2.</summary>
     public int Generation { get; set; }
 
@@ -139,6 +145,9 @@ public sealed class NewVmDraft
         DiskGB = Profile.DiskGB;
         Generation = Profile.Generation;
         SecureBoot = Profile.SecureBoot;
+        LegacyNetworkAdapter = Profile.NeedsLegacyNetworkAdapter;
+        CompatibilityForOlderOperatingSystems = Profile.NeedsProcessorCompatibility;
+        DynamicMemory = false;
         Edition = null;
     }
 
@@ -225,6 +234,16 @@ public sealed class NewVmDraft
             return "Select generation 1 or generation 2.";
         }
 
+        if (Profile.IsLegacy && Generation != 1)
+        {
+            return $"{Profile.DisplayName} starts only from BIOS firmware. Select generation 1.";
+        }
+
+        if (Profile.IsLegacy && DynamicMemory)
+        {
+            return $"{Profile.DisplayName} cannot use dynamic memory. Clear \"Dynamic memory\".";
+        }
+
         return null;
     }
 
@@ -260,6 +279,8 @@ public sealed class NewVmDraft
             Processors = Processors,
             DiskGB = DiskGB,
             SwitchName = SwitchName,
+            LegacyNetworkAdapter = LegacyNetworkAdapter && Generation == 1,
+            CompatibilityForOlderOperatingSystems = CompatibilityForOlderOperatingSystems,
             InstallerIsoPath = disc ? IsoPath.Trim() : null,
             SecureBoot = Generation == 2 ? SecureBoot : SecureBootTemplate.Off,
             StartAfterCreate = StartAfterCreate && disc,

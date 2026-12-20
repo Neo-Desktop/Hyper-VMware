@@ -220,6 +220,25 @@ public sealed class EditorTests
     }
 
     /// <summary>
+    /// The processor page reads and writes the processor compatibility for older operating systems (LimitCPUID),
+    /// and a change of the value is a processor change.
+    /// </summary>
+    [Fact]
+    public void ProcessorCompatibilityForOlderOperatingSystems()
+    {
+        VmHardwareSettings settings = TestData.Settings(TestData.Gen1Off);
+        var editor = new VmSettingsEditor(settings);
+        ProcessorPageViewModel cpu = editor.HardwarePages.OfType<ProcessorPageViewModel>().Single();
+        Assert.False(cpu.CompatibilityForOlderOperatingSystems);
+
+        cpu.CompatibilityForOlderOperatingSystems = true;
+        VmHardwareSettings built = editor.Build();
+
+        Assert.True(built.Processor.CompatibilityForOlderOperatingSystems);
+        Assert.True(VmSettingsChangePlan.Create(settings, built).ProcessorChanged);
+    }
+
+    /// <summary>
     /// The network adapter page validates the MAC address and the VLAN, and builds the port features.
     /// </summary>
     [Fact]

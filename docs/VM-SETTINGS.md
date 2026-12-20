@@ -25,7 +25,7 @@ The "Virtual Machine Settings" dialog shows and changes the hardware and the opt
 | Item | Settings | Can change while the virtual machine runs |
 |---|---|---|
 | Memory | Startup memory, dynamic memory (minimum, maximum, buffer), memory weight and the maximum memory in a virtual NUMA node. Sizes are multiples of 2 MB. | Static memory size, and the dynamic memory values except "Enable dynamic memory". |
-| Processors | Number of processors (up to 64 for generation 1, 240 for generation 2), hardware threads per core, reserve, limit, relative weight, nested virtualization, processor compatibility, host resource protection, and the virtual NUMA topology (processors in a node, nodes in a socket). | Reserve, limit and weight. |
+| Processors | Number of processors (up to 64 for generation 1, 240 for generation 2), hardware threads per core, reserve, limit, relative weight, nested virtualization, processor compatibility for migration, processor compatibility for older operating systems (`LimitCPUID`, for Windows NT 4.0, 9x and MS-DOS), host resource protection, and the virtual NUMA topology (processors in a node, nodes in a socket). | Reserve, limit and weight. |
 | Hard Disk | File path (VHDX, VHD or VHD Set), new disk size and type (dynamic or fixed), expansion to a larger size, device node for a new disk, Quality of Service (minimum and maximum IOPS) and disk sharing. | File, expansion and IOPS for a SCSI disk. |
 | Physical Hard Disk | An offline disk of the host. Device node for a new disk. | Add and remove on a SCSI controller. |
 | Key Storage Drive | Generation 1 only. No values. The guest keeps its BitLocker keys on it. | No. |

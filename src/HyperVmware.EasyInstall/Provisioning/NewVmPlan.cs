@@ -39,6 +39,18 @@ public sealed record NewVmPlan
     public IReadOnlyList<PlannedNetworkAdapter> NetworkAdapters { get; init; } = Array.Empty<PlannedNetworkAdapter>();
 
     /// <summary>
+    /// True to add the network adapter for <see cref="SwitchName"/> as a legacy (emulated) adapter. Generation 1 only.
+    /// It has no effect when <see cref="NetworkAdapters"/> has items, because each item tells its own type.
+    /// </summary>
+    public bool LegacyNetworkAdapter { get; init; }
+
+    /// <summary>
+    /// True to limit the processor functions, so that an older operating system such as Windows NT 4.0 can run
+    /// (Hyper-V LimitCPUID).
+    /// </summary>
+    public bool CompatibilityForOlderOperatingSystems { get; init; }
+
+    /// <summary>
     /// Virtual hard disks that are already on the host, in boot order. The first disk is the boot disk.
     /// Empty to make one new disk of <see cref="DiskGB"/>. The import of a VMware or OVF virtual machine uses this list
     /// for the converted disks.
@@ -81,7 +93,7 @@ public sealed record NewVmPlan
     /// <summary>The network adapters to add: <see cref="NetworkAdapters"/>, or one adapter for <see cref="SwitchName"/>.</summary>
     public IReadOnlyList<PlannedNetworkAdapter> EffectiveNetworkAdapters =>
         NetworkAdapters.Count > 0 ? NetworkAdapters
-        : SwitchName is { } name ? new[] { new PlannedNetworkAdapter(name) }
+        : SwitchName is { } name ? new[] { LegacyNetworkAdapter ? new PlannedNetworkAdapter(name, Name: PlannedNetworkAdapter.LegacyName, Legacy: true) : new PlannedNetworkAdapter(name) }
         : Array.Empty<PlannedNetworkAdapter>();
 
     /// <summary>
@@ -129,6 +141,17 @@ public sealed record NewVmPlan
         if (NetworkAdapters.Count > PlannedNetworkAdapter.MaxCount)
         {
             errors.Add($"A virtual machine can have at most {PlannedNetworkAdapter.MaxCount} network adapters.");
+        }
+
+        IReadOnlyList<PlannedNetworkAdapter> adapters = EffectiveNetworkAdapters;
+        if (Generation != 1 && adapters.Any(a => a.Legacy))
+        {
+            errors.Add("A legacy network adapter needs a generation 1 virtual machine.");
+        }
+
+        if (adapters.Count(a => a.Legacy) > PlannedNetworkAdapter.MaxLegacyCount)
+        {
+            errors.Add($"A virtual machine can have at most {PlannedNetworkAdapter.MaxLegacyCount} legacy network adapters.");
         }
 
         if (NetworkAdapters.Any(a => a.StaticMacAddress is { } mac && !PlannedNetworkAdapter.IsValidMac(mac)))

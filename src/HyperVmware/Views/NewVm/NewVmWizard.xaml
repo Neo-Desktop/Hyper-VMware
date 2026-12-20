@@ -129,6 +129,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <TextBlock Grid.Row="0" Text="Memory (MB):" VerticalAlignment="Center" />
                 <StackPanel Grid.Row="0" Grid.Column="1" Orientation="Horizontal" Margin="0,4">
@@ -141,8 +142,12 @@
                     <TextBlock Style="{StaticResource Hint}" Margin="14,0,0,0" VerticalAlignment="Center" Text="{Binding ProcessorLimitText}" />
                 </StackPanel>
                 <TextBlock Grid.Row="2" Text="Network adapter:" VerticalAlignment="Center" />
-                <ComboBox Grid.Row="2" Grid.Column="1" Margin="0,4" Width="260" HorizontalAlignment="Left"
-                          ItemsSource="{Binding Networks}" SelectedItem="{Binding SelectedNetwork}" />
+                <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,4">
+                    <ComboBox Width="260" ItemsSource="{Binding Networks}" SelectedItem="{Binding SelectedNetwork}" />
+                    <CheckBox Content="Legacy adapter" Margin="14,0,0,0" VerticalAlignment="Center"
+                              IsChecked="{Binding LegacyNetworkAdapter}" IsEnabled="{Binding IsGeneration1}"
+                              ToolTip="An emulated DEC 21140 adapter for operating systems without Hyper-V drivers, such as Windows NT 4.0, 2000 and XP." />
+                </StackPanel>
                 <TextBlock Grid.Row="3" Text="Firmware:" VerticalAlignment="Top" Margin="0,6,0,0" />
                 <StackPanel Grid.Row="3" Grid.Column="1" Margin="0,6,0,4">
                     <RadioButton Content="Generation 2 (UEFI) - recommended" GroupName="Generation" IsChecked="{Binding IsGeneration2}" />
@@ -150,7 +155,11 @@
                 </StackPanel>
                 <TextBlock Grid.Row="4" Text="Secure Boot:" VerticalAlignment="Center" />
                 <CheckBox Grid.Row="4" Grid.Column="1" Margin="0,4" Content="On" IsChecked="{Binding SecureBootEnabled}" IsEnabled="{Binding IsGeneration2}" />
-                <TextBlock Grid.Row="5" Grid.ColumnSpan="2" Style="{StaticResource Hint}" Margin="0,14,0,0"
+                <TextBlock Grid.Row="5" Text="Compatibility:" VerticalAlignment="Center" />
+                <CheckBox Grid.Row="5" Grid.Column="1" Margin="0,4" Content="Limit processor functions for an older operating system"
+                          IsChecked="{Binding CompatibilityForOlderOperatingSystems}"
+                          ToolTip="Windows NT 4.0, Windows 9x and MS-DOS stop during Setup on a new processor without this setting." />
+                <TextBlock Grid.Row="6" Grid.ColumnSpan="2" Style="{StaticResource Hint}" Margin="0,14,0,0"
                            Text="You can change all these values later in the virtual machine settings." />
             </Grid>
         </DataTemplate>

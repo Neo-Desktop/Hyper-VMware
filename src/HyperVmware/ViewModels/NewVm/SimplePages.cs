@@ -151,6 +151,20 @@ public sealed class HardwarePageViewModel : WizardPageViewModel
         set => Draft.SwitchName = value == NotConnected ? null : value;
     }
 
+    /// <summary>True to add the network adapter as a legacy (emulated) adapter. Only generation 1 uses it.</summary>
+    public bool LegacyNetworkAdapter
+    {
+        get => Draft.LegacyNetworkAdapter;
+        set => Draft.LegacyNetworkAdapter = value;
+    }
+
+    /// <summary>True to limit the processor functions for an older operating system such as Windows NT 4.0.</summary>
+    public bool CompatibilityForOlderOperatingSystems
+    {
+        get => Draft.CompatibilityForOlderOperatingSystems;
+        set => Draft.CompatibilityForOlderOperatingSystems = value;
+    }
+
     /// <summary>True for generation 2 (UEFI).</summary>
     public bool IsGeneration2
     {

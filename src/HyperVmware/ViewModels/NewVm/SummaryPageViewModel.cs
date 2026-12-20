@@ -61,11 +61,18 @@ public sealed class SummaryPageViewModel : WizardPageViewModel
             new("Hard disk:", $"{Draft.DiskGB} GB, dynamically expanding VHDX"),
             new("Memory:", string.Create(CultureInfo.CurrentCulture, $"{Draft.MemoryMB} MB{(Draft.DynamicMemory ? ", dynamic" : string.Empty)}")),
             new("Processors:", Draft.Processors.ToString(CultureInfo.CurrentCulture)),
-            new("Network:", Draft.SwitchName ?? "Not connected"),
+            new("Network:", Draft.SwitchName is not { } network ? "Not connected"
+                : Draft.LegacyNetworkAdapter && Draft.Generation == 1 ? network + " (legacy adapter)"
+                : network),
             new("Firmware:", Draft.Generation == 2
                 ? "Generation 2 (UEFI), Secure Boot " + (Draft.SecureBoot == SecureBootTemplate.Off ? "off" : "on")
                 : "Generation 1 (BIOS)"),
         };
+
+        if (Draft.CompatibilityForOlderOperatingSystems)
+        {
+            lines.Add(new("Compatibility:", "Processor functions limited for an older operating system"));
+        }
 
         if (Draft.IsEasyInstall)
         {
