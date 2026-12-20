@@ -58,6 +58,9 @@ The toolchain file sets these rules for all guest code:
    `Set-VMComPort -VMName <vm> -Number 1 -Path \\.\pipe\hvbus`
 2. For NT 3.51 and NT4, turn on processor compatibility for older systems while the VM is off:
    `Set-VMProcessor -VMName <vm> -CompatibilityForOlderOperatingSystemsEnabled $true`
+   For NT4 without a service pack (build 1381), also set 1 processor and 64 MB of static memory before setup. With more memory, the first boot after text-mode setup stops with STOP 0x0A (IRQL_NOT_LESS_OR_EQUAL) in `ntoskrnl.exe`. Install Service Pack 6a before you give the VM more memory.
+   `Set-VMMemory -VMName <vm> -DynamicMemoryEnabled $false -StartupBytes 64MB`
+   `Set-VMProcessor -VMName <vm> -Count 1`
 3. Insert `hvdrivers.iso` in the VM. On NT4 and Windows 2000, open `NT\` on the disc, right-click `HVBUS.INF` and select Install. This copies the driver and makes the service.
 4. If the Install command does not make the service (possible on NT4), or on NT 3.51: copy `HVBUS.SYS` to `%SystemRoot%\System32\drivers`, then import `HVBUS.REG` (NT4) or make its values with Regedt32 (NT 3.51), and restart.
 5. Connect a terminal to `\\.\pipe\hvbus` (for example PuTTY, serial line `\\.\pipe\hvbus`).
