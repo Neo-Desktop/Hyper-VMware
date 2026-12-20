@@ -91,6 +91,21 @@ Record the `IA32_APIC_BASE` line for each system. It is the first input of phase
 
 The probe only reads. It reads a Hyper-V MSR only when the privilege mask allows it, so it cannot cause a general protection fault.
 
+### 4.4 Results
+
+| System | Build | Host | Local APIC | SynIC (SCONTROL) | Result |
+|---|---|---|---|---|---|
+| Windows 2000 (5.00.2195) | 0.1.8 | 10.0 build 26100 | enabled, `fee00800` | 1 (on) | Loads. Probe done, Hyper-V found. |
+| NT4 | | | | | not tested |
+| Windows 98 | | | | | not tested |
+
+Notes on the Windows 2000 result:
+
+- The local APIC is on, because Windows 2000 uses an APIC HAL on this VM. SynIC interrupts can arrive through it, so phase 1 on Windows 2000 needs no timer polling.
+- Bit 8 (BSP) of `IA32_APIC_BASE` is clear, so `DriverEntry` ran on an application processor. The VM has more than one virtual processor. Phase 2 must set up the SynIC on each processor that gets VMBus interrupts.
+- The guest OS ID and the hypercall MSR are 0: Windows 2000 does not use Hyper-V. Our driver must write both before it can make a hypercall.
+- An image with PE checksum 0 fails with 0xC0000221 (`STATUS_IMAGE_CHECKSUM_MISMATCH`). Build 0.1.8 writes the checksum.
+
 ## 5. Benchmarks
 
 `bench/ring_bench` writes and reads packets through a 256 KB ring that stays about half full. Results on the development container (x86-64, clang 18, `-O2`):
