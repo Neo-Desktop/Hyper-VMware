@@ -95,7 +95,7 @@ The probe only reads. It reads a Hyper-V MSR only when the privilege mask allows
 
 | System | Build | Host | Local APIC | SynIC (SCONTROL) | Result |
 |---|---|---|---|---|---|
-| Windows 2000 (5.00.2195) | 0.1.8 | 10.0 build 26100 | enabled, `fee00800` | 1 (on) | Loads. Probe done, Hyper-V found. |
+| Windows 2000 (5.00.2195) | 0.1.8 | 10.0 build 26100 | enabled, `fee00800` | 1 (on) | Loads and unloads. Probe done, Hyper-V found. |
 | NT4 | | | | | not tested |
 | Windows 98 | | | | | not tested |
 
