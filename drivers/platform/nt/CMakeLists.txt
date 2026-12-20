@@ -10,7 +10,17 @@ add_custom_command(
     COMMENT "Making the ntoskrnl.exe import library")
 add_custom_target(ntoskrnl_implib DEPENDS ${NTOSKRNL_LIB})
 
-add_executable(hvbus_nt hvbus_nt.cpp nt_platform.cpp $<TARGET_OBJECTS:hvcore>)
+# The version resource: Properties > Version in Explorer shows the build ID.
+set(HV_NT_RES ${CMAKE_CURRENT_BINARY_DIR}/hvbus_res.obj)
+add_custom_command(
+    OUTPUT ${HV_NT_RES}
+    COMMAND ${HV_WINDRES} --target=pe-i386 -I ${HV_GENERATED_INCLUDE}
+            -i ${CMAKE_CURRENT_SOURCE_DIR}/hvbus.rc -o ${HV_NT_RES}
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/hvbus.rc ${HV_GENERATED_INCLUDE}/hv/build_id.h
+    COMMENT "Compiling the hvbus.sys version resource"
+    VERBATIM)
+
+add_executable(hvbus_nt hvbus_nt.cpp nt_platform.cpp ${HV_NT_RES} $<TARGET_OBJECTS:hvcore>)
 add_dependencies(hvbus_nt ntoskrnl_implib)
 target_include_directories(hvbus_nt PRIVATE include ${CMAKE_CURRENT_SOURCE_DIR} ../../core/include)
 set_target_properties(hvbus_nt PROPERTIES OUTPUT_NAME hvbus SUFFIX .sys)

@@ -13,6 +13,7 @@ set(CMAKE_CXX_COMPILER_TARGET ${HV_TARGET})
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
 
 find_program(HV_DLLTOOL NAMES llvm-dlltool llvm-dlltool-18 llvm-dlltool-19 llvm-dlltool-20 REQUIRED)
+find_program(HV_WINDRES NAMES llvm-windres llvm-windres-18 llvm-windres-19 llvm-windres-20 REQUIRED)
 
 # Kernel code rules (docs/DRIVERS-DETAILS.md, "Kernel code rules"):
 # - no SSE, MMX or x87: Windows 95 to 2000 do not save that state for kernel code;

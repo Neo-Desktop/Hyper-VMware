@@ -42,6 +42,8 @@ jobs:
       JWLINK_REPO: https://github.com/Baron-von-Riedesel/JWlink.git
       JWLINK_COMMIT: 08cf675d7726533f27d8aa1f7fd6c06cc3cac840
       JWLINK_DIR: /opt/jwlink
+      # The third part of the driver version, and part of the build ID that the drivers log.
+      HV_BUILD_NUMBER: ${{ github.run_number }}
     defaults:
       run:
         working-directory: drivers

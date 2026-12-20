@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // HVBUS.VXD for Windows 9x: the phase 0 driver. It loads, runs the read-only probe, logs, and stays loaded.
 // It loads statically (device=HVBUS.VXD in SYSTEM.INI) or dynamically (VXDLDR).
+#include "hv/build_id.h"
 #include "hv/spike.hpp"
 #include "vmm.h"
 #include "vxd_platform.hpp"
@@ -19,6 +20,7 @@ constinit hv::vxd::VxdPlatform g_platform;
 /// Runs the probe once. The control procedure calls it for Device_Init or Sys_Dynamic_Device_Init.
 extern "C" __attribute__((used)) void HvbusDeviceInit() {
     g_platform.Init();
+    g_platform.LogLine("hvbus: build " HV_BUILD_ID);
     hv::RunProbe(g_platform, "Windows 9x");
 }
 
