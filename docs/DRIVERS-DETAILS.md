@@ -58,6 +58,7 @@ The toolchain file sets these rules for all guest code:
    `Set-VMComPort -VMName <vm> -Number 1 -Path \\.\pipe\hvbus`
 2. For NT 3.51 and NT4, turn on processor compatibility for older systems while the VM is off:
    `Set-VMProcessor -VMName <vm> -CompatibilityForOlderOperatingSystemsEnabled $true`
+   For NT4, select "MPS Uniprocessor PC" as the computer type in text-mode setup. That HAL uses the local APIC, which the VMBus driver needs for interrupts. "Standard PC" also works, but then the driver may have to poll.
    For NT4 without a service pack (build 1381), also set 1 processor and 64 MB of static memory before setup. With more memory, the first boot after text-mode setup stops with STOP 0x0A (IRQL_NOT_LESS_OR_EQUAL) in `ntoskrnl.exe`. Install Service Pack 6a before you give the VM more memory.
    `Set-VMMemory -VMName <vm> -DynamicMemoryEnabled $false -StartupBytes 64MB`
    `Set-VMProcessor -VMName <vm> -Count 1`
@@ -99,7 +100,7 @@ The probe only reads. It reads a Hyper-V MSR only when the privilege mask allows
 | System | Build | Host | Local APIC | SynIC (SCONTROL) | Result |
 |---|---|---|---|---|---|
 | Windows 2000 (5.00.2195) | 0.1.8 | 10.0 build 26100 | used by the multiprocessor HAL, `fee00800` | 1 (on) | Loads and unloads. Probe done, Hyper-V found. |
-| NT4 (build 1381, no service pack) | 0.1.8 | 10.0 build 26100 | global enable on, probably unused by the HAL, `fee00900` | 1 (on) | Loads and unloads. Probe done, Hyper-V found. |
+| NT4 (build 1381, no service pack) | 0.1.8 | 10.0 build 26100 | used by the MPS uniprocessor HAL (to confirm), `fee00900` | 1 (on) | Loads and unloads. Probe done, Hyper-V found. |
 | Windows 98 | | | | | not tested |
 
 Notes on the Windows 2000 result:
@@ -110,8 +111,9 @@ Notes on the Windows 2000 result:
 
 Notes on the NT4 result:
 
-- NT4 has 1 processor and the "Standard PC" HAL, which uses the 8259 PIC, not the local APIC. The global enable bit is on only because it is the reset value. The local APIC is probably off in software (bit 8 of the spurious-interrupt vector register).
-- So NT4 is the hard case for phase 1. The spike must read the spurious-interrupt vector register and LVT LINT0, then try to turn on the local APIC for the SynIC vector only, and keep LINT0 in virtual-wire mode so that the 8259 interrupts still arrive. If that fails, NT4 uses timer polling.
+- This VM was installed with the "MPS Uniprocessor PC" computer type (to confirm: the Version tab of `%SystemRoot%\system32\hal.dll` shows the original file name `halapic.dll`). That HAL uses the local APIC and the I/O APIC, so SynIC interrupts can arrive on this VM without timer polling.
+- An NT4 installed as "Standard PC" uses `hal.dll`, which uses the 8259 PIC and leaves the local APIC off in software. That is the hard case for phase 1: the driver must turn on the local APIC for the SynIC vector only, and keep LINT0 in virtual-wire mode so that the 8259 interrupts still arrive. If that fails, it uses timer polling.
+- The `IA32_APIC_BASE` line cannot tell these two cases apart. Phase 1 adds the spurious-interrupt vector register (bit 8: software enable) and LVT LINT0 to the probe.
 
 General:
 
