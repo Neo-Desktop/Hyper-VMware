@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using HyperVmware.Conversion.Floppy;
 using HyperVmware.Models.Settings;
 using HyperVmware.Services;
 using HyperVmware.Services.Settings;
@@ -22,9 +23,13 @@ public partial class MainWindow
     /// <summary>The file dialog values for an ISO file.</summary>
     private static readonly MediaFileKind IsoFile = new("Insert Disc Image", "the ISO file", "Disc images (*.iso)|*.iso|All files (*.*)|*.*", ".iso");
 
-    /// <summary>The file dialog values for a virtual floppy disk.</summary>
+    /// <summary>The file dialog values for a floppy disk image of each format. The settings service converts it to a .vfd file.</summary>
     private static readonly MediaFileKind FloppyFile = new(
-        "Insert Floppy Image", "the virtual floppy disk (.vfd) file", "Virtual floppy disks (*.vfd)|*.vfd|All files (*.*)|*.*", FloppyDriveSettings.Extension);
+        "Insert Floppy Image", "the floppy disk image (.vfd, .img, .ima, .flp, .imz or .imd file)", FloppyImageFormat.DialogFilter, FloppyDriveSettings.Extension);
+
+    /// <summary>The file dialog values for a new blank virtual floppy disk.</summary>
+    private static readonly MediaFileKind NewFloppyFile = new(
+        "Create Blank Floppy Image", "the new virtual floppy disk (.vfd) file", FloppyDriveSettings.NewDiskFilter, FloppyDriveSettings.Extension);
 
     /// <summary>
     /// Fills the Removable Devices menu with the DVD drives and the network adapters of the virtual machine.
@@ -150,7 +155,7 @@ public partial class MainWindow
         var create = new MenuItem { Header = "_Create Blank Floppy Image..." };
         create.Click += async (_, _) =>
         {
-            if (AskMediaPath(FloppyFile with { Title = "Create Blank Floppy Image" }, settings.HostIsLocal, string.Empty, newFile: true) is { } path)
+            if (AskMediaPath(NewFloppyFile, settings.HostIsLocal, string.Empty, newFile: true) is { } path)
             {
                 await ApplyRemovableAsync(target, settings, RemovableDevices.WithFloppyMedia(settings, path, createNew: true));
             }

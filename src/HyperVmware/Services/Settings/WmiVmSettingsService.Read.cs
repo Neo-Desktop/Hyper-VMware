@@ -1,5 +1,7 @@
 using System.Management;
 using System.Runtime.Versioning;
+using HyperVmware.Conversion.Floppy;
+using HyperVmware.Conversion.Import;
 using HyperVmware.Models;
 using HyperVmware.Models.Settings;
 using static HyperVmware.Services.Settings.WmiObjects;
@@ -32,6 +34,7 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
     private readonly Func<ManagementScope?> _scope;
     private readonly string _hostName;
     private readonly bool _hostIsLocal;
+    private readonly VirtualFloppyDisk _floppyDisks;
 
     /// <summary>
     /// Makes the service. It uses the WMI connection of a <see cref="WmiHyperVService"/>.
@@ -39,11 +42,13 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
     /// <param name="scope">Gives the connected WMI scope, or null when there is no connection.</param>
     /// <param name="hostName">The host name, for error messages.</param>
     /// <param name="hostIsLocal">True when the host is this computer.</param>
-    public WmiVmSettingsService(Func<ManagementScope?> scope, string hostName, bool hostIsLocal)
+    /// <param name="hostFiles">Opens the files on the host. The service uses it to convert floppy disk images to .vfd files.</param>
+    public WmiVmSettingsService(Func<ManagementScope?> scope, string hostName, bool hostIsLocal, HostFileMap hostFiles)
     {
         _scope = scope;
         _hostName = hostName;
         _hostIsLocal = hostIsLocal;
+        _floppyDisks = new VirtualFloppyDisk(hostFiles);
     }
 
     /// <inheritdoc />

@@ -76,7 +76,7 @@ Type Clipboard Text and Send Key use the Hyper-V keyboard device (`Msvm_Keyboard
 
 ## Removable devices
 
-`RemovableDevices` makes a changed copy of `VmHardwareSettings`. The menu gives the original and the copy to `IVmSettingsService.ApplyAsync`, as the settings dialog does. The service changes only the DVD media path, the floppy disk (`WithFloppyMedia`, which can also ask for a new blank .vfd file) or the switch connection, and Hyper-V accepts these changes while the virtual machine runs. The menu reads the settings each time it opens.
+`RemovableDevices` makes a changed copy of `VmHardwareSettings`. The menu gives the original and the copy to `IVmSettingsService.ApplyAsync`, as the settings dialog does. The service changes only the DVD media path, the floppy disk (`WithFloppyMedia`, which can also ask for a new blank .vfd file) or the switch connection, and Hyper-V accepts these changes while the virtual machine runs. Before the change, the service converts a floppy image of another format to a .vfd file (see [FLOPPY-IMAGES.md](FLOPPY-IMAGES.md)). The menu reads the settings each time it opens.
 
 ## Pause
 

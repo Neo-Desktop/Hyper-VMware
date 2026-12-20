@@ -35,7 +35,7 @@ This document gives a short description of each feature and a link to its guide.
 - Disk IOPS limits, trunk and private VLANs, bandwidth weight, virtual NUMA, video resolution and battery pass-through. See [VM-SETTINGS-ADVANCED.md](VM-SETTINGS-ADVANCED.md).
 - Legacy network adapters, key storage drives, physical (pass-through) disks, shared disks and VHD Set files. See [VM-SETTINGS-DEVICES.md](VM-SETTINGS-DEVICES.md).
 - Add GPU partitions (GPU-P) and host PCI devices (Discrete Device Assignment). See [GPU-AND-PCI-PASSTHROUGH.md](GPU-AND-PCI-PASSTHROUGH.md).
-- Generation 1 virtual machines have a floppy drive. Create, insert and eject .vfd images in the settings or in VM > Removable Devices.
+- Generation 1 virtual machines have a floppy drive. Create, insert and eject floppy images in the settings or in VM > Removable Devices. Raw (.img, .ima, .flp, .dsk), ImageDisk (.imd), WinImage (.imz) and gzip images, and 160 KB to 1.2 MB disks, become a .vfd copy automatically. See [FLOPPY-IMAGES.md](FLOPPY-IMAGES.md).
 - The Access Control page encrypts and shields a virtual machine with a virtual TPM and a key protector. See [VM-ENCRYPTION.md](VM-ENCRYPTION.md).
 
 ## Manage virtual machines

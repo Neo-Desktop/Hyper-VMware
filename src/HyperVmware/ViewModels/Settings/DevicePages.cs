@@ -1,3 +1,4 @@
+using HyperVmware.Conversion.Floppy;
 using HyperVmware.Models.Settings;
 using HyperVmware.Networking;
 using HyperVmware.SettingsRules;
@@ -81,7 +82,18 @@ public static class ImageMediaRules
     /// <param name="extension">The necessary extension, for example ".iso".</param>
     /// <param name="fileKind">The name of the file type with its article, for example "an ISO image file".</param>
     /// <returns>The error, or null when the values are correct.</returns>
-    public static string? Validate(bool hasMedia, string path, string extension, string fileKind)
+    public static string? Validate(bool hasMedia, string path, string extension, string fileKind) =>
+        Validate(hasMedia, path, fileKind, new[] { extension });
+
+    /// <summary>
+    /// Checks the file of a drive that can be empty and that accepts more than one file type.
+    /// </summary>
+    /// <param name="hasMedia">True when the drive uses a file.</param>
+    /// <param name="path">The path of the file on the host.</param>
+    /// <param name="fileKind">The name of the file type with its article, for example "a floppy disk image".</param>
+    /// <param name="extensions">The accepted extensions, for example ".img" and ".vfd".</param>
+    /// <returns>The error, or null when the values are correct.</returns>
+    public static string? Validate(bool hasMedia, string path, string fileKind, IReadOnlyList<string> extensions)
     {
         if (!hasMedia)
         {
@@ -94,7 +106,17 @@ public static class ImageMediaRules
             return $"Select {fileKind}, or select \"{EmptyText}\".";
         }
 
-        return trimmed.EndsWith(extension, StringComparison.OrdinalIgnoreCase) ? null : $"The file must have the extension {extension}.";
+        foreach (string extension in extensions)
+        {
+            if (trimmed.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+        }
+
+        return extensions.Count == 1
+            ? $"The file must have the extension {extensions[0]}."
+            : $"The file must have one of these extensions: {string.Join(", ", extensions)}.";
     }
 }
 
@@ -538,8 +560,9 @@ public sealed class DvdDrivePageViewModel : DrivePageViewModel
 }
 
 /// <summary>
-/// The page of the floppy drive of a generation 1 virtual machine. The drive can use a virtual floppy disk (.vfd file)
-/// or be empty. The page can also make a new blank floppy disk file. The media can change while the virtual machine runs.
+/// The page of the floppy drive of a generation 1 virtual machine. The drive can use a floppy disk image or be empty.
+/// Hyper-V uses only .vfd files: the settings service converts an image of another format (see <see cref="FloppyImageFormat"/>)
+/// to a .vfd file next to the image. The page can also make a new blank floppy disk file. The media can change while the virtual machine runs.
 /// Hyper-V gives each generation 1 virtual machine one floppy drive, so the user cannot add or remove it.
 /// </summary>
 public sealed class FloppyDrivePageViewModel : SettingsPageViewModel, IMediaFilePage
@@ -578,7 +601,7 @@ public sealed class FloppyDrivePageViewModel : SettingsPageViewModel, IMediaFile
     public override int SortRank => 35;
 
     /// <inheritdoc />
-    public string BrowseFilter => "Virtual floppy disks (*.vfd)|*.vfd|All files (*.*)|*.*";
+    public string BrowseFilter => CreateNew ? FloppyDriveSettings.NewDiskFilter : FloppyImageFormat.DialogFilter;
 
     /// <inheritdoc />
     public bool CanBrowse => Original.HostIsLocal;
@@ -609,7 +632,7 @@ public sealed class FloppyDrivePageViewModel : SettingsPageViewModel, IMediaFile
         set => HasMedia = !value;
     }
 
-    /// <summary>The path of the .vfd file on the host.</summary>
+    /// <summary>The path of the floppy disk image on the host.</summary>
     public string MediaPath
     {
         get => _mediaPath;
@@ -631,7 +654,10 @@ public sealed class FloppyDrivePageViewModel : SettingsPageViewModel, IMediaFile
     /// <inheritdoc />
     protected override string? Validate()
     {
-        string? error = ImageMediaRules.Validate(HasMedia, MediaPath, FloppyDriveSettings.Extension, "a virtual floppy disk file");
+        // A new blank disk must be a .vfd file, because Hyper-V makes it. An existing image can have each floppy image format.
+        string? error = CreateNew
+            ? ImageMediaRules.Validate(HasMedia, MediaPath, FloppyDriveSettings.Extension, "a virtual floppy disk file")
+            : ImageMediaRules.Validate(HasMedia, MediaPath, "a floppy disk image", FloppyImageFormat.AllExtensions);
         if (error is not null || !HasMedia || !CreateNew)
         {
             return error;

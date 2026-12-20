@@ -428,6 +428,8 @@
                 </StackPanel>
                 <TextBlock Style="{StaticResource Note}" Margin="20,2,0,0"
                            Text="The path is on the Hyper-V host. You can change the media while the virtual machine runs. The guest must format a new floppy image." />
+                <TextBlock Style="{StaticResource Note}" Margin="20,2,0,0"
+                           Text="Hyper-V uses only .vfd files with a 720 KB or 1.44 MB disk. For an .img, .ima, .flp, .dsk, .imz, .imd or .gz image, or a smaller disk, the application writes a .vfd copy next to the image (for example, dos.img.vfd)." />
             </StackPanel>
         </GroupBox>
     </DataTemplate>

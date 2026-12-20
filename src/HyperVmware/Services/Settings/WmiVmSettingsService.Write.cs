@@ -1,4 +1,6 @@
 using System.Management;
+using HyperVmware.Conversion.Floppy;
+using HyperVmware.Conversion.Model;
 using HyperVmware.Models.Settings;
 using HyperVmware.Networking;
 using HyperVmware.SettingsRules;
@@ -93,11 +95,15 @@ public sealed partial class WmiVmSettingsService
             string id = RequireGuid(edited.VmId);
             try
             {
-                new ApplyRun(scope, id, plan, original, edited, cancellationToken).Run();
+                new ApplyRun(scope, id, plan, original, edited, _floppyDisks, cancellationToken).Run();
             }
             catch (Exception ex) when (ex is ManagementException or System.Runtime.InteropServices.COMException)
             {
                 throw new HyperVServiceException($"Cannot change the settings on {_hostName}: {ex.Message}", ex);
+            }
+            catch (ConversionException ex)
+            {
+                throw new HyperVServiceException(ex.Message, ex);
             }
         }, cancellationToken);
     }
@@ -188,7 +194,11 @@ public sealed partial class WmiVmSettingsService
         private readonly VmHardwareSettings _original;
         private readonly VmHardwareSettings _edited;
         private readonly CancellationToken _token;
+        private readonly VirtualFloppyDisk _floppyDisks;
         private readonly Dictionary<string, string> _newPaths = new(StringComparer.Ordinal);
+
+        /// <summary>The path of the .vfd file that the floppy drive gets. <see cref="PrepareFloppy"/> sets it.</summary>
+        private string _floppyPath = string.Empty;
 
         /// <summary>
         /// Makes the run.
@@ -198,9 +208,13 @@ public sealed partial class WmiVmSettingsService
         /// <param name="plan">The changes.</param>
         /// <param name="original">The settings before the edit.</param>
         /// <param name="edited">The settings after the edit.</param>
+        /// <param name="floppyDisks">Converts a floppy disk image of another format to a .vfd file.</param>
         /// <param name="token">Token to stop the operation.</param>
-        public ApplyRun(ManagementScope scope, string vmId, VmSettingsChangePlan plan, VmHardwareSettings original, VmHardwareSettings edited, CancellationToken token)
+        public ApplyRun(
+            ManagementScope scope, string vmId, VmSettingsChangePlan plan, VmHardwareSettings original, VmHardwareSettings edited,
+            VirtualFloppyDisk floppyDisks, CancellationToken token)
         {
+            _floppyDisks = floppyDisks;
             _scope = scope;
             _vmId = vmId;
             _plan = plan;
@@ -210,11 +224,13 @@ public sealed partial class WmiVmSettingsService
         }
 
         /// <summary>
-        /// Does all the steps: first the removals, then the system, processor, memory and security settings,
-        /// then the integration services, then the new and changed devices.
+        /// Does all the steps: first the floppy disk conversion, then the removals, then the system, processor, memory
+        /// and security settings, then the integration services, then the new and changed devices.
+        /// The conversion goes first, so that a file that the converter cannot read stops the run before Hyper-V changes.
         /// </summary>
         public void Run()
         {
+            PrepareFloppy();
             using ManagementObject service = Single(_scope, "SELECT * FROM Msvm_VirtualSystemManagementService", "the management service");
 
             RemoveDevices(service);
@@ -602,6 +618,18 @@ public sealed partial class WmiVmSettingsService
         }
 
         /// <summary>
+        /// Gets the .vfd file for the new floppy media. An image of another format (.img, .imz or .imd, for example)
+        /// becomes a .vfd file next to the image, because Hyper-V accepts only .vfd files.
+        /// </summary>
+        private void PrepareFloppy()
+        {
+            if (_plan.ChangedFloppy is { } change)
+            {
+                _floppyPath = change.New.CreateNew ? change.New.MediaPath : _floppyDisks.Prepare(change.New.MediaPath);
+            }
+        }
+
+        /// <summary>
         /// Changes the virtual floppy disk of the floppy drive. For a new disk, the method makes the .vfd file first.
         /// Hyper-V accepts this change while the virtual machine runs.
         /// </summary>
@@ -621,7 +649,7 @@ public sealed partial class WmiVmSettingsService
                 Call(_scope, images, "CreateVirtualFloppyDisk", p => p["Path"] = now.MediaPath, "Create the virtual floppy disk", _token);
             }
 
-            ChangeMedia(service, Media.Floppy, now.Id, old.MediaId, old.MediaPath, now.MediaPath);
+            ChangeMedia(service, Media.Floppy, now.Id, old.MediaId, old.MediaPath, _floppyPath);
         }
 
         /// <summary>

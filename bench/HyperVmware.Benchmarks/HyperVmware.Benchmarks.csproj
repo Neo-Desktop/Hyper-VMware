@@ -2,10 +2,10 @@
 
   <!--
     Synthetic benchmarks for the multi-host list merge, the disk choice of Delete from Disk, the VMDK to VHDX conversion,
-    the resource metering join, the VLAN list read of the network adapter page and the DHCP service.
+    the resource metering join, the VLAN list read of the network adapter page, the DHCP service and the floppy image conversion.
     They are not in the solution, so CI does not build or run them.
     Run them with the commands in docs/REMOTE-HOSTS.md, docs/VMWARE-IMPORT-DETAILS.md, docs/RESOURCE-METERING-DETAILS.md
-    and docs/NETWORK-EDITOR-DETAILS.md.
+    docs/NETWORK-EDITOR-DETAILS.md and docs/FLOPPY-IMAGES.md.
   -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>

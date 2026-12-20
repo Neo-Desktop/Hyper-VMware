@@ -1,3 +1,4 @@
+using HyperVmware.Conversion.Import;
 using HyperVmware.Services.Snapshots;
 
 namespace HyperVmware.Services.Settings;
@@ -31,7 +32,9 @@ public static class VmSettingsServiceFactory
         {
             DemoHyperVService => Demo.Value,
             WmiHyperVService wmi when OperatingSystem.IsWindows() =>
-                new WmiVmSettingsService(() => wmi.Scope, wmi.HostDisplayName, wmi.Connection.IsLocal),
+                new WmiVmSettingsService(
+                    () => wmi.Scope, wmi.HostDisplayName, wmi.Connection.IsLocal,
+                    new HostFileMap(wmi.Connection.IsLocal ? null : wmi.Connection.Host.Trim())),
             _ => null,
         };
 
