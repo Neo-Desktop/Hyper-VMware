@@ -1,7 +1,7 @@
 name: preferences-tests
 
 # The unit tests cover the platform-neutral logic of Edit > Preferences, the notification area icon and the update check:
-# the preferences file, the hotkeys, the icon rules, the state change notifications, the version rules, the release choice and the startup options.
+# the preferences file, the hotkeys, the icon rules, the state change notifications, the version rules, the release choice, the startup options and the startup timeline.
 # A pull request runs them only when that logic or the tests change. A push to main always runs them.
 on:
   # all-tests.yml calls this workflow for nightly builds and releases.
@@ -15,6 +15,7 @@ on:
       - src/HyperVmware/Services/AtomicFile.cs
       - src/HyperVmware/Models/VmState.cs
       - src/HyperVmware/Startup/StartupOptions.cs
+      - src/HyperVmware/Startup/StartupTimeline.cs
       - tests/HyperVmware.Preferences.Tests/**
       - .github/workflows/preferences-tests.yml
 

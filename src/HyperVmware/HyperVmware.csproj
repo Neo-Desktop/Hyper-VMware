@@ -20,6 +20,8 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets\HyperVmware.ico</ApplicationIcon>
     <Product>Hyper-VMware</Product>
+    <!-- Program.Main does the startup checks and shows the splash screen before it makes the App object. -->
+    <StartupObject>HyperVmware.Program</StartupObject>
   </PropertyGroup>
 
   <ItemGroup>
@@ -32,6 +34,8 @@
     <!-- The icon of the windows, the About box and the notification area. -->
     <Resource Include="Assets\HyperVmware.ico" />
     <Resource Include="Assets\HyperVmware.png" />
+    <!-- The splash screen. Program.Main shows it. It is a Resource and not a SplashScreen item, because the generated App.Main is not used. -->
+    <Resource Include="Assets\Splash.png" />
   </ItemGroup>
 
   <ItemGroup>

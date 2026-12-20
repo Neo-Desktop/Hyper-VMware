@@ -77,4 +77,29 @@ public sealed class StartupOptionsTests
         Assert.Null(new StartupOptions(["--host"]).Host);
         Assert.Null(new StartupOptions([]).Host);
     }
+
+    /// <summary>
+    /// Without options, the splash screen shows and the startup trace is off.
+    /// </summary>
+    [Fact]
+    public void NoOptions_SplashOn_TraceOff()
+    {
+        var options = new StartupOptions([]);
+
+        Assert.False(options.NoSplash);
+        Assert.False(options.StartupTrace);
+    }
+
+    /// <summary>
+    /// --no-splash and --startup-trace are read. The names are not case-sensitive.
+    /// </summary>
+    [Fact]
+    public void SplashAndTraceOptions_AreRead()
+    {
+        var options = new StartupOptions(["--NO-SPLASH", "--startup-trace"]);
+
+        Assert.True(options.NoSplash);
+        Assert.True(options.StartupTrace);
+        Assert.True(options.ShouldRequestElevation(isElevated: false));
+    }
 }

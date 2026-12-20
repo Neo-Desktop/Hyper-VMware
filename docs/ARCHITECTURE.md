@@ -62,16 +62,16 @@
 | `src/HyperVmware/Preferences` | Preferences logic without WPF: `AppPreferences`, `PreferencesStore`, `Hotkeys`, `TrayPolicy` and `VmStateWatcher`. |
 | `src/HyperVmware/Services/Updates` | The update check without WPF: `AppVersion`, `ReleaseInfo`, `GitHubReleaseClient`, `UpdatePlanner`, `UpdateService`, `BuildInfo` and `ProjectLinks`. |
 | `src/HyperVmware/ViewModels/Preferences`, `src/HyperVmware/Views/Preferences` | The preferences dialog, the Software Updates dialog, the About box and the Keyboard Shortcuts dialog. `Views/TrayIcon.cs` is the notification area icon. |
-| `src/HyperVmware/Startup` | The start of the process: `StartupOptions` (the command line, without WPF), `ProcessElevation` (the start as administrator) and `SessionInstance` (one instance in each Windows session). |
-| `tests/HyperVmware.Preferences.Tests` | Unit tests for `Preferences`, `Services/Updates` and `Startup/StartupOptions`. They run on Linux and Windows. |
+| `src/HyperVmware/Startup` | The start of the process: `StartupOptions` (the command line, without WPF), `StartupTimeline` (the time of each startup step, for `--startup-trace`), `ProcessElevation` (the start as administrator) and `SessionInstance` (one instance in each Windows session). |
+| `tests/HyperVmware.Preferences.Tests` | Unit tests for `Preferences`, `Services/Updates`, `Startup/StartupOptions` and `Startup/StartupTimeline`. They run on Linux and Windows. |
 | `src/HyperVmware.Cli` | `hvrun.exe`, the command line tool with the commands of vmrun. `Core` and `Commands` do not use WMI. The project compiles the WMI power, checkpoint and list services of the application directly, without WPF. See [HVRUN-DETAILS.md](HVRUN-DETAILS.md). |
 | `tests/HyperVmware.Cli.Tests` | Unit tests for `hvrun` with a fake host. They run on Linux and Windows. |
 | `tools/Screenshot` | A tool that renders the main window in demo mode to PNG files. Run it on Windows: `dotnet run --project tools/Screenshot -- <folder>`. |
 
 ## 3. Data flow
 
-1. `App` reads the command line with `StartupOptions`. When an instance runs, `SessionInstance` tells it to show its window, and the new process closes. When the process is not elevated and `--no-elevate` and `--demo` are not given, `ProcessElevation` starts the application again as administrator, and the first process closes. Then `App` makes a service factory: `DemoHyperVService` with `--demo`, otherwise `WmiHyperVService`.
-2. `App` makes `MainViewModel` and `MainWindow`, then calls `MainViewModel.LoadHostsAsync`.
+1. `Program.Main` reads the command line with `StartupOptions`, before WPF loads. When an instance runs, `SessionInstance` tells it to show its window, and the new process closes. When the process is not elevated and `--no-elevate` and `--demo` are not given, `ProcessElevation` starts the application again as administrator, and the first process closes. Then `Program.Main` shows the WPF `SplashScreen` (`Assets/Splash.png`) and runs `App`.
+2. `App` makes a service factory: `DemoHyperVService` with `--demo`, otherwise `WmiHyperVService`. It makes `MainViewModel` and `MainWindow`, then calls `MainViewModel.LoadHostsAsync`. After the first frame of the window, `App` closes the splash screen. When the window is idle, it makes the notification area icon (Windows Forms loads slowly) and runs the automatic update check.
 3. `LoadHostsAsync` reads the saved host list, makes one `HostViewModel` for each host, and connects all of them at the same time.
 4. A `DispatcherTimer` calls `MainViewModel.RefreshAsync` each 5 seconds. It refreshes all hosts at the same time.
 5. Each `HostViewModel` merges its new list into its own `VirtualMachines` with `CollectionMerger`. It updates existing items in place. Thus, the selection and the open tabs stay the same.
