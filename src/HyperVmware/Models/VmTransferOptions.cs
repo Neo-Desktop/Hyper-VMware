@@ -88,11 +88,16 @@ public sealed record VmExportOptions(
 /// <param name="Mode">How to use the source files.</param>
 /// <param name="DestinationFolder">The folder on the host that gets the copy. Necessary for <see cref="VmImportMode.Restore"/> and <see cref="VmImportMode.Copy"/>.</param>
 /// <param name="NewName">A new display name, or null to keep the name.</param>
+/// <param name="SwitchSelection">
+/// The switch to use for each switch that the host does not have: the GUID of the missing switch and the name of the switch of the host.
+/// An empty name disconnects the adapters. Null when the user did not select a switch.
+/// </param>
 public sealed record VmImportOptions(
     string SourcePath,
     VmImportMode Mode = VmImportMode.Copy,
     string? DestinationFolder = null,
-    string? NewName = null)
+    string? NewName = null,
+    IReadOnlyDictionary<string, string>? SwitchSelection = null)
 {
     /// <summary>True when the import copies the files to <see cref="DestinationFolder"/>.</summary>
     public bool CopiesFiles => Mode != VmImportMode.RegisterInPlace;

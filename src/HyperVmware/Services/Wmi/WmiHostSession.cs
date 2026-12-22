@@ -259,6 +259,40 @@ public sealed class WmiHostSession
     }
 
     /// <summary>
+    /// Copies one file on the host. For a remote host, the host does the copy, so that the data does not go through this computer.
+    /// Then the copy has no progress and cannot stop. A network path (\\server\share) goes through this computer.
+    /// </summary>
+    /// <param name="source">The full path of the source file.</param>
+    /// <param name="target">The full path of the new file. The file must not exist.</param>
+    /// <param name="percent">Gets the percent complete.</param>
+    /// <param name="cancellationToken">Token to stop the copy.</param>
+    /// <exception cref="HyperVServiceException">The source is not on the host, or the host cannot copy it.</exception>
+    /// <exception cref="IOException">The copy failed.</exception>
+    /// <exception cref="OperationCanceledException">The copy was stopped.</exception>
+    public void CopyHostFile(string source, string target, Action<int> percent, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_connection.IsLocal || IsNetworkPath(source) || IsNetworkPath(target))
+        {
+            NativeFileCopy.Copy(LocalAccessPath(source), LocalAccessPath(target), percent, cancellationToken);
+            return;
+        }
+
+        using ManagementObject file = Query(CimScope, $"SELECT * FROM CIM_DataFile WHERE Name = {WmiText.Quote(source)}").Cast<ManagementObject>().FirstOrDefault()
+            ?? throw new HyperVServiceException($"The file {source} is not on {_connection.Host}.");
+        using ManagementBaseObject input = file.GetMethodParameters("Copy");
+        input["FileName"] = target;
+        using ManagementBaseObject result = file.InvokeMethod("Copy", input, null);
+        uint code = Convert.ToUInt32(result["ReturnValue"]);
+        if (code != 0)
+        {
+            throw new HyperVServiceException($"The host cannot copy {source} to {target} (CIM_DataFile error {code}).");
+        }
+
+        percent(100);
+    }
+
+    /// <summary>
     /// Deletes files on the host after an error. Errors of this cleanup are ignored.
     /// </summary>
     /// <param name="paths">The full paths of the files.</param>
@@ -362,13 +396,20 @@ public sealed class WmiHostSession
     }
 
     /// <summary>
-    /// Gives the path that this computer uses to get to a folder on the host: the same path for this computer
+    /// Gives true for a network path (\\server\share).
+    /// </summary>
+    /// <param name="path">The path.</param>
+    /// <returns>True for a network path.</returns>
+    private static bool IsNetworkPath(string path) => path.StartsWith(@"\\", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Gives the path that this computer uses to get to a file or folder on the host: the same path for this computer
     /// and for a network path, and the administrative share (for example \\host\D$\...) for a remote host.
     /// </summary>
-    /// <param name="folder">The full folder path on the host.</param>
+    /// <param name="path">The full path on the host.</param>
     /// <returns>The path for this computer.</returns>
-    private string LocalAccessPath(string folder) =>
-        _connection.IsLocal || folder.StartsWith(@"\\", StringComparison.Ordinal)
-            ? folder
-            : $@"\\{_connection.Host}\{folder[0]}${folder[2..]}";
+    private string LocalAccessPath(string path) =>
+        _connection.IsLocal || IsNetworkPath(path)
+            ? path
+            : $@"\\{_connection.Host}\{path[0]}${path[2..]}";
 }

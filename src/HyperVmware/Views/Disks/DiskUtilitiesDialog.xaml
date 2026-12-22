@@ -4,7 +4,7 @@
         xmlns:views="clr-namespace:HyperVmware.Views"
         xmlns:disks="clr-namespace:HyperVmware.ViewModels.Disks"
         Title="{Binding Title}"
-        Width="820" Height="640" MinWidth="680" MinHeight="520"
+        Width="860" Height="720" MinWidth="680" MinHeight="520"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
         Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
     <DockPanel Margin="14">
@@ -12,8 +12,8 @@
         <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
             <TextBlock Style="{StaticResource Icon}" Text="&#xEDA2;" FontSize="28" Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" />
             <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" MaxWidth="700">
-                Map a virtual disk on the host to read its files, compact it to give unused space back to the host,
-                or convert it to a different format or type. The virtual machine must be off.
+                Examine a virtual disk, map it on the host to read its files, or compact, convert, resize, merge or reconnect it.
+                The virtual machine that uses the disk must be off.
             </TextBlock>
         </StackPanel>
 
@@ -41,25 +41,37 @@
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <!-- Disk list. -->
-            <ListBox Grid.Column="0" ItemsSource="{Binding Disks}" SelectedItem="{Binding SelectedDisk}" Margin="0,0,12,0">
-                <ListBox.ItemTemplate>
-                    <DataTemplate DataType="{x:Type disks:DiskItemViewModel}">
-                        <DockPanel Margin="2,4">
-                            <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xEDA2;" FontSize="20"
-                                       Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Top" />
-                            <StackPanel>
-                                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Foreground="{DynamicResource SubtleTextBrush}">
-                                    <Run Text="{Binding Location, Mode=OneWay}" />
-                                    <Run Text=" - " />
-                                    <Run Text="{Binding CapacityText, Mode=OneWay}" />
-                                </TextBlock>
-                            </StackPanel>
-                        </DockPanel>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+            <!-- Disk list, and the tools to add a disk to it. -->
+            <DockPanel Grid.Column="0" Margin="0,0,12,0">
+                <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" IsEnabled="{Binding IsIdle}">
+                    <Label Content="Open a disk _on the host:" Target="{Binding ElementName=OpenBox}" Padding="0,0,0,4" />
+                    <TextBox x:Name="OpenBox" Text="{Binding OpenPath, UpdateSourceTrigger=PropertyChanged}" Padding="2" />
+                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                        <Button Content="O_pen" Padding="10,2" Margin="0,0,6,0" Command="{Binding OpenCommand}" />
+                        <Button Content="_Browse..." Padding="10,2" Margin="0,0,6,0" Click="OnBrowseOpenClick" IsEnabled="{Binding CanBrowse}"
+                                ToolTip="Select a disk file. Available only for this computer." />
+                        <Button Content="_New Disk..." Padding="10,2" Click="OnNewDiskClick" />
+                    </StackPanel>
+                </StackPanel>
+                <ListBox ItemsSource="{Binding Disks}" SelectedItem="{Binding SelectedDisk}">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate DataType="{x:Type disks:DiskItemViewModel}">
+                            <DockPanel Margin="2,4">
+                                <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xEDA2;" FontSize="20"
+                                           Foreground="{DynamicResource AccentBrush}" Margin="0,0,8,0" VerticalAlignment="Top" />
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Foreground="{DynamicResource SubtleTextBrush}">
+                                        <Run Text="{Binding Location, Mode=OneWay}" />
+                                        <Run Text=" - " />
+                                        <Run Text="{Binding CapacityText, Mode=OneWay}" />
+                                    </TextBlock>
+                                </StackPanel>
+                            </DockPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
 
             <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto"
                           Visibility="{Binding SelectedDisk, Converter={StaticResource NullToCollapsed}}">
@@ -72,6 +84,8 @@
                                 <ColumnDefinition Width="*" />
                             </Grid.ColumnDefinitions>
                             <Grid.RowDefinitions>
+                                <RowDefinition />
+                                <RowDefinition />
                                 <RowDefinition />
                                 <RowDefinition />
                                 <RowDefinition />
@@ -93,10 +107,19 @@
                             <TextBlock Grid.Row="4" Text="File size:" Style="{StaticResource DetailLabel}" />
                             <TextBlock Grid.Row="4" Grid.Column="1" Text="{Binding SelectedDisk.FileSizeText}" Style="{StaticResource DetailValue}" />
                             <TextBlock Grid.Row="5" Text="Parent disk:" Style="{StaticResource DetailLabel}" />
-                            <TextBlock Grid.Row="5" Grid.Column="1" Text="{Binding SelectedDisk.ParentText}" Style="{StaticResource DetailValue}" />
+                            <DockPanel Grid.Row="5" Grid.Column="1">
+                                <Button DockPanel.Dock="Right" Content="Open Paren_t" Padding="8,0" Margin="8,0,0,0" VerticalAlignment="Center"
+                                        Command="{Binding OpenParentCommand}"
+                                        Visibility="{Binding SelectedDisk.HasParent, Converter={StaticResource BoolToVisibility}}" />
+                                <TextBlock Text="{Binding SelectedDisk.ParentText}" TextWrapping="Wrap" Style="{StaticResource DetailValue}" />
+                            </DockPanel>
                             <TextBlock Grid.Row="6" Text="Host:" Style="{StaticResource DetailLabel}" />
                             <TextBlock Grid.Row="6" Grid.Column="1" Text="{Binding SelectedDisk.MountText}" Style="{StaticResource DetailValue}" />
-                            <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding SelectedDisk.ErrorText}" Style="{StaticResource DetailValue}"
+                            <TextBlock Grid.Row="7" Text="Layout:" Style="{StaticResource DetailLabel}" />
+                            <TextBlock Grid.Row="7" Grid.Column="1" Text="{Binding SelectedDisk.LayoutText}" Style="{StaticResource DetailValue}" />
+                            <TextBlock Grid.Row="8" Text="Used by:" Style="{StaticResource DetailLabel}" />
+                            <TextBlock Grid.Row="8" Grid.Column="1" Text="{Binding SelectedDisk.UseText}" TextWrapping="Wrap" Style="{StaticResource DetailValue}" />
+                            <TextBlock Grid.Row="9" Grid.Column="1" Text="{Binding SelectedDisk.ErrorText}" TextWrapping="Wrap" Style="{StaticResource DetailValue}"
                                        Foreground="{DynamicResource ErrorBrush}"
                                        Visibility="{Binding SelectedDisk.ErrorText, Converter={StaticResource NullToCollapsed}}" />
                         </Grid>
@@ -158,6 +181,7 @@
                             <TextBlock Grid.Row="3" Text="New file:" Style="{StaticResource DetailLabel}" VerticalAlignment="Center" />
                             <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding TargetPath, UpdateSourceTrigger=PropertyChanged}" Margin="0,2" />
                             <CheckBox Grid.Row="4" Grid.Column="1" Margin="0,6,0,2" IsChecked="{Binding UseConvertedDisk}"
+                                      Visibility="{Binding HasVirtualMachine, Converter={StaticResource BoolToVisibility}}"
                                       IsEnabled="{Binding CanUseConvertedDisk}"
                                       Content="_Use the new file in the virtual machine (the old file is not deleted)" />
                             <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Margin="0,6,0,2">
@@ -168,6 +192,55 @@
                         </Grid>
                     </GroupBox>
                     <TextBlock Text="{Binding ReplaceProblem}" TextWrapping="Wrap" Margin="0,4,0,0" Foreground="{DynamicResource SubtleTextBrush}" />
+
+                    <!-- Expand or shrink. -->
+                    <GroupBox Header="Change size" Padding="8,4" Margin="0,8,0,0">
+                        <StackPanel>
+                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,0,6"
+                                       Text="Expands or shrinks the disk. The partitions do not change. Before you shrink a disk, make its last partition smaller in the guest." />
+                            <DockPanel>
+                                <Label Content="Maximum si_ze (GB):" Target="{Binding ElementName=SizeBox}" Padding="0,0,8,0" VerticalAlignment="Center" />
+                                <TextBox x:Name="SizeBox" Width="80" Margin="0,0,8,0" Text="{Binding NewSizeText, UpdateSourceTrigger=PropertyChanged}" />
+                                <Button Content="C_hange" Padding="10,2" Margin="0,0,12,0" Command="{Binding ResizeCommand}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding ResizeProblem}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource SubtleTextBrush}" />
+                            </DockPanel>
+                        </StackPanel>
+                    </GroupBox>
+
+                    <!-- Merge. -->
+                    <GroupBox Header="Merge" Padding="8,4" Margin="0,8,0,0">
+                        <StackPanel>
+                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,0,6"
+                                       Text="Writes the changes of a differencing disk into its parent. To keep the parent, use Convert: the new file has the data of the two disks." />
+                            <DockPanel>
+                                <Button Content="Mer_ge into Parent..." Padding="10,2" Margin="0,0,12,0" Command="{Binding MergeCommand}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding MergeProblem}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource SubtleTextBrush}" />
+                            </DockPanel>
+                        </StackPanel>
+                    </GroupBox>
+
+                    <!-- Reconnect. -->
+                    <GroupBox Header="Connect parent" Padding="8,4" Margin="0,8,0,0">
+                        <StackPanel>
+                            <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,0,6"
+                                       Text="Connects a differencing disk to its parent again, after the parent moved or got a different name." />
+                            <DockPanel>
+                                <Label Content="Parent d_isk:" Target="{Binding ElementName=ParentBox}" Padding="0" Width="110" VerticalAlignment="Center" />
+                                <Button DockPanel.Dock="Right" Content="Bro_wse..." Padding="10,2" Margin="8,0,0,0" Click="OnBrowseParentClick"
+                                        IsEnabled="{Binding CanBrowse}" />
+                                <TextBox x:Name="ParentBox" Text="{Binding NewParentPath, UpdateSourceTrigger=PropertyChanged}" />
+                            </DockPanel>
+                            <CheckBox Content="Accept a parent with a different identifier (can damage the data)" Margin="110,6,0,0"
+                                      IsChecked="{Binding IgnoreMismatch}" />
+                            <DockPanel Margin="110,6,0,2">
+                                <Button Content="Connect Parent" Padding="10,2" Margin="0,0,12,0" Command="{Binding ReconnectCommand}" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding ReconnectProblem}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource SubtleTextBrush}" />
+                            </DockPanel>
+                        </StackPanel>
+                    </GroupBox>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

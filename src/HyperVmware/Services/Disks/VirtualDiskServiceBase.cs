@@ -1,3 +1,4 @@
+using HyperVmware.Manage;
 using HyperVmware.Models;
 using HyperVmware.Models.Disks;
 
@@ -47,15 +48,106 @@ public abstract class VirtualDiskServiceBase : IVirtualDiskService
             {
                 VirtualDiskInfo info = await GetInfoCoreAsync(request.SourcePath, cancellationToken);
                 Refuse(VirtualDiskRules.ConvertProblem(info, request));
-                if (await ExistsCoreAsync(request.TargetPath, cancellationToken))
-                {
-                    throw new HyperVServiceException($"The file {request.TargetPath} exists. Type a different name.");
-                }
-
+                await RequireNewFileAsync(request.TargetPath, cancellationToken);
                 await ConvertCoreAsync(info, request, progress, cancellationToken);
                 return await GetInfoCoreAsync(request.TargetPath, cancellationToken);
             },
             "convert the virtual disk");
+    }
+
+    /// <inheritdoc />
+    public Task<VirtualDiskUse> GetUseAsync(string path, CancellationToken cancellationToken = default)
+    {
+        string disk = RequireDiskPath(path);
+        return ServiceGuard.RunAsync(() => GetUseCoreAsync(disk, cancellationToken), "find the virtual machines that use the disk");
+    }
+
+    /// <inheritdoc />
+    public Task<VirtualDiskInfo> CreateAsync(VirtualDiskCreation creation, IProgress<VmTransferProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(creation);
+        VirtualDiskCreation request = creation with
+        {
+            Path = creation.Path.Trim(),
+            ParentPath = creation.Type == VirtualDiskType.Differencing ? creation.ParentPath?.Trim() : null,
+        };
+
+        return ServiceGuard.RunAsync(
+            async () =>
+            {
+                Refuse(VirtualDiskRules.CreateProblem(request));
+                if (request.ParentPath is { } parent)
+                {
+                    // Gives a clear error when the parent is not there.
+                    await GetInfoCoreAsync(parent, cancellationToken);
+                }
+
+                await RequireNewFileAsync(request.Path, cancellationToken);
+                await CreateCoreAsync(request, progress, cancellationToken);
+                return await GetInfoCoreAsync(request.Path, cancellationToken);
+            },
+            "make the virtual disk");
+    }
+
+    /// <inheritdoc />
+    public Task<VirtualDiskInfo> ResizeAsync(string path, long sizeBytes, IProgress<VmTransferProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        string disk = RequireDiskPath(path);
+        return ServiceGuard.RunAsync(
+            async () =>
+            {
+                VirtualDiskInfo info = await GetInfoCoreAsync(disk, cancellationToken);
+                Refuse(info.ReadProblem ?? VirtualDiskRules.ResizeProblem(info, sizeBytes));
+                Refuse(VirtualDiskRules.ParentUseProblem(await GetUseCoreAsync(disk, cancellationToken)));
+                await ResizeCoreAsync(info, sizeBytes, progress, cancellationToken);
+                return await GetInfoCoreAsync(disk, cancellationToken);
+            },
+            "change the size of the virtual disk");
+    }
+
+    /// <inheritdoc />
+    public Task<VirtualDiskInfo> MergeAsync(string path, IProgress<VmTransferProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        string disk = RequireDiskPath(path);
+        return ServiceGuard.RunAsync(
+            async () =>
+            {
+                VirtualDiskInfo child = await GetInfoCoreAsync(disk, cancellationToken);
+                Refuse(child.ReadProblem ?? VirtualDiskRules.MergeProblem(child));
+                VirtualDiskInfo parent = await GetInfoCoreAsync(child.ParentPath!, cancellationToken);
+                Refuse(parent.IsMounted ? "Disconnect the parent disk from the host before you merge." : null);
+                Refuse(VirtualDiskRules.MergeUseProblem(
+                    await GetUseCoreAsync(disk, cancellationToken), await GetUseCoreAsync(parent.Path, cancellationToken)));
+                await MergeCoreAsync(child, parent, progress, cancellationToken);
+                return await GetInfoCoreAsync(parent.Path, cancellationToken);
+            },
+            "merge the virtual disk");
+    }
+
+    /// <inheritdoc />
+    public Task<VirtualDiskInfo> ReconnectAsync(string path, string parentPath, bool ignoreMismatch, CancellationToken cancellationToken = default)
+    {
+        string disk = RequireDiskPath(path);
+        return ServiceGuard.RunAsync(
+            async () =>
+            {
+                Refuse(VirtualDiskRules.ParentPathProblem(disk, parentPath));
+                string parent = parentPath.Trim();
+
+                // The disk itself can be impossible to read before the operation, but the new parent must be good.
+                VirtualDiskInfo? ancestor = await GetInfoCoreAsync(parent, cancellationToken);
+                Refuse(ancestor.ReadProblem);
+                var seen = new HashSet<string>(VmDiskCleanupPlan.PathComparer);
+                while (ancestor?.ParentPath is { } next && seen.Add(next))
+                {
+                    Refuse(VmDiskCleanupPlan.PathComparer.Equals(next, disk) ? "The new parent is a child of this disk." : null);
+                    ancestor = await GetInfoCoreAsync(next, cancellationToken);
+                }
+
+                await ReconnectCoreAsync(disk, parent, ignoreMismatch, cancellationToken);
+                return await GetInfoCoreAsync(disk, cancellationToken);
+            },
+            "connect the parent disk");
     }
 
     /// <inheritdoc />
@@ -102,6 +194,21 @@ public abstract class VirtualDiskServiceBase : IVirtualDiskService
     }
 
     /// <summary>
+    /// Throws when a new file would write over a file.
+    /// </summary>
+    /// <param name="path">The path of the new file.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    /// <returns>A task that completes after the check.</returns>
+    /// <exception cref="HyperVServiceException">The file exists.</exception>
+    private async Task RequireNewFileAsync(string path, CancellationToken cancellationToken)
+    {
+        if (await ExistsCoreAsync(path, cancellationToken))
+        {
+            throw new HyperVServiceException($"The file {path} exists. Type a different name.");
+        }
+    }
+
+    /// <summary>
     /// Throws when a rule gave a problem text.
     /// </summary>
     /// <param name="problem">The problem text, or null.</param>
@@ -140,6 +247,43 @@ public abstract class VirtualDiskServiceBase : IVirtualDiskService
     /// <param name="cancellationToken">Token to stop the operation.</param>
     /// <returns>A task that completes when the new file is complete.</returns>
     protected abstract Task ConvertCoreAsync(VirtualDiskInfo disk, VirtualDiskConversion conversion, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken);
+
+    /// <summary>Finds the virtual machines that use a disk.</summary>
+    /// <param name="path">The disk file path.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    /// <returns>The virtual machines.</returns>
+    protected abstract Task<VirtualDiskUse> GetUseCoreAsync(string path, CancellationToken cancellationToken);
+
+    /// <summary>Makes a new disk. <see cref="VirtualDiskRules.CreateProblem"/> permits the request, and the file does not exist.</summary>
+    /// <param name="creation">The request, with trimmed paths.</param>
+    /// <param name="progress">Gets the progress. Can be null.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    /// <returns>A task that completes when the file is complete.</returns>
+    protected abstract Task CreateCoreAsync(VirtualDiskCreation creation, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken);
+
+    /// <summary>Changes the virtual size. <see cref="VirtualDiskRules.ResizeProblem"/> permits the size, and no child disk needs the disk.</summary>
+    /// <param name="disk">The disk data.</param>
+    /// <param name="sizeBytes">The new virtual size in bytes.</param>
+    /// <param name="progress">Gets the progress. Can be null.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    /// <returns>A task that completes when the size is changed.</returns>
+    protected abstract Task ResizeCoreAsync(VirtualDiskInfo disk, long sizeBytes, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken);
+
+    /// <summary>Merges a disk into its parent. No virtual machine uses the two disks.</summary>
+    /// <param name="child">The differencing disk.</param>
+    /// <param name="parent">Its parent.</param>
+    /// <param name="progress">Gets the progress. Can be null.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    /// <returns>A task that completes when the parent has the data.</returns>
+    protected abstract Task MergeCoreAsync(VirtualDiskInfo child, VirtualDiskInfo parent, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken);
+
+    /// <summary>Sets the parent of a differencing disk.</summary>
+    /// <param name="path">The differencing disk.</param>
+    /// <param name="parentPath">The new parent. It is not a child of the disk.</param>
+    /// <param name="ignoreMismatch">True to accept a parent with a different identifier.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    /// <returns>A task that completes when the parent is set.</returns>
+    protected abstract Task ReconnectCoreAsync(string path, string parentPath, bool ignoreMismatch, CancellationToken cancellationToken);
 
     /// <summary>Mounts the disk on the host. <see cref="VirtualDiskRules.MountProblem"/> permits the operation.</summary>
     /// <param name="path">The disk file path.</param>

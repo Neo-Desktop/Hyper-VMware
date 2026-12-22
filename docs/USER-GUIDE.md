@@ -43,7 +43,7 @@ The main window has these parts:
 | Part | Function |
 |---|---|
 | Menu bar | Gives the commands File, Edit, View, VM and Help. Edit > Preferences changes the default folder, the notification area icon, the hotkeys and the update check. VM > Install Guest Additions puts the Guest Additions CD into the virtual machine. VM > Shared Folders and Drag and Drop, VM > Copy Files to Guest and VM > Open Files from Guest are the file functions. |
-| Toolbar | Gives the power buttons, the library button and the refresh button. The power buttons are not available in this version. |
+| Toolbar | Gives the power buttons, the library button and the refresh button. The power buttons apply to the virtual machine of the open tab. On the Home tab, they apply to the selected virtual machine. See [4.22](#422-power-on-suspend-pause-or-power-off-a-virtual-machine). |
 | Library | Shows each host with its folders and virtual machines in a tree, and a "Tags" node for each host that has tags. A colored dot shows the power state. |
 | Tabs | Shows the Home tab and one tab for each virtual machine that you open. |
 | Thumbnail bar | Shows a live picture of each powered-on virtual machine. Click a picture to open its tab. View > Thumbnail Bar shows or hides it. See [THUMBNAIL-BAR.md](THUMBNAIL-BAR.md). |
@@ -175,7 +175,7 @@ The application reads all the hosts again. A host with an error tries to connect
 ### 4.11 Export or import a virtual machine
 
 - To export, select a virtual machine, then click File > Export Virtual Machine.
-- To import, click File > Import Virtual Machine, or the "Import a Virtual Machine" tile on the Home tab.
+- To import, click File > Import Virtual Machine, or the "Import a Virtual Machine" tile on the Home tab. The snapshots stay. When the host does not have a virtual switch of the virtual machine, select a different switch in the dialog.
 
 For the procedures, the import types and the limits, see [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 
@@ -326,7 +326,9 @@ Click VM > Capture Screen, or the camera button on the console bar. Then type a 
 
 ### 4.30 Map, compact or convert a virtual disk
 
-Click VM > Manage > Virtual Disk Utilities. You can mount a disk on the host to open its files, compact a disk to make its file smaller, and convert a disk to a different format (VHD or VHDX) or type (dynamically expanding or fixed size). The virtual machine must be off. For the procedures and the limits, see [DISK-UTILITIES.md](DISK-UTILITIES.md).
+Click VM > Manage > Virtual Disk Utilities. You can mount a disk on the host to open its files, compact a disk to make its file smaller, and convert a disk to a different format (VHD or VHDX) or type (dynamically expanding or fixed size). You can also change the size of a disk, merge a differencing disk into its parent, and connect a parent that moved. The virtual machine must be off.
+
+To open a disk file that no virtual machine uses, or to make a new disk, click Edit > Virtual Disk Utilities. For the procedures and the limits, see [DISK-UTILITIES.md](DISK-UTILITIES.md).
 
 ### 4.31 Change the Hyper-V settings of a host
 
@@ -361,4 +363,4 @@ Use `hvrun.exe`, which is next to `HyperVmware.exe`. It has the commands of VMwa
 
 ## 6. Limits of this version
 
-- Import with copy does not copy a virtual machine that has snapshots. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
+- Import does not copy the ISO files of the DVD drives. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md#31-limits-of-the-import).
