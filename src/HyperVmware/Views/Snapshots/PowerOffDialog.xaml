@@ -1,0 +1,24 @@
+<Window x:Class="HyperVmware.Views.Snapshots.PowerOffDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Width="480" SizeToContent="Height" ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12">
+    <StackPanel Margin="18">
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xE7E8;" FontSize="28"
+                       Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" VerticalAlignment="Top" />
+            <StackPanel>
+                <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
+                <TextBlock x:Name="RevertText" TextWrapping="Wrap" Margin="0,10,0,0" />
+            </StackPanel>
+        </DockPanel>
+
+        <!-- The default button changes nothing, so that a fast Enter does not discard data. -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button x:Name="RevertButton" Content="_Revert to Snapshot" MinWidth="120" Padding="10,3" Click="OnRevertClick" />
+            <Button Content="_Take Snapshot" MinWidth="110" Padding="10,3" Margin="8,0,0,0" Click="OnTakeClick" />
+            <Button Content="_Keep As Is" MinWidth="90" Padding="10,3" Margin="8,0,0,0" IsDefault="True" IsCancel="True" Click="OnKeepClick" />
+        </StackPanel>
+    </StackPanel>
+</Window>

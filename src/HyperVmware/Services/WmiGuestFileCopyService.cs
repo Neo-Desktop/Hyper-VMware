@@ -23,6 +23,9 @@ public sealed class WmiGuestFileCopyService : GuestFileCopyServiceBase
     /// <summary>The EnabledState value of an integration service that is on.</summary>
     private const ushort Enabled = 2;
 
+    /// <summary>The longest time for the copy of one file. A large file needs much more time than a settings change.</summary>
+    private static readonly TimeSpan CopyTimeout = TimeSpan.FromHours(24);
+
     private readonly WmiVmContext _context;
 
     /// <summary>
@@ -98,12 +101,13 @@ public sealed class WmiGuestFileCopyService : GuestFileCopyServiceBase
                 using ManagementObject setting = settingClass.CreateInstance();
                 setting["SourcePath"] = hostSource;
                 setting["DestinationPath"] = item.GuestPath;
-                setting["OverwriteExisting"] = false;
+                setting["OverwriteExisting"] = item.Overwrite;
                 setting["CreateFullPath"] = true;
 
                 WmiHost.InvokeAndWait(_context.Scope, fileService, "CopyFilesToGuest",
                     input => input["CopyFileToGuestSettings"] = new[] { setting.GetText(TextFormat.WmiDtd20) },
-                    $"Copy {Path.GetFileName(item.SourcePath)}");
+                    $"Copy {Path.GetFileName(item.SourcePath)}",
+                    CopyTimeout);
                 return true;
             });
         }

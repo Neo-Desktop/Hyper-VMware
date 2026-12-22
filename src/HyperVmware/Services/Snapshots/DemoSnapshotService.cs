@@ -64,6 +64,18 @@ public sealed class DemoSnapshotService : SnapshotServiceBase
     }
 
     /// <inheritdoc />
+    protected override async Task ApplyWhenOffCoreAsync(string vmId, string snapshotId, CancellationToken cancellationToken)
+    {
+        IReadOnlyList<VirtualMachine> machines = await _pictures.GetVirtualMachinesAsync(cancellationToken);
+        if (machines.FirstOrDefault(m => m.Id.Equals(vmId, StringComparison.OrdinalIgnoreCase)) is { State: not VmState.Off })
+        {
+            throw NotOffError();
+        }
+
+        await ApplyCoreAsync(vmId, snapshotId, cancellationToken);
+    }
+
+    /// <inheritdoc />
     protected override async Task DeleteCoreAsync(string vmId, string snapshotId, bool includeChildren, CancellationToken cancellationToken)
     {
         await Task.Delay(_delay, cancellationToken);

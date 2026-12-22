@@ -191,6 +191,7 @@ public sealed class CheckpointsPageViewModel : SettingsPageViewModel
     private CheckpointType _type;
     private bool _automaticCheckpoints;
     private string _checkpointPath;
+    private PowerOffAction _powerOffAction;
 
     /// <summary>
     /// Makes the page.
@@ -202,6 +203,7 @@ public sealed class CheckpointsPageViewModel : SettingsPageViewModel
         _type = original.Checkpoints.Type;
         _automaticCheckpoints = original.Checkpoints.AutomaticCheckpoints ?? false;
         _checkpointPath = original.Checkpoints.CheckpointPath;
+        _powerOffAction = original.PowerOff.Action;
     }
 
     /// <summary>The choices for the checkpoint type.</summary>
@@ -212,6 +214,11 @@ public sealed class CheckpointsPageViewModel : SettingsPageViewModel
         new Choice<CheckpointType>(CheckpointType.Standard, "Standard (includes the memory state)"),
         new Choice<CheckpointType>(CheckpointType.Disabled, "Disabled"),
     };
+
+    /// <summary>The choices for the action at power off.</summary>
+    public static IReadOnlyList<Choice<PowerOffAction>> PowerOffChoices { get; } = Enum.GetValues<PowerOffAction>()
+        .Select(a => new Choice<PowerOffAction>(a, PowerOffRules.TextOf(a)))
+        .ToArray();
 
     /// <inheritdoc />
     public override string Title => "Snapshots";
@@ -240,9 +247,34 @@ public sealed class CheckpointsPageViewModel : SettingsPageViewModel
             if (Edit(ref _type, value))
             {
                 OnPropertyChanged(nameof(IsEnabled));
+                OnPropertyChanged(nameof(PowerOffWarning));
             }
         }
     }
+
+    /// <summary>What to do after the virtual machine powers off.</summary>
+    public PowerOffAction PowerOffAction
+    {
+        get => _powerOffAction;
+        set
+        {
+            if (Edit(ref _powerOffAction, value))
+            {
+                OnPropertyChanged(nameof(PowerOffWarning));
+            }
+        }
+    }
+
+    /// <summary>The caution for the selected action at power off, or null when there is none.</summary>
+    public string? PowerOffWarning => PowerOffAction switch
+    {
+        PowerOffAction.Revert =>
+            "Each time the virtual machine powers off, all the changes after its last snapshot are lost. This also applies when the guest operating system shuts itself down. "
+            + "AutoProtect snapshots and automatic checkpoints are not used for the revert.",
+        PowerOffAction.TakeSnapshot or PowerOffAction.Ask when !IsEnabled =>
+            "The snapshot type is \"Disabled\". Select a different snapshot type, or no snapshot can be taken at power off.",
+        _ => null,
+    };
 
     /// <summary>True when checkpoints are on.</summary>
     public bool IsEnabled => Type != CheckpointType.Disabled;
@@ -268,10 +300,14 @@ public sealed class CheckpointsPageViewModel : SettingsPageViewModel
     public bool CanEditPath => !IsRunning;
 
     /// <inheritdoc />
-    public override void Contribute(VmSettingsBuilder builder) => builder.Checkpoints = new CheckpointSettings(
-        Type,
-        SupportsAutomaticCheckpoints ? AutomaticCheckpoints : null,
-        CheckpointPath.Trim());
+    public override void Contribute(VmSettingsBuilder builder)
+    {
+        builder.Checkpoints = new CheckpointSettings(
+            Type,
+            SupportsAutomaticCheckpoints ? AutomaticCheckpoints : null,
+            CheckpointPath.Trim());
+        builder.PowerOff = new PowerOffSettings { Action = PowerOffAction };
+    }
 }
 
 /// <summary>

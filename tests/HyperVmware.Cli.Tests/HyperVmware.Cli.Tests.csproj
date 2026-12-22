@@ -20,6 +20,7 @@
   <ItemGroup>
     <Compile Include="$(CliSource)Core\*.cs" LinkBase="Cli\Core" />
     <Compile Include="$(CliSource)Commands\*.cs" LinkBase="Cli\Commands" />
+    <Compile Include="$(CliSource)Guest\*.cs" LinkBase="Cli\Guest" />
     <Compile Include="$(AppSource)Models\VmState.cs" LinkBase="App\Models" />
     <Compile Include="$(AppSource)Models\VirtualMachine.cs" LinkBase="App\Models" />
     <Compile Include="$(AppSource)Models\VmPowerAction.cs" LinkBase="App\Models" />
@@ -35,6 +36,26 @@
     <Compile Include="$(AppSource)Services\Power\VmPowerServiceBase.cs" LinkBase="App\Services\Power" />
     <Compile Include="$(AppSource)Services\Snapshots\ISnapshotService.cs" LinkBase="App\Services\Snapshots" />
     <Compile Include="$(AppSource)Services\Snapshots\SnapshotServiceBase.cs" LinkBase="App\Services\Snapshots" />
+    <Compile Include="$(AppSource)Services\Snapshots\SnapshotWmiText.cs" LinkBase="App\Services\Snapshots" />
+    <Compile Include="$(AppSource)Models\VmTransferOptions.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\VmCloneOptions.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Manage\VmDeleteResult.cs" LinkBase="App\Manage" />
+    <Compile Include="$(AppSource)Manage\VmManageRules.cs" LinkBase="App\Manage" />
+    <Compile Include="$(AppSource)Performance\GuestAddressFormat.cs" LinkBase="App\Performance" />
+    <Compile Include="$(AppSource)Services\HostPaths.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\HostOperationServiceBase.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\IVmCloneService.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\VmCloneServiceBase.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\IGuestFileCopyService.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\GuestFileCopyServiceBase.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\VmIds.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\Manage\IVmManageService.cs" LinkBase="App\Services\Manage" />
+    <Compile Include="$(AppSource)Services\Manage\VmManageServiceBase.cs" LinkBase="App\Services\Manage" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\HyperVmware.Sharing\HyperVmware.Sharing.csproj" />
+    <ProjectReference Include="..\..\src\HyperVmware.Usb\HyperVmware.Usb.csproj" />
   </ItemGroup>
 
   <ItemGroup>

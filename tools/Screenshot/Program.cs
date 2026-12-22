@@ -66,8 +66,9 @@ public static class Program
         // and change the bound collections there. Install the dispatcher context, as Application.Run does.
         SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(Dispatcher.CurrentDispatcher));
 
-        // The settings dialogs must not read or write the AutoProtect files of the user.
+        // The settings dialogs must not read or write the AutoProtect and power off files of the user.
         VmSettingsServiceFactory.AutoProtectStore = new MemoryAutoProtectStore();
+        VmSettingsServiceFactory.PowerOffStore = new HyperVmware.Services.MemoryVmStore<PowerOffSettings>();
         var vm = new MainViewModel(c => new DemoHyperVService(c), libraryStore: new MemoryLibraryStore());
         var window = new MainWindow(vm)
         {
@@ -158,6 +159,10 @@ public static class Program
             liveMigrationSetup: new DemoLiveMigrationSetup());
         Wait(migrate.RefreshLiveMigrationAsync());
         RenderDialog(new MigrateDialog(migrate), Path.Combine(outDir, "migrate.png"));
+
+        // The question after a power off that the application did not see.
+        var target = new VmSnapshot("1", null, "Clean install", string.Empty, DateTime.Now.AddDays(-3));
+        RenderDialog(new HyperVmware.Views.Snapshots.PowerOffDialog(new PowerOffQuestion("Windows 11 Lab", true, target)), Path.Combine(outDir, "power-off-question.png"));
 
         // The Hyper-V Settings dialog, as "Turn On Live Migration..." opens it, then on the Virtual Hard Disks page.
         var liveSettings = new HostSettingsDialogViewModel(
@@ -504,6 +509,13 @@ public static class Program
         editor.SelectedPage = autoProtect;
         Pump();
         Render(dialog, Path.Combine(outDir, $"settings-autoprotect{suffix}.png"));
+
+        // The Snapshots page, with the revert at power off and its caution.
+        var snapshots = editor.OptionsPages.OfType<CheckpointsPageViewModel>().First();
+        snapshots.PowerOffAction = PowerOffAction.Revert;
+        editor.SelectedPage = snapshots;
+        Pump();
+        Render(dialog, Path.Combine(outDir, $"settings-snapshots{suffix}.png"));
         dialog.Close();
     }
 

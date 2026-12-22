@@ -60,6 +60,7 @@ public sealed class CliRunner
             {
                 PollInterval = PollInterval,
                 Timeout = parsed.Timeout,
+                GuestCredential = parsed.GuestCredential,
                 CancellationToken = cancellationToken,
             };
             await command.RunAsync(context, parsed.Parameters);
@@ -70,7 +71,7 @@ public sealed class CliRunner
             _error.WriteLine($"Error: {ex.Message}");
             return ex.ExitCode;
         }
-        catch (HyperVServiceException ex)
+        catch (Exception ex) when (ex is HyperVServiceException or IOException or UnauthorizedAccessException)
         {
             _error.WriteLine($"Error: {ex.Message}");
             return ExitCodes.Failure;

@@ -32,6 +32,21 @@ public partial class MainWindow
     private readonly HashSet<string> _vmBusy = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// Tells if a power, rename or delete operation of this window is in progress on a virtual machine.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    /// <returns>True when an operation is in progress.</returns>
+    internal bool HasVmOperation(VmItemViewModel vm) => _vmBusy.Contains(vm.Id);
+
+    /// <summary>
+    /// Tells if a virtual machine cannot accept an operation now: an operation is in progress, or an automatic revert or snapshot
+    /// after a power off waits.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    /// <returns>True when the virtual machine is busy.</returns>
+    private bool IsVmBusy(VmItemViewModel vm) => HasVmOperation(vm) || App.IsPowerOffActionPending(vm);
+
+    /// <summary>
     /// Makes the commands of the virtual machine context menu start at the clicked library or list item,
     /// so that they act on the clicked virtual machine and not on the open tab.
     /// </summary>
@@ -76,7 +91,7 @@ public partial class MainWindow
         e.CanExecute = _viewModel is not null
             && TargetVm(e.OriginalSource) is { } vm
             && _viewModel.ConnectionFor(vm) is not null
-            && !_vmBusy.Contains(vm.Id)
+            && !IsVmBusy(vm)
             && (e.Command != DeleteVmCommand || (VmManageRules.CanDelete(vm.State) && !vm.IsTemplate))
             && (e.Command != UpgradeVmCommand || VmManageRules.CanUpgrade(vm.State));
     }
