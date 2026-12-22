@@ -62,7 +62,8 @@ public abstract class GuestFileCopyServiceBase : IGuestFileCopyService
     protected abstract bool EnsureGuestServices(string vmId);
 
     /// <summary>
-    /// Copies one file into the guest. The guest folders are made when necessary. An existing guest file is not replaced.
+    /// Copies one file into the guest. The guest folders are made when necessary.
+    /// An existing guest file is replaced only when <see cref="FileCopyItem.Overwrite"/> is true.
     /// </summary>
     /// <param name="vmId">The virtual machine GUID, in uppercase.</param>
     /// <param name="item">The file.</param>

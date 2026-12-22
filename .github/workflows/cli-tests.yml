@@ -1,7 +1,8 @@
 name: cli-tests
 
 # The unit tests of hvrun, the command line tool: the command line, the commands and their output.
-# They use a fake host, so they run on Linux without Hyper-V. build.yml builds hvrun.exe on Windows.
+# They use a fake host, so they do not need Hyper-V. build.yml builds hvrun.exe on Windows.
+# The guest session tests run the real scripts: in pwsh on Linux, and in Windows PowerShell 5.1 (which hvrun uses) on Windows.
 # A pull request runs them only when the tool, the code that it shares with the application, or the tests change.
 # A push to main always runs them.
 on:
@@ -13,12 +14,21 @@ on:
     paths:
       - src/HyperVmware.Cli/**
       - src/HyperVmware/Models/**
+      - src/HyperVmware/Manage/**
+      - src/HyperVmware/Performance/GuestAddressFormat.cs
       - src/HyperVmware/Services/IHyperVService.cs
       - src/HyperVmware/Services/HostConnection.cs
       - src/HyperVmware/Services/HyperVServiceException.cs
       - src/HyperVmware/Services/ServiceGuard.cs
+      - src/HyperVmware/Services/HostPaths.cs
+      - src/HyperVmware/Services/HostOperationServiceBase.cs
+      - src/HyperVmware/Services/*VmCloneService*.cs
+      - src/HyperVmware/Services/*GuestFileCopyService*.cs
+      - src/HyperVmware/Services/Manage/**
       - src/HyperVmware/Services/Power/**
       - src/HyperVmware/Services/Snapshots/**
+      - src/HyperVmware.Usb/**
+      - src/HyperVmware.Sharing/**
       - tests/HyperVmware.Cli.Tests/**
       - .github/workflows/cli-tests.yml
 
@@ -27,7 +37,11 @@ permissions:
 
 jobs:
   unit-tests:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6

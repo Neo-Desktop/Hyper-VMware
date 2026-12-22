@@ -1,9 +1,14 @@
 using HyperVmware.Cli.Core;
+using HyperVmware.Cli.Guest;
+using HyperVmware.Manage;
 using HyperVmware.Models;
 using HyperVmware.Models.Snapshots;
 using HyperVmware.Services;
+using HyperVmware.Services.Manage;
 using HyperVmware.Services.Power;
 using HyperVmware.Services.Snapshots;
+using HyperVmware.Sharing;
+using HyperVmware.Usb.Guest;
 
 namespace HyperVmware.Cli.Tests;
 
@@ -26,6 +31,10 @@ internal sealed class FakeHost : ICliServices
         Inventory = new FakeInventory(this);
         Power = new FakePower(this);
         Snapshots = new FakeSnapshots(this);
+        Clones = new FakeClones(this);
+        Management = new FakeManagement(this);
+        GuestFiles = new FakeGuestFiles(this);
+        Guest = new FakeGuest(this);
     }
 
     /// <inheritdoc />
@@ -36,6 +45,42 @@ internal sealed class FakeHost : ICliServices
 
     /// <inheritdoc />
     public ISnapshotService Snapshots { get; }
+
+    /// <inheritdoc />
+    public IVmCloneService Clones { get; }
+
+    /// <inheritdoc />
+    public IVmManageService Management { get; }
+
+    /// <inheritdoc />
+    public IGuestFileCopyService GuestFiles { get; }
+
+    /// <inheritdoc />
+    public IGuestInfoService GuestInfo => Guest;
+
+    /// <inheritdoc />
+    public IGuestSessionService GuestSessions => Guest;
+
+    /// <summary>The fake guest: its addresses, display and programs.</summary>
+    public FakeGuest Guest { get; }
+
+    /// <summary>The desktop picture that the host gives, or null for no picture.</summary>
+    public VmThumbnail? Picture { get; set; }
+
+    /// <summary>The settings of the last clone, or null before the first clone.</summary>
+    public VmCloneOptions? LastClone { get; set; }
+
+    /// <summary>The warning that a clone gives, or null.</summary>
+    public string? CloneWarning { get; set; }
+
+    /// <summary>The result of a delete.</summary>
+    public VmDeleteResult DeleteResult { get; set; } = VmDeleteResult.Empty;
+
+    /// <summary>The last file that was copied to the guest, or null.</summary>
+    public FileCopyItem? LastCopy { get; set; }
+
+    /// <summary>The error that a copy to the guest gives, or null.</summary>
+    public string? CopyError { get; set; }
 
     /// <summary>The operations, in order, for example "PowerOn A1B2...".</summary>
     public List<string> Log { get; } = [];
@@ -135,8 +180,11 @@ internal sealed class FakeHost : ICliServices
             return Task.FromResult(list);
         }
 
-        public Task<VmThumbnail?> GetThumbnailAsync(string vmId, int width, int height, CancellationToken cancellationToken = default) =>
-            Task.FromResult<VmThumbnail?>(null);
+        public Task<VmThumbnail?> GetThumbnailAsync(string vmId, int width, int height, CancellationToken cancellationToken = default)
+        {
+            host.Log.Add($"Picture {width}x{height}");
+            return Task.FromResult(host.Picture);
+        }
     }
 
     /// <summary>
@@ -197,6 +245,103 @@ internal sealed class FakeHost : ICliServices
 
         protected override Task<VmThumbnail?> GetThumbnailCoreAsync(string vmId, string snapshotId, int width, int height, CancellationToken cancellationToken) =>
             Task.FromResult<VmThumbnail?>(null);
+    }
+}
+
+/// <summary>
+/// The clone service of the fake host. It keeps the settings of the last clone.
+/// </summary>
+internal sealed class FakeClones(FakeHost host) : VmCloneServiceBase
+{
+    protected override Task<IReadOnlyList<VmSnapshotInfo>> GetSnapshotsCoreAsync(string vmId, CancellationToken cancellationToken) =>
+        throw new NotSupportedException();
+
+    protected override Task<VmCloneResult> CloneCoreAsync(
+        string vmId, VmCloneOptions options, CloneSourcePlan plan, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken)
+    {
+        host.Log.Add($"Clone {vmId} {plan}");
+        host.LastClone = options;
+        return Task.FromResult(new VmCloneResult(options.Name, null, host.CloneWarning));
+    }
+}
+
+/// <summary>
+/// The delete service of the fake host.
+/// </summary>
+internal sealed class FakeManagement(FakeHost host) : VmManageServiceBase
+{
+    protected override Task<VmDeleteResult> DeleteCoreAsync(string vmId, CancellationToken cancellationToken)
+    {
+        host.Log.Add($"DeleteVm {vmId}");
+        return Task.FromResult(host.DeleteResult);
+    }
+
+    protected override Task RenameCoreAsync(string vmId, string name, CancellationToken cancellationToken) => throw new NotSupportedException();
+
+    protected override Task<string> UpgradeCoreAsync(string vmId, CancellationToken cancellationToken) => throw new NotSupportedException();
+}
+
+/// <summary>
+/// The service of the fake host that copies files to a guest. It keeps the last file.
+/// </summary>
+internal sealed class FakeGuestFiles(FakeHost host) : GuestFileCopyServiceBase
+{
+    protected override bool EnsureGuestServices(string vmId) => false;
+
+    protected override void CopyOne(string vmId, FileCopyItem item)
+    {
+        host.LastCopy = item;
+        if (host.CopyError is { } error)
+        {
+            throw new HyperVServiceException(error);
+        }
+    }
+
+    protected override string? ReadGuestOsName(string vmId) => null;
+}
+
+/// <summary>
+/// A fake guest. It gives prepared addresses and program results, and records each operation in the log of the host.
+/// </summary>
+internal sealed class FakeGuest(FakeHost host) : IGuestInfoService, IGuestSessionService
+{
+    /// <summary>The addresses for each read. The last item stays for all the next reads.</summary>
+    public Queue<string[]> Addresses { get; } = new();
+
+    /// <summary>The display size, or null when the host does not know it.</summary>
+    public (int Width, int Height)? DisplaySize { get; set; }
+
+    /// <summary>The result of each program.</summary>
+    public GuestProgramResult ProgramResult { get; set; } = new(0, string.Empty, string.Empty);
+
+    /// <summary>The last program, or null.</summary>
+    public GuestProgram? LastProgram { get; private set; }
+
+    /// <summary>The account of the last operation, or null.</summary>
+    public GuestCredential? LastCredential { get; private set; }
+
+    public Task<IReadOnlyList<string>> GetAddressesAsync(string vmId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<string>>(
+            Addresses.Count == 0 ? [] : Addresses.Count == 1 ? Addresses.Peek() : Addresses.Dequeue());
+
+    public Task<(int Width, int Height)?> GetDisplaySizeAsync(string vmId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(DisplaySize);
+
+    public Task<GuestProgramResult> RunProgramAsync(
+        string vmId, GuestCredential credential, GuestProgram program, CancellationToken cancellationToken = default)
+    {
+        host.Log.Add($"Run {vmId}");
+        LastCredential = credential;
+        LastProgram = program;
+        return Task.FromResult(ProgramResult);
+    }
+
+    public Task CopyFromGuestAsync(
+        string vmId, GuestCredential credential, string guestPath, string hostPath, CancellationToken cancellationToken = default)
+    {
+        host.Log.Add($"CopyFrom {guestPath} {hostPath}");
+        LastCredential = credential;
+        return Task.CompletedTask;
     }
 }
 

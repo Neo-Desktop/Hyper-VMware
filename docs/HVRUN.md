@@ -27,6 +27,9 @@ hvrun snapshot "Ubuntu Server" "Before upgrade"
 hvrun listSnapshots "Ubuntu Server" showTree
 hvrun revertToSnapshot "Ubuntu Server" "Before upgrade"
 hvrun -h hv01 -u LAB\admin listAll
+hvrun clone "Ubuntu Server" "D:\VMs\Test server" linked
+hvrun getGuestIPAddress "Ubuntu Server" -wait
+hvrun -gu admin -gp secret runProgramInGuest "Windows 11" C:\Windows\System32\ipconfig.exe /all
 ```
 
 A virtual machine is its name or its GUID. A snapshot is its name, a path such as `Base/Updates`, or its GUID.
@@ -46,5 +49,14 @@ A virtual machine is its name or its GUID. A snapshot is its name, a path such a
 | `snapshot VM NAME` | Take a snapshot. |
 | `deleteSnapshot VM SNAPSHOT [andDeleteChildren]` | Delete a snapshot. |
 | `revertToSnapshot VM SNAPSHOT` | Go to a snapshot. |
+| `clone VM FOLDER full\|linked` | Make a full or linked clone in a new folder. |
+| `deleteVM VM` | Delete a virtual machine and its disks. You cannot undo this, and there is no question first. |
+| `captureScreen VM FILE` | Write a picture of the display to a PNG file. |
+| `getGuestIPAddress VM [-wait]` | Write the IP address of the guest. |
+| `runProgramInGuest VM PROGRAM [ARGUMENTS]` | Run a program in a Windows guest and write its output. |
+| `copyFileFromHostToGuest VM HOSTFILE GUESTFILE` | Copy a file to the guest. |
+| `copyFileFromGuestToHost VM GUESTFILE HOSTFILE` | Copy a file from a Windows guest. |
+
+`runProgramInGuest` and `copyFileFromGuestToHost` need a guest account: put `-gu USER -gp PASSWORD` before the command. They work only on the Hyper-V host itself.
 
 The exit code is 0 when the command is done, 1 when it fails and 2 when the command line is not correct.
