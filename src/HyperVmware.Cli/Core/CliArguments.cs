@@ -1,20 +1,25 @@
 using System.Globalization;
+using HyperVmware.Usb.Guest;
 
 namespace HyperVmware.Cli.Core;
 
 /// <summary>
 /// The parsed command line of hvrun: the host flags, the command name and the command parameters.
-/// The syntax follows vmrun: <c>hvrun [-T hyperv] [-h HOST] [-u USER] [-p PASSWORD] [--timeout SECONDS] COMMAND [PARAMETERS]</c>.
+/// The syntax follows vmrun:
+/// <c>hvrun [-T hyperv] [-h HOST] [-u USER] [-p PASSWORD] [-gu USER] [-gp PASSWORD] [--timeout SECONDS] COMMAND [PARAMETERS]</c>.
 /// </summary>
 /// <remarks>
 /// As in vmrun, <c>-h</c> is the host, not help. Use <c>help</c>, <c>--help</c> or <c>-?</c> for help.
 /// When <c>-u</c> is given without <c>-p</c>, the password comes from the environment variable <see cref="PasswordVariable"/>,
-/// so that the password does not have to be on the command line.
+/// so that the password does not have to be on the command line. <see cref="GuestPasswordVariable"/> does the same for <c>-gu</c>.
 /// </remarks>
 public sealed class CliArguments
 {
     /// <summary>The environment variable that gives the password when <c>-p</c> is not on the command line.</summary>
     public const string PasswordVariable = "HVRUN_PASSWORD";
+
+    /// <summary>The environment variable that gives the guest password when <c>-gp</c> is not on the command line.</summary>
+    public const string GuestPasswordVariable = "HVRUN_GUEST_PASSWORD";
 
     /// <summary>The host types that <c>-T</c> accepts. Hyper-VMware only manages Hyper-V.</summary>
     private static readonly string[] HostTypes = ["hyperv", "hyper-v"];
@@ -42,6 +47,12 @@ public sealed class CliArguments
     /// <summary>The value of <c>-p</c>, or of <see cref="PasswordVariable"/> when <c>-u</c> is given without <c>-p</c>.</summary>
     public string? Password { get; }
 
+    /// <summary>
+    /// The guest account from <c>-gu</c>, with the password from <c>-gp</c> or <see cref="GuestPasswordVariable"/>.
+    /// Null without <c>-gu</c>.
+    /// </summary>
+    public GuestCredential? GuestCredential { get; private init; }
+
     /// <summary>The value of <c>--timeout</c>: the maximum time that a command waits for a power state.</summary>
     public TimeSpan Timeout { get; }
 
@@ -64,7 +75,7 @@ public sealed class CliArguments
     public static CliArguments Parse(IReadOnlyList<string> args, Func<string, string?>? environment = null)
     {
         environment ??= Environment.GetEnvironmentVariable;
-        string? host = null, user = null, password = null;
+        string? host = null, user = null, password = null, guestUser = null, guestPassword = null;
         TimeSpan timeout = CliContext.DefaultTimeout;
         int i = 0;
 
@@ -93,6 +104,12 @@ public sealed class CliArguments
                 case "-p":
                     password = value;
                     break;
+                case "-gu":
+                    guestUser = value;
+                    break;
+                case "-gp":
+                    guestPassword = value;
+                    break;
                 case "--timeout":
                     timeout = ParseTimeout(value);
                     break;
@@ -108,13 +125,17 @@ public sealed class CliArguments
             password = environment(PasswordVariable);
         }
 
+        GuestCredential? guest = guestUser is null
+            ? null
+            : new GuestCredential(guestUser, guestPassword ?? environment(GuestPasswordVariable) ?? string.Empty);
+
         if (i < args.Count && IsHelpWord(args[i]))
         {
             return new CliArguments(host, user, password, timeout, true, i + 1 < args.Count ? args[i + 1] : null, []);
         }
 
         return i < args.Count
-            ? new CliArguments(host, user, password, timeout, false, args[i], args.Skip(i + 1).ToArray())
+            ? new CliArguments(host, user, password, timeout, false, args[i], args.Skip(i + 1).ToArray()) { GuestCredential = guest }
             : new CliArguments(host, user, password, timeout, true, null, []);
     }
 

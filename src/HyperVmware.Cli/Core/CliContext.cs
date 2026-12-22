@@ -1,3 +1,5 @@
+using HyperVmware.Usb.Guest;
+
 namespace HyperVmware.Cli.Core;
 
 /// <summary>
@@ -41,6 +43,15 @@ public sealed class CliContext
     /// after the host accepted the operation.
     /// </summary>
     public TimeSpan Timeout { get; init; } = DefaultTimeout;
+
+    /// <summary>The guest account from <c>-gu</c> and <c>-gp</c>, or null when the command line has no guest account.</summary>
+    public GuestCredential? GuestCredential { get; init; }
+
+    /// <summary>
+    /// The time limit for a wait that the command cannot skip. It is <see cref="Timeout"/>, or <see cref="DefaultTimeout"/>
+    /// when <see cref="Timeout"/> is zero.
+    /// </summary>
+    public TimeSpan RequiredWait => Timeout > TimeSpan.Zero ? Timeout : DefaultTimeout;
 
     /// <summary>The token that stops the command, for example when the user pushes Ctrl+C.</summary>
     public CancellationToken CancellationToken { get; init; }

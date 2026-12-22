@@ -20,6 +20,22 @@ public abstract class VmCommandBase : CliCommand
     }
 
     /// <summary>
+    /// Makes sure that the virtual machine has a state that the command accepts.
+    /// </summary>
+    /// <param name="vm">The virtual machine.</param>
+    /// <param name="accepted">The accepted states.</param>
+    /// <exception cref="CliException">The virtual machine has a different state.</exception>
+    protected void RequireState(VirtualMachine vm, params VmState[] accepted)
+    {
+        if (!accepted.Contains(vm.State))
+        {
+            throw new CliException(
+                $"The command {Name} needs a virtual machine that is {string.Join(" or ", accepted.Select(VmStateText.Of))}. "
+                + $"\"{vm.Name}\" is {VmStateText.Of(vm.State)}.");
+        }
+    }
+
+    /// <summary>
     /// Does the work of the command on the virtual machine.
     /// </summary>
     /// <param name="context">The command context.</param>
