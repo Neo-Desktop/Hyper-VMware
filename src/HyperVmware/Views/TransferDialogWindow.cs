@@ -1,16 +1,14 @@
-using System.IO;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Input;
 using HyperVmware.ViewModels;
-using Microsoft.Win32;
 
 namespace HyperVmware.Views;
 
 /// <summary>
 /// The base class of the Export and Import dialogs and the Clone wizard. It connects the window to an
 /// <see cref="OperationDialogViewModelBase"/>, keeps the window open while the operation runs,
-/// and gives the Browse helpers. The view model tells if Browse is possible (<see cref="OperationDialogViewModelBase.CanBrowse"/>).
+/// and gives the Browse helpers. For a remote host, call <see cref="HostFilePicker.ForHost"/> on the window.
 /// </summary>
 public abstract class TransferDialogWindow : Window
 {
@@ -62,16 +60,8 @@ public abstract class TransferDialogWindow : Window
     /// <param name="title">The dialog title.</param>
     /// <param name="initial">The first folder to show. Can be empty.</param>
     /// <returns>The folder, or null when the user cancels.</returns>
-    protected string? BrowseFolder(string title, string initial)
-    {
-        var dialog = new OpenFolderDialog { Title = title };
-        if (Directory.Exists(initial))
-        {
-            dialog.InitialDirectory = initial;
-        }
-
-        return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
-    }
+    protected string? BrowseFolder(string title, string initial) =>
+        HostFilePicker.Pick(this, new HostFileRequest(HostFileMode.Folder, title) { InitialPath = initial });
 
     /// <summary>
     /// Shows the open file dialog for a Hyper-V configuration file.
@@ -87,15 +77,6 @@ public abstract class TransferDialogWindow : Window
     /// <param name="title">The dialog title.</param>
     /// <param name="filter">The file type filter, for example "Text (*.txt)|*.txt".</param>
     /// <returns>The file, or null when the user cancels.</returns>
-    protected string? BrowseFile(string title, string filter)
-    {
-        var dialog = new OpenFileDialog
-        {
-            Title = title,
-            Filter = filter,
-            CheckFileExists = true,
-        };
-
-        return dialog.ShowDialog(this) == true ? dialog.FileName : null;
-    }
+    protected string? BrowseFile(string title, string filter) =>
+        HostFilePicker.Pick(this, new HostFileRequest(HostFileMode.OpenFile, title) { Filter = filter });
 }

@@ -113,17 +113,11 @@ public sealed class MigrateDialogViewModel : OperationDialogViewModelBase
         ? $"Move the _files to this folder on {SourceHost}:"
         : $"Copy the _files to this folder on {_destinationHost ?? "the destination host"}:";
 
-    /// <summary>
-    /// True when the destination folder is on this computer, so that Browse can open the local folder dialog.
-    /// </summary>
-    public bool CanBrowseFolder
-    {
-        get
-        {
-            string? folderHost = _scope == VmMigrationScope.Storage ? SourceHost : _destinationHost;
-            return !string.IsNullOrWhiteSpace(folderHost) && HostConnection.IsLocalName(folderHost);
-        }
-    }
+    /// <summary>The host that gets the destination folder. Null when no destination host is selected.</summary>
+    public string? FolderHost => _scope == VmMigrationScope.Storage ? SourceHost : _destinationHost;
+
+    /// <summary>True when Browse can open: the host of the destination folder is known.</summary>
+    public bool CanBrowseFolder => !string.IsNullOrWhiteSpace(FolderHost);
 
     /// <summary>The selected destination host.</summary>
     public string? DestinationHost

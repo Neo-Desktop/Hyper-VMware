@@ -1,6 +1,6 @@
 using System.Windows;
+using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.Disks;
-using Microsoft.Win32;
 
 namespace HyperVmware.Views.Disks;
 
@@ -32,17 +32,13 @@ public partial class NewDiskDialog : TransferDialogWindow
     /// <param name="e">Not used.</param>
     private void OnBrowsePathClick(object sender, RoutedEventArgs e)
     {
-        var dialog = new SaveFileDialog
+        var request = new HostFileRequest(HostFileMode.SaveFile, "New Virtual Disk")
         {
-            Title = "New Virtual Disk",
             Filter = "VHDX files (*.vhdx)|*.vhdx|VHD files (*.vhd)|*.vhd",
-            DefaultExt = ".vhdx",
+            DefaultExtension = ".vhdx",
             OverwritePrompt = false,
         };
-        if (dialog.ShowDialog(this) == true)
-        {
-            _viewModel.Path = dialog.FileName;
-        }
+        _viewModel.Path = HostFilePicker.Pick(this, request) ?? _viewModel.Path;
     }
 
     /// <summary>

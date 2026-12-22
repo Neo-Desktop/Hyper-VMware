@@ -17,10 +17,10 @@
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="_File..." Width="64" Margin="6,0,0,0" Click="OnBrowseFileClick"
                         IsEnabled="{Binding CanBrowse}"
-                        ToolTip="Select a .vmcx file. Available only for this computer." />
+                        ToolTip="Select a .vmcx file." />
                 <Button DockPanel.Dock="Right" Content="F_older..." Width="64" Margin="8,0,0,0" Click="OnBrowseFolderClick"
                         IsEnabled="{Binding CanBrowse}"
-                        ToolTip="Select an export folder. Available only for this computer." />
+                        ToolTip="Select an export folder." />
                 <TextBox x:Name="SourceBox" Text="{Binding SourcePath, UpdateSourceTrigger=PropertyChanged}" Padding="2" />
             </DockPanel>
 

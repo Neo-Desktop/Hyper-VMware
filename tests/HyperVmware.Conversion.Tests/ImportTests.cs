@@ -261,7 +261,7 @@ public sealed class ImportTests
 
         /// <inheritdoc />
         public override Task<ProvisioningDefaults> GetDefaultsAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(new ProvisioningDefaults(@"D:\Hyper-V", new[] { "Default Switch" }, "Default Switch", 4));
+            Task.FromResult(new ProvisioningDefaults(@"D:\Hyper-V", new[] { "Default Switch" }, "Default Switch", new HostPlatform(26100, 4), TpmSupported: true));
 
         /// <inheritdoc />
         protected override Stream OpenHostFile(string hostPath) => new MemoryStream();
@@ -284,6 +284,9 @@ public sealed class ImportTests
 
         /// <inheritdoc />
         protected override Task SetComputeAsync(string vmId, NewVmPlan plan, CancellationToken cancellationToken) => Record("compute");
+
+        /// <inheritdoc />
+        protected override Task AddTpmAsync(string vmId, CancellationToken cancellationToken) => Task.CompletedTask;
 
         /// <inheritdoc />
         protected override Task CreateDiskAsync(string path, long sizeBytes, CancellationToken cancellationToken) => Record("disk");

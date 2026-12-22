@@ -1,3 +1,4 @@
+using HyperVmware.EasyInstall.Provisioning;
 using HyperVmware.Models.Settings;
 using HyperVmware.SettingsRules;
 
@@ -8,12 +9,6 @@ namespace HyperVmware.ViewModels.Settings;
 /// </summary>
 public sealed class MemoryPageViewModel : SettingsPageViewModel
 {
-    /// <summary>The smallest memory size that Hyper-V accepts, in megabytes.</summary>
-    public const long MinimumMB = 32;
-
-    /// <summary>The largest memory size for a virtual machine (12 TB), in megabytes.</summary>
-    public const long MaximumMB = 12L * 1024 * 1024;
-
     private long _startupMB;
     private bool _dynamic;
     private long _minimumMB;
@@ -60,6 +55,9 @@ public sealed class MemoryPageViewModel : SettingsPageViewModel
 
     /// <inheritdoc />
     public override int SortRank => 0;
+
+    /// <summary>The largest memory for the generation on this host, in megabytes.</summary>
+    public long MaximumMB => Original.Limits.MaxMemoryMB;
 
     /// <summary>The startup memory in megabytes.</summary>
     public long StartupMB
@@ -148,16 +146,16 @@ public sealed class MemoryPageViewModel : SettingsPageViewModel
     /// <inheritdoc />
     protected override string? Validate()
     {
-        string? error = Range(StartupMB, MinimumMB, MaximumMB, "The memory (MB)")
+        string? error = Range(StartupMB, VmLimits.MinMemoryMB, MaximumMB, "The memory (MB)")
             ?? (StartupMB % 2 != 0 ? "The memory must be a multiple of 2 MB." : null)
             ?? Range(Weight, 0, 10000, "The memory weight")
-            ?? (HasNuma && !DynamicMemory ? SettingsFieldRules.ValidateNumaMemory(NumaMemoryPerNodeMB) : null);
+            ?? (HasNuma && !DynamicMemory ? SettingsFieldRules.ValidateNumaMemory(NumaMemoryPerNodeMB, MaximumMB) : null);
         if (error is not null || !DynamicMemory)
         {
             return error;
         }
 
-        return Range(MinimumMemoryMB, MinimumMB, StartupMB, "The minimum memory (MB)")
+        return Range(MinimumMemoryMB, VmLimits.MinMemoryMB, StartupMB, "The minimum memory (MB)")
             ?? Range(MaximumMemoryMB, StartupMB, MaximumMB, "The maximum memory (MB)")
             ?? (MinimumMemoryMB % 2 != 0 || MaximumMemoryMB % 2 != 0 ? "The minimum and maximum memory must be multiples of 2 MB." : null)
             ?? Range(BufferPercent, 5, 2000, "The memory buffer (%)");
@@ -235,8 +233,8 @@ public sealed class ProcessorPageViewModel : SettingsPageViewModel
     /// <inheritdoc />
     public override int SortRank => 1;
 
-    /// <summary>The most virtual processors for the generation: 64 for generation 1, 240 for generation 2.</summary>
-    public int MaximumCount => Original.Generation == 1 ? 64 : 240;
+    /// <summary>The most virtual processors for the generation on this host.</summary>
+    public int MaximumCount => Original.Limits.MaxProcessors;
 
     /// <summary>The number of virtual processors.</summary>
     public int Count
@@ -382,7 +380,7 @@ public sealed class ProcessorPageViewModel : SettingsPageViewModel
         ?? (ReservePercent > LimitPercent ? "The reserve cannot be more than the limit." : null)
         ?? Range(Weight, 1, 10000, "The relative weight")
         ?? Range(ThreadsPerCore, 0, 2, "The threads per core")
-        ?? (HasNuma ? SettingsFieldRules.ValidateNumaProcessors(NumaProcessorsPerNode, NumaNodesPerSocket) : null);
+        ?? (HasNuma ? SettingsFieldRules.ValidateNumaProcessors(NumaProcessorsPerNode, NumaNodesPerSocket, MaximumCount) : null);
 }
 
 /// <summary>

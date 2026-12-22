@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.NewVm;
-using Microsoft.Win32;
 
 namespace HyperVmware.Views.NewVm;
 
@@ -48,16 +48,32 @@ public partial class NewVmWizard : Window
             return;
         }
 
-        var dialog = new OpenFileDialog
+        var request = new HostFileRequest(HostFileMode.OpenFile, "Browse for ISO Image")
         {
-            Title = "Browse for ISO Image",
             Filter = "Disc images (*.iso)|*.iso|All files (*.*)|*.*",
-            CheckFileExists = true,
+            InitialPath = page.IsoPath,
         };
-        if (dialog.ShowDialog(this) == true)
+        page.IsoPath = HostFilePicker.Pick(this, request) ?? page.IsoPath;
+    }
+
+    /// <summary>
+    /// Shows a file dialog to select the existing virtual hard disk.
+    /// </summary>
+    /// <param name="sender">The Browse button.</param>
+    /// <param name="e">Not used.</param>
+    private void OnBrowseDiskClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: DiskPageViewModel page })
         {
-            page.IsoPath = dialog.FileName;
+            return;
         }
+
+        var request = new HostFileRequest(HostFileMode.OpenFile, "Browse for Virtual Hard Disk")
+        {
+            Filter = "Virtual hard disks (*.vhdx;*.vhd)|*.vhdx;*.vhd|All files (*.*)|*.*",
+            InitialPath = page.ExistingPath,
+        };
+        page.ExistingPath = HostFilePicker.Pick(this, request) ?? page.ExistingPath;
     }
 
     /// <summary>
@@ -72,11 +88,8 @@ public partial class NewVmWizard : Window
             return;
         }
 
-        var dialog = new OpenFolderDialog { Title = "Select the Virtual Machine Location", InitialDirectory = page.Location };
-        if (dialog.ShowDialog(this) == true)
-        {
-            page.Location = dialog.FolderName;
-        }
+        var request = new HostFileRequest(HostFileMode.Folder, "Select the Virtual Machine Location") { InitialPath = page.Location };
+        page.Location = HostFilePicker.Pick(this, request) ?? page.Location;
     }
 
     /// <summary>

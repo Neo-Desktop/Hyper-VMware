@@ -148,6 +148,8 @@
                                     <MenuItem Header="_Delete" Command="{Binding DeleteCommand}" InputGestureText="Del" />
                                     <MenuItem Header="Delete with _Children..." Command="{Binding DeleteTreeCommand}" InputGestureText="Shift+Del" />
                                     <Separator />
+                                    <MenuItem Header="_Settings..." Command="{Binding SettingsCommand}"
+                                              Visibility="{Binding CanTransferSnapshots, Converter={StaticResource BoolToVisibility}}" />
                                     <MenuItem Header="C_lone..." Command="{Binding CloneCommand}"
                                               Visibility="{Binding CanTransferSnapshots, Converter={StaticResource BoolToVisibility}}" />
                                     <MenuItem Header="_Export..." Command="{Binding ExportCommand}"
@@ -195,6 +197,13 @@
                 </Button>
                 <StackPanel Visibility="{Binding CanTransferSnapshots, Converter={StaticResource BoolToVisibility}}">
                     <Separator Margin="0,4,0,10" />
+                    <Button Style="{StaticResource SideButton}" Command="{Binding SettingsCommand}"
+                            ToolTip="Show the virtual machine settings that the selected snapshot keeps">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" Margin="0,0,8,0" />
+                            <TextBlock Text="Settings..." />
+                        </StackPanel>
+                    </Button>
                     <Button Style="{StaticResource SideButton}" Command="{Binding CloneCommand}"
                             ToolTip="Make a new virtual machine from the selected snapshot: a linked clone or a full clone">
                         <StackPanel Orientation="Horizontal">

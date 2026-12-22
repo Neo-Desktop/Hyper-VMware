@@ -1,3 +1,4 @@
+using HyperVmware.Models;
 using HyperVmware.Models.Settings;
 
 namespace HyperVmware.Services.Settings;
@@ -15,6 +16,16 @@ public interface IVmSettingsService
     /// <returns>The settings.</returns>
     /// <exception cref="HyperVServiceException">The read failed.</exception>
     Task<VmHardwareSettings> GetSettingsAsync(string vmId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads all the settings that a checkpoint keeps. The settings are read-only: <see cref="ApplyAsync"/> does not change a checkpoint.
+    /// </summary>
+    /// <param name="vmId">The virtual machine GUID.</param>
+    /// <param name="snapshot">The checkpoint. Its <see cref="VmSnapshotInfo.Id"/> is the InstanceID.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    /// <returns>The settings, with <see cref="VmHardwareSettings.SnapshotName"/>.</returns>
+    /// <exception cref="HyperVServiceException">The read failed.</exception>
+    Task<VmHardwareSettings> GetSnapshotSettingsAsync(string vmId, VmSnapshotInfo snapshot, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Sends the changes between two copies of the settings to the host.

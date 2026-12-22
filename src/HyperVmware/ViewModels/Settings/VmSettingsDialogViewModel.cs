@@ -1,3 +1,4 @@
+using HyperVmware.Models;
 using HyperVmware.Models.Settings;
 using HyperVmware.Services.Settings;
 
@@ -10,6 +11,7 @@ namespace HyperVmware.ViewModels.Settings;
 public sealed class VmSettingsDialogViewModel : SettingsDialogViewModelBase<VmHardwareSettings>
 {
     private readonly IVmSettingsService _service;
+    private readonly VmSnapshotInfo? _snapshot;
     private VmSettingsEditor? _editor;
 
     /// <summary>
@@ -18,9 +20,11 @@ public sealed class VmSettingsDialogViewModel : SettingsDialogViewModelBase<VmHa
     /// <param name="service">The settings service of the connected host.</param>
     /// <param name="vmId">The virtual machine GUID.</param>
     /// <param name="vmName">The virtual machine name, for the title before the settings load.</param>
-    public VmSettingsDialogViewModel(IVmSettingsService service, string vmId, string vmName)
+    /// <param name="snapshot">The snapshot to show, read-only. Null to edit the current settings.</param>
+    public VmSettingsDialogViewModel(IVmSettingsService service, string vmId, string vmName, VmSnapshotInfo? snapshot = null)
     {
         _service = service;
+        _snapshot = snapshot;
         VmId = vmId;
         VmName = vmName;
 
@@ -35,7 +39,13 @@ public sealed class VmSettingsDialogViewModel : SettingsDialogViewModelBase<VmHa
     public string VmName { get; private set; }
 
     /// <summary>The window title, for example "Ubuntu - Virtual Machine Settings".</summary>
-    public string Title => $"{VmName} - Virtual Machine Settings";
+    public string Title => _snapshot is null ? $"{VmName} - Virtual Machine Settings" : $"{VmName} - Settings of Snapshot \"{_snapshot.Name}\"";
+
+    /// <summary>True when the dialog shows the settings of a snapshot. The user cannot change them.</summary>
+    public bool IsReadOnly => _snapshot is not null;
+
+    /// <summary>True when the user can change the settings. It shows the OK, Apply, Add and Remove buttons.</summary>
+    public bool CanEdit => !IsReadOnly;
 
     /// <summary>The editor with the pages. Null until the settings load.</summary>
     public VmSettingsEditor? Editor
@@ -75,13 +85,20 @@ public sealed class VmSettingsDialogViewModel : SettingsDialogViewModelBase<VmHa
 
     /// <inheritdoc />
     protected override Task<VmHardwareSettings> ReadAsync(CancellationToken cancellationToken) =>
-        _service.GetSettingsAsync(VmId, cancellationToken);
+        _snapshot is null
+            ? _service.GetSettingsAsync(VmId, cancellationToken)
+            : _service.GetSnapshotSettingsAsync(VmId, _snapshot, cancellationToken);
 
     /// <inheritdoc />
     protected override void OnLoaded(VmHardwareSettings settings)
     {
         Editor = new VmSettingsEditor(settings);
-        VmName = settings.General.Name;
+        if (_snapshot is null)
+        {
+            // The name in the settings of a snapshot is the name of the snapshot.
+            VmName = settings.General.Name;
+        }
+
         OnPropertyChanged(nameof(VmName));
         OnPropertyChanged(nameof(Title));
     }

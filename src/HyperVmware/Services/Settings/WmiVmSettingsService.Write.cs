@@ -193,12 +193,14 @@ public sealed partial class WmiVmSettingsService
         private readonly VmSettingsChangePlan _plan;
         private readonly VmHardwareSettings _original;
         private readonly VmHardwareSettings _edited;
-        private readonly CancellationToken _token;
         private readonly VirtualFloppyDisk _floppyDisks;
         private readonly Dictionary<string, string> _newPaths = new(StringComparer.Ordinal);
 
         /// <summary>The path of the .vfd file that the floppy drive gets. <see cref="PrepareFloppy"/> sets it.</summary>
         private string _floppyPath = string.Empty;
+
+        /// <summary>The token to stop the run. <see cref="MoveDrives"/> replaces it while drives are not attached.</summary>
+        private CancellationToken _token;
 
         /// <summary>
         /// Makes the run.
@@ -224,8 +226,8 @@ public sealed partial class WmiVmSettingsService
         }
 
         /// <summary>
-        /// Does all the steps: first the floppy disk conversion, then the removals, then the system, processor, memory
-        /// and security settings, then the integration services, then the new and changed devices.
+        /// Does all the steps: first the floppy disk conversion, then the removals, the new controllers and the moved drives,
+        /// then the system, processor, memory and security settings, then the integration services, then the new and changed devices.
         /// The conversion goes first, so that a file that the converter cannot read stops the run before Hyper-V changes.
         /// </summary>
         public void Run()
@@ -234,7 +236,13 @@ public sealed partial class WmiVmSettingsService
             using ManagementObject service = Single(_scope, "SELECT * FROM Msvm_VirtualSystemManagementService", "the management service");
 
             RemoveDevices(service);
-            if (_plan.SystemChanged || _plan.MmioChanged)
+
+            // A moved drive needs its new controller, and a controller that lost its drives to a move can go only after the move.
+            AddControllers(service);
+            MoveDrives(service);
+            Remove(service, _plan.RemovedControllers.Where(HadMovedDrive).Select(c => c.Id), "Remove the controllers");
+
+            if (_plan.SystemChanged || _plan.MmioChanged || _replacedBootEntries.Count > 0)
             {
                 ApplySystem(service);
             }
@@ -249,7 +257,6 @@ public sealed partial class WmiVmSettingsService
             ModifyEach(service, _plan.ChangedComPorts, p => p.Id, (o, p) => Write(o, "Connection", new[] { p.PipePath }), "Change the COM ports");
 
             ApplyDisplayAndBattery(service);
-            AddControllers(service);
             AddDrives(service);
             ChangeDrives(service);
             ChangeFloppy(service);
@@ -268,12 +275,20 @@ public sealed partial class WmiVmSettingsService
         {
             Remove(service, _plan.RemovedDrives.Where(d => d.MediaId is not null).Select(d => d.MediaId!), "Remove the disk media");
             Remove(service, _plan.RemovedDrives.Select(d => d.Id), "Remove the drives");
-            Remove(service, _plan.RemovedControllers.Select(c => c.Id), "Remove the controllers");
+            Remove(service, _plan.RemovedControllers.Where(c => !HadMovedDrive(c)).Select(c => c.Id), "Remove the controllers");
             Remove(service, _plan.RemovedAdapters.Where(n => n.ConnectionId is not null).Select(n => n.ConnectionId!), "Disconnect the network adapters");
             Remove(service, _plan.RemovedAdapters.Select(n => n.Id), "Remove the network adapters");
             RemovePassthrough(service);
             RemoveFibreChannel(service);
         }
+
+        /// <summary>
+        /// Tells if a drive moves away from a controller.
+        /// </summary>
+        /// <param name="controller">The controller.</param>
+        /// <returns>True when the controller has a drive that moves.</returns>
+        private bool HadMovedDrive(StorageControllerSettings controller) =>
+            _plan.MovedDrives.Any(m => string.Equals(m.Old.ControllerId, controller.Id, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>
         /// Writes the values of Msvm_VirtualSystemSettingData: name, notes, file locations, automatic actions, checkpoints and firmware.
@@ -308,7 +323,9 @@ public sealed partial class WmiVmSettingsService
             }
             else
             {
-                Write(vssd, "BootSourceOrder", firmware.BootOrder.Select(b => b.Id).ToArray());
+                // The removed and moved drives changed the entries that the host has.
+                string[] current = Read(vssd, "BootSourceOrder") as string[] ?? Array.Empty<string>();
+                Write(vssd, "BootSourceOrder", BootOrderRules.Rebuild(firmware.BootOrder.Select(b => b.Id), _replacedBootEntries, current));
                 Write(vssd, "SecureBootEnabled", firmware.SecureBoot);
                 if (firmware.SecureBootTemplateId.Length > 0)
                 {
@@ -389,23 +406,10 @@ public sealed partial class WmiVmSettingsService
         private void ApplySecurity()
         {
             SecuritySettings wanted = _edited.Security;
-            using ManagementObject security = Single(_scope, "SELECT * FROM Msvm_SecurityService", "the security service");
-
+            using ManagementObject vssd = GetSystemSettings(_scope, _vmId);
             if (wanted.CreateLocalKeyProtector)
             {
-                byte[] protector = WmiHostGuardian.CreateLocalKeyProtector(_scope);
-                using ManagementObject current = GetSecuritySettings();
-                Call(
-                    _scope,
-                    security,
-                    "SetKeyProtector",
-                    p =>
-                    {
-                        p["SecuritySettingData"] = Text(current);
-                        p["KeyProtector"] = protector;
-                    },
-                    "Add the key protector",
-                    _token);
+                WmiVmSecurity.AddLocalKeyProtector(_scope, vssd, _token);
             }
 
             if (!wanted.PolicyDiffers(_original.Security))
@@ -413,13 +417,18 @@ public sealed partial class WmiVmSettingsService
                 return;
             }
 
-            using ManagementObject settings = GetSecuritySettings();
-            Write(settings, "TpmEnabled", wanted.TpmEnabled);
-            Write(settings, "EncryptStateAndVmMigrationTraffic", wanted.EncryptStateAndMigration);
-            TryWrite(settings, "ShieldingRequested", wanted.Shielded);
             try
             {
-                Call(_scope, security, "ModifySecuritySettings", p => p["SecuritySettingData"] = Text(settings), "Change the security settings", _token);
+                WmiVmSecurity.Modify(
+                    _scope,
+                    vssd,
+                    s =>
+                    {
+                        Write(s, "TpmEnabled", wanted.TpmEnabled);
+                        Write(s, "EncryptStateAndVmMigrationTraffic", wanted.EncryptStateAndMigration);
+                        TryWrite(s, "ShieldingRequested", wanted.Shielded);
+                    },
+                    _token);
             }
             catch (HyperVServiceException ex) when ((wanted.TpmEnabled || wanted.Shielded) && !wanted.HasKeyProtector)
             {
@@ -433,19 +442,6 @@ public sealed partial class WmiVmSettingsService
                     + $"Set-VMSecurityPolicy -VMName '{_edited.General.Name}' -Shielded ${(wanted.Shielded ? "true" : "false")}",
                     ex);
             }
-        }
-
-        /// <summary>
-        /// Gets the Msvm_SecuritySettingData object of the virtual machine.
-        /// </summary>
-        /// <returns>The object. The caller must release it.</returns>
-        /// <exception cref="HyperVServiceException">The host has no security settings for the virtual machine.</exception>
-        private ManagementObject GetSecuritySettings()
-        {
-            using ManagementObject vssd = GetSystemSettings(_scope, _vmId);
-            using ManagementObjectCollection items = vssd.GetRelated("Msvm_SecuritySettingData");
-            return items.Cast<ManagementObject>().FirstOrDefault()
-                ?? throw new HyperVServiceException("The host has no security settings for this virtual machine.");
         }
 
         /// <summary>
@@ -500,8 +496,6 @@ public sealed partial class WmiVmSettingsService
 
         /// <summary>
         /// Adds the new drives. For a new virtual disk, the method makes the file first.
-        /// Then it adds the drive, and then the media (the disk or ISO file). A physical disk drive points to the host disk
-        /// directly and has no media. The key storage drive has no media.
         /// </summary>
         /// <param name="service">The management service.</param>
         private void AddDrives(ManagementObject service)
@@ -513,22 +507,61 @@ public sealed partial class WmiVmSettingsService
                     CreateDisk(drive);
                 }
 
-                using ManagementObject template = DriveTemplate(drive.Kind);
-                Write(template, "Parent", Resolve(drive.ControllerId));
-                Write(template, "AddressOnParent", drive.Location.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                if (drive.Kind == DriveKind.PhysicalDisk)
-                {
-                    Write(template, "HostResource", new[] { drive.MediaPath });
-                }
-
-                string drivePath = AddResource(service, template, $"Add the {DriveName(drive.Kind)}");
-                _newPaths[drive.Id] = drivePath;
-
-                if (drive.Kind is DriveKind.HardDisk or DriveKind.Dvd && drive.MediaPath.Length > 0)
-                {
-                    AddMedia(service, Media.Of(drive.Kind), drivePath, drive.MediaPath, HasDiskMediaValues(drive) ? m => FillDiskMedia(m, drive) : null);
-                }
+                AttachDrive(service, drive);
             }
+        }
+
+        /// <summary>
+        /// Adds a drive at its location, and then its media (the disk or ISO file). A physical disk drive points to the host disk
+        /// directly and has no media. The key storage drive has no media.
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        /// <param name="drive">The drive with its controller and its location.</param>
+        /// <param name="mediaValues">More values for the media object, keyed by property name. Null when there are none.</param>
+        private void AttachDrive(ManagementObject service, DriveSettings drive, IReadOnlyDictionary<string, object?>? mediaValues = null)
+        {
+            using ManagementObject template = DriveTemplate(drive.Kind);
+            Write(template, "Parent", Resolve(drive.ControllerId));
+            Write(template, "AddressOnParent", drive.Location.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            if (drive.Kind == DriveKind.PhysicalDisk)
+            {
+                Write(template, "HostResource", new[] { drive.MediaPath });
+            }
+
+            string drivePath = AddResource(service, template, $"Add the {DriveName(drive.Kind)}");
+            _newPaths[drive.Id] = drivePath;
+            InsertMedia(service, drive, drivePath, mediaValues);
+        }
+
+        /// <summary>
+        /// Puts the media of a drive into the drive. The method does nothing for a drive without media.
+        /// </summary>
+        /// <param name="service">The management service.</param>
+        /// <param name="drive">The drive.</param>
+        /// <param name="drivePath">The WMI path of the drive.</param>
+        /// <param name="mediaValues">More values for the media object, keyed by property name. Null when there are none.</param>
+        private void InsertMedia(ManagementObject service, DriveSettings drive, string drivePath, IReadOnlyDictionary<string, object?>? mediaValues)
+        {
+            if (drive.Kind is not (DriveKind.HardDisk or DriveKind.Dvd) || drive.MediaPath.Length == 0)
+            {
+                return;
+            }
+
+            AddMedia(service, Media.Of(drive.Kind), drivePath, drive.MediaPath, media =>
+            {
+                foreach ((string name, object? value) in mediaValues ?? new Dictionary<string, object?>())
+                {
+                    if (value is not null)
+                    {
+                        TryWrite(media, name, value);
+                    }
+                }
+
+                if (HasDiskMediaValues(drive))
+                {
+                    FillDiskMedia(media, drive);
+                }
+            });
         }
 
         /// <summary>
@@ -566,6 +599,13 @@ public sealed partial class WmiVmSettingsService
         {
             foreach ((DriveSettings old, DriveSettings now) in _plan.ChangedDrives)
             {
+                if (VmSettingsChangePlan.IsMove(old, now))
+                {
+                    // MoveDrives attached the drive again with its new media and values.
+                    ExpandDisk(now);
+                    continue;
+                }
+
                 if (now.Kind == DriveKind.PhysicalDisk)
                 {
                     ChangePhysicalDisk(service, old, now);
@@ -581,22 +621,33 @@ public sealed partial class WmiVmSettingsService
                     service, Media.Of(now.Kind), now.Id, old.MediaId, old.MediaPath, now.MediaPath,
                     DiskMediaValuesChanged(old, now) ? m => FillDiskMedia(m, now) : null);
 
-                if (now.Kind == DriveKind.HardDisk && now.ExpandToBytes > 0 && now.MediaPath.Length > 0)
-                {
-                    using ManagementObject images = Single(_scope, "SELECT * FROM Msvm_ImageManagementService", "the image management service");
-                    Call(
-                        _scope,
-                        images,
-                        "ResizeVirtualHardDisk",
-                        p =>
-                        {
-                            p["Path"] = now.MediaPath;
-                            p["MaxInternalSize"] = (ulong)now.ExpandToBytes;
-                        },
-                        "Expand the virtual disk",
-                        _token);
-                }
+                ExpandDisk(now);
             }
+        }
+
+        /// <summary>
+        /// Expands the virtual disk of a drive. The method does nothing when the user did not ask for a larger size.
+        /// </summary>
+        /// <param name="drive">The drive after the change.</param>
+        private void ExpandDisk(DriveSettings drive)
+        {
+            if (drive.Kind != DriveKind.HardDisk || drive.ExpandToBytes <= 0 || drive.MediaPath.Length == 0)
+            {
+                return;
+            }
+
+            using ManagementObject images = Single(_scope, "SELECT * FROM Msvm_ImageManagementService", "the image management service");
+            Call(
+                _scope,
+                images,
+                "ResizeVirtualHardDisk",
+                p =>
+                {
+                    p["Path"] = drive.MediaPath;
+                    p["MaxInternalSize"] = (ulong)drive.ExpandToBytes;
+                },
+                "Expand the virtual disk",
+                _token);
         }
 
         /// <summary>

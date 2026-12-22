@@ -6,8 +6,10 @@ namespace HyperVmware.EasyInstall.Provisioning;
 /// <param name="VmLocation">The default folder for new virtual machines on the host.</param>
 /// <param name="Switches">The names of the virtual switches on the host.</param>
 /// <param name="DefaultSwitch">The switch to select first, for example "Default Switch". Null when there are no switches.</param>
-/// <param name="MaxProcessors">The number of logical processors of the host.</param>
-public sealed record ProvisioningDefaults(string VmLocation, IReadOnlyList<string> Switches, string? DefaultSwitch, int MaxProcessors);
+/// <param name="Platform">The Windows version and the processors of the host. They set the limits of the wizard.</param>
+/// <param name="TpmSupported">True when the host can add a virtual TPM to a new virtual machine.</param>
+public sealed record ProvisioningDefaults(
+    string VmLocation, IReadOnlyList<string> Switches, string? DefaultSwitch, HostPlatform Platform, bool TpmSupported);
 
 /// <summary>
 /// The progress of a virtual machine creation.

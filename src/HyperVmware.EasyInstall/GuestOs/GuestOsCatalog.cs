@@ -31,19 +31,19 @@ public static class GuestOsCatalog
     };
 
     /// <summary>Windows 11.</summary>
-    public static GuestOsProfile Windows11 { get; } = Windows("windows11", "Windows 11", server: false, memoryMB: 4096, bypass: true);
+    public static GuestOsProfile Windows11 { get; } = Windows("windows11", "Windows 11", server: false, memoryMB: 4096, windows11: true);
 
     /// <summary>Windows 10.</summary>
-    public static GuestOsProfile Windows10 { get; } = Windows("windows10", "Windows 10", server: false, memoryMB: 2048, bypass: false);
+    public static GuestOsProfile Windows10 { get; } = Windows("windows10", "Windows 10", server: false, memoryMB: 2048, windows11: false);
 
     /// <summary>Windows Server 2025.</summary>
-    public static GuestOsProfile WindowsServer2025 { get; } = Windows("windows-server-2025", "Windows Server 2025", server: true, memoryMB: 4096, bypass: false);
+    public static GuestOsProfile WindowsServer2025 { get; } = Windows("windows-server-2025", "Windows Server 2025", server: true, memoryMB: 4096, windows11: false);
 
     /// <summary>Windows Server 2022.</summary>
-    public static GuestOsProfile WindowsServer2022 { get; } = Windows("windows-server-2022", "Windows Server 2022", server: true, memoryMB: 4096, bypass: false);
+    public static GuestOsProfile WindowsServer2022 { get; } = Windows("windows-server-2022", "Windows Server 2022", server: true, memoryMB: 4096, windows11: false);
 
     /// <summary>Windows Server 2019.</summary>
-    public static GuestOsProfile WindowsServer2019 { get; } = Windows("windows-server-2019", "Windows Server 2019", server: true, memoryMB: 2048, bypass: false);
+    public static GuestOsProfile WindowsServer2019 { get; } = Windows("windows-server-2019", "Windows Server 2019", server: true, memoryMB: 2048, windows11: false);
 
     /// <summary>Ubuntu Server 20.04 or later, or Ubuntu Desktop 24.04 or later.</summary>
     public static GuestOsProfile Ubuntu { get; } = new()
@@ -155,16 +155,16 @@ public static class GuestOsCatalog
     /// <param name="name">The display name.</param>
     /// <param name="server">True for Windows Server.</param>
     /// <param name="memoryMB">The recommended memory in megabytes.</param>
-    /// <param name="bypass">True when Setup must skip the Windows 11 hardware checks.</param>
+    /// <param name="windows11">True when Setup checks for the Windows 11 hardware.</param>
     /// <returns>The profile.</returns>
-    private static GuestOsProfile Windows(string id, string name, bool server, int memoryMB, bool bypass) => new()
+    private static GuestOsProfile Windows(string id, string name, bool server, int memoryMB, bool windows11) => new()
     {
         Id = id,
         DisplayName = name,
         Family = GuestOsFamily.Windows,
         IsServer = server,
         SupportsEasyInstall = true,
-        NeedsHardwareCheckBypass = bypass,
+        NeedsWindows11Hardware = windows11,
         MemoryMB = memoryMB,
         Processors = 2,
         DiskGB = 64,

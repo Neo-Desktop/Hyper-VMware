@@ -63,6 +63,17 @@ public sealed record NewVmPlan
     /// <summary>The Secure Boot template. Generation 2 only.</summary>
     public SecureBootTemplate SecureBoot { get; init; } = SecureBootTemplate.MicrosoftWindows;
 
+    /// <summary>
+    /// True to add a virtual TPM with a local key protector. Generation 2 only. The host must have the Host Guardian Service client.
+    /// </summary>
+    public bool VirtualTpm { get; init; }
+
+    /// <summary>
+    /// The Windows build number of the host. It selects the memory and processor limits (see <see cref="VmLimits"/>).
+    /// Zero when it is not known.
+    /// </summary>
+    public int HostBuild { get; init; }
+
     /// <summary>True to start the virtual machine when it is ready.</summary>
     public bool StartAfterCreate { get; init; } = true;
 
@@ -118,14 +129,20 @@ public sealed record NewVmPlan
             errors.Add("The generation must be 1 or 2.");
         }
 
-        if (MemoryMB is < 32 or > 1048576 || MemoryMB % 2 != 0)
+        VmLimits limits = VmLimits.For(Generation, HostBuild);
+        if (MemoryMB < VmLimits.MinMemoryMB || MemoryMB > limits.MaxMemoryMB || MemoryMB % 2 != 0)
         {
-            errors.Add("The memory must be an even number of megabytes from 32 to 1048576.");
+            errors.Add($"The memory must be an even number of megabytes from {VmLimits.MinMemoryMB} to {limits.MaxMemoryMB}.");
         }
 
-        if (Processors is < 1 or > 240)
+        if (Processors < 1 || Processors > limits.MaxProcessors)
         {
-            errors.Add("The number of processors must be from 1 to 240.");
+            errors.Add($"The number of processors must be from 1 to {limits.MaxProcessors}.");
+        }
+
+        if (VirtualTpm && Generation != 2)
+        {
+            errors.Add("A virtual TPM needs a generation 2 virtual machine.");
         }
 
         if (CreatesDisk && DiskGB is < 1 or > 65536)

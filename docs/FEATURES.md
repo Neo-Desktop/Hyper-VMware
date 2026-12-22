@@ -4,7 +4,7 @@ This document gives a short description of each feature and a link to its guide.
 
 ## Hosts and library
 
-- Connect to this computer and to any number of remote Hyper-V hosts at the same time. The application keeps the host list between sessions. See [REMOTE-HOSTS.md](REMOTE-HOSTS.md).
+- Connect to this computer and to any number of remote Hyper-V hosts at the same time. The application keeps the host list between sessions. The Browse buttons show the files of the remote host. See [REMOTE-HOSTS.md](REMOTE-HOSTS.md).
 - Sort virtual machines in a library tree with folders and tags, and find them with search. See [LIBRARY.md](LIBRARY.md).
 - The Home tab shows a list of all virtual machines, with CPU and memory graphs. The list refreshes each 5 seconds.
 - A library folder can be a team. Its virtual machines power on in a start order with a delay, and power off together. See [TEAMS.md](TEAMS.md).
@@ -23,7 +23,7 @@ This document gives a short description of each feature and a link to its guide.
 
 ## Create and import virtual machines
 
-- The New Virtual Machine wizard creates virtual machines. Easy Install (unattended setup) installs Windows, Ubuntu and the Red Hat family. See [NEW-VM-WIZARD.md](NEW-VM-WIZARD.md).
+- The New Virtual Machine wizard creates virtual machines. Easy Install (unattended setup) installs Windows, Ubuntu and the Red Hat family. The wizard can use an existing disk and add a virtual TPM. See [NEW-VM-WIZARD.md](NEW-VM-WIZARD.md).
 - File > Import VMware or OVF Virtual Machine imports VMware virtual machines (.vmx), OVF and OVA packages, and VMware disks (.vmdk). It converts the disks to VHDX and maps the hardware. See [VMWARE-IMPORT.md](VMWARE-IMPORT.md).
 - Export a virtual machine to a folder, and import it again on the same host or on a different host. The import keeps the snapshots, and lets you select a different virtual switch when the host does not have the original one. Export one snapshot as a new virtual machine from the Snapshot Manager. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 
@@ -31,7 +31,7 @@ This document gives a short description of each feature and a link to its guide.
 
 ![The Memory page of the settings dialog](images/settings-memory.png)
 
-- VM > Settings (Ctrl+D) changes memory, processors, disks, network adapters, firmware, integration services and more. See [VM-SETTINGS.md](VM-SETTINGS.md).
+- VM > Settings (Ctrl+D) changes memory, processors, disks, network adapters, firmware, integration services and more. It also moves a drive to a different controller. See [VM-SETTINGS.md](VM-SETTINGS.md).
 - Disk IOPS limits, trunk and private VLANs, bandwidth weight, virtual NUMA, video resolution and battery pass-through. See [VM-SETTINGS-ADVANCED.md](VM-SETTINGS-ADVANCED.md).
 - Legacy network adapters, key storage drives, physical (pass-through) disks, shared disks and VHD Set files. See [VM-SETTINGS-DEVICES.md](VM-SETTINGS-DEVICES.md).
 - Add GPU partitions (GPU-P) and host PCI devices (Discrete Device Assignment). See [GPU-AND-PCI-PASSTHROUGH.md](GPU-AND-PCI-PASSTHROUGH.md).
@@ -42,7 +42,7 @@ This document gives a short description of each feature and a link to its guide.
 
 - The toolbar and the VM > Power menu power on, shut down, suspend, pause, power off and reset a virtual machine.
 - Right-click a virtual machine for all its commands, including Rename (F2), Delete from Disk (Del) and Upgrade Configuration Version. See [MANAGE-VMS.md](MANAGE-VMS.md).
-- The Snapshot Manager (Ctrl+M) shows the snapshot tree. It takes, reverts, branches and deletes snapshots. See [SNAPSHOTS.md](SNAPSHOTS.md).
+- The Snapshot Manager (Ctrl+M) shows the snapshot tree. It takes, reverts, branches and deletes snapshots, and shows the settings of a snapshot. See [SNAPSHOTS.md](SNAPSHOTS.md).
 - AutoProtect takes a snapshot each half hour, hour or day while a virtual machine runs, and keeps a maximum number of AutoProtect snapshots. See [SNAPSHOTS.md](SNAPSHOTS.md#210-use-autoprotect).
 - A virtual machine can revert to its snapshot or take a new snapshot each time it powers off. See [SNAPSHOTS.md](SNAPSHOTS.md#211-revert-or-take-a-snapshot-at-power-off).
 - Make full clones and linked clones of a virtual machine, also from a snapshot in the Snapshot Manager. See [CLONE.md](CLONE.md).

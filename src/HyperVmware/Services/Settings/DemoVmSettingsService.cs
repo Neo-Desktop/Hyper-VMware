@@ -1,3 +1,4 @@
+using HyperVmware.EasyInstall.Provisioning;
 using HyperVmware.Models;
 using HyperVmware.Models.Settings;
 using HyperVmware.Networking.FibreChannel;
@@ -79,6 +80,14 @@ public sealed class DemoVmSettingsService : IVmSettingsService
             _store.TryAdd(vmId, settings);
             return _store[vmId];
         }
+    }
+
+    /// <inheritdoc />
+    /// <remarks>The demo mode does not keep the settings of each checkpoint, so it gives the current settings.</remarks>
+    public async Task<VmHardwareSettings> GetSnapshotSettingsAsync(string vmId, VmSnapshotInfo snapshot, CancellationToken cancellationToken = default)
+    {
+        VmHardwareSettings settings = await GetSettingsAsync(vmId, cancellationToken).ConfigureAwait(false);
+        return settings with { SnapshotName = snapshot.Name, State = VmState.Off };
     }
 
     /// <inheritdoc />
@@ -294,7 +303,7 @@ public sealed class DemoVmSettingsService : IVmSettingsService
             Version = vm.ConfigurationVersion,
             ConfigurationPath = root,
             DefaultDiskFolder = disks,
-            HostIsLocal = true,
+            Platform = new HostPlatform(26100, 16),
             AvailableSwitches = Switches,
             General = new GeneralSettings(vm.Name, vm.Notes, root),
             AutomaticActions = new AutomaticActionSettings(StartupAction.RestartIfPreviouslyRunning, 0, StopAction.Save),

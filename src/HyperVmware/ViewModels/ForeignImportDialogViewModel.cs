@@ -318,7 +318,7 @@ public sealed class ForeignImportDialogViewModel : OperationDialogViewModelBase
 
         Generation = vm.Generation;
         MemoryMB = vm.MemoryMB + (vm.MemoryMB % 2);
-        Processors = Math.Clamp(vm.Processors, 1, Math.Max(1, defaults.MaxProcessors));
+        Processors = Math.Clamp(vm.Processors, 1, defaults.Platform.MaxProcessorsFor(vm.Generation));
 
         DiskLines.Clear();
         DiskLabels.Clear();

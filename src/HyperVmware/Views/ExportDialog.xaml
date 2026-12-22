@@ -15,8 +15,7 @@
             <Label Content="Export _to this folder on the host:" Target="{Binding ElementName=FolderBox}" Padding="0,0,0,4" />
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="_Browse..." Width="84" Margin="8,0,0,0" Click="OnBrowseClick"
-                        IsEnabled="{Binding CanBrowse}"
-                        ToolTip="Browse is available only for this computer. For a remote host, type the path on the host." />
+                        IsEnabled="{Binding CanBrowse}" />
                 <TextBox x:Name="FolderBox" Text="{Binding DestinationFolder, UpdateSourceTrigger=PropertyChanged}" Padding="2" />
             </DockPanel>
             <CheckBox Content="Put the export in a _subfolder with the name of the virtual machine" IsChecked="{Binding CreateSubfolder}" Margin="0,8,0,0" />

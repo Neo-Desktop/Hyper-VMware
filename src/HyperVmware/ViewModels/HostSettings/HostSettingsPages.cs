@@ -72,7 +72,6 @@ public sealed class HostFolderPageViewModel : HostSettingsPageViewModel
     /// <param name="what">The name of the folder for the messages, for example "folder for virtual hard disks".</param>
     /// <param name="note">The explanation text of the page.</param>
     /// <param name="path">The folder that the host has now.</param>
-    /// <param name="canBrowse">True when the host is this computer, so that Browse can open the local folder dialog.</param>
     /// <param name="contribute">Puts a folder into the settings.</param>
     public HostFolderPageViewModel(
         HostSettingsPageKind kind,
@@ -80,7 +79,6 @@ public sealed class HostFolderPageViewModel : HostSettingsPageViewModel
         string what,
         string note,
         string path,
-        bool canBrowse,
         Func<HostHyperVSettings, string, HostHyperVSettings> contribute)
         : base(kind)
     {
@@ -88,7 +86,6 @@ public sealed class HostFolderPageViewModel : HostSettingsPageViewModel
         _what = what;
         Note = note;
         _path = path;
-        CanBrowse = canBrowse;
         _contribute = contribute;
     }
 
@@ -96,30 +93,26 @@ public sealed class HostFolderPageViewModel : HostSettingsPageViewModel
     /// Makes the page for the default folder of virtual hard disks.
     /// </summary>
     /// <param name="settings">The settings that the host has now.</param>
-    /// <param name="canBrowse">True when the host is this computer.</param>
     /// <returns>The page.</returns>
-    public static HostFolderPageViewModel ForVirtualHardDisks(HostHyperVSettings settings, bool canBrowse) => new(
+    public static HostFolderPageViewModel ForVirtualHardDisks(HostHyperVSettings settings) => new(
         HostSettingsPageKind.VirtualHardDisks,
         "Virtual Hard Disks",
         "folder for virtual hard disks",
         "Specify the default folder for new virtual hard disks. The folder is on the host.",
         settings.VirtualHardDiskPath,
-        canBrowse,
         (s, path) => s with { VirtualHardDiskPath = path.Trim() });
 
     /// <summary>
     /// Makes the page for the default folder of virtual machines.
     /// </summary>
     /// <param name="settings">The settings that the host has now.</param>
-    /// <param name="canBrowse">True when the host is this computer.</param>
     /// <returns>The page.</returns>
-    public static HostFolderPageViewModel ForVirtualMachines(HostHyperVSettings settings, bool canBrowse) => new(
+    public static HostFolderPageViewModel ForVirtualMachines(HostHyperVSettings settings) => new(
         HostSettingsPageKind.VirtualMachines,
         "Virtual Machines",
         "folder for virtual machines",
         "Specify the default folder for the configuration files of new virtual machines. The folder is on the host.",
         settings.VirtualMachinePath,
-        canBrowse,
         (s, path) => s with { VirtualMachinePath = path.Trim() });
 
     /// <inheritdoc />
@@ -133,9 +126,6 @@ public sealed class HostFolderPageViewModel : HostSettingsPageViewModel
 
     /// <summary>The explanation text of the page.</summary>
     public string Note { get; }
-
-    /// <summary>True when the host is this computer, so that Browse can open the local folder dialog.</summary>
-    public bool CanBrowse { get; }
 
     /// <summary>The folder.</summary>
     public string Path

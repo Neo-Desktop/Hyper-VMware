@@ -60,7 +60,7 @@ A VHD Set lets you make host-based backups of a guest cluster. The largest size 
 | Message | Cause | Remedy |
 |---|---|---|
 | "Select a physical disk of the host. Take the disk offline on the host first, ..." | The page has no host disk. | Take a disk offline on the host, then open the dialog again. |
-| "A shared disk must be on a SCSI controller." | The disk is on an IDE controller. | Remove the disk and add it again on a SCSI controller. |
+| "A shared disk must be on a SCSI controller." | The disk is on an IDE controller. | Select a SCSI location in the device node list. The virtual machine must be off. |
 | "A shared disk must use a VHDX or VHD Set file, not a VHD file." | The file has the extension .vhd. | Convert the file to VHDX with Disk Utilities, or make a new .vhds file. |
 | "A VHD Set file (.vhds) must be on a SCSI controller." | A new disk with a .vhds path is on an IDE controller. | Select a SCSI location in the device node list. |
 | The menu item "Physical Hard Disk (pass-through)" is not available. | No host disk is offline, or all offline disks are in use. | Take a disk offline on the host. |
@@ -79,6 +79,8 @@ A VHD Set lets you make host-based backups of a guest cluster. The largest size 
 | `FilelessDrivePageViewModel` | The base class of the drive pages without a file. It is a `DrivePageViewModel`, so the device node logic is shared. |
 | `PhysicalDiskPageViewModel`, `KeyStorageDrivePageViewModel` | The new pages. |
 | `VmSettingsEditor` | New `AddableDevice` values: `LegacyNetworkAdapter`, `PhysicalDisk` and `KeyStorageDrive`. `IsAllowed` now takes the drive type, so the key storage drive gets only IDE locations. |
+| `WmiVmSettingsService.MoveDrives.cs` | Moves drives: it detaches all the moved drives, then attaches them, and puts them back after a failure. `VmSettingsChangePlan.MovedDrives` gives the drives. |
+| `SettingsRules/BootOrderRules` | Makes the boot order after a move. Hyper-V gives an attached drive a new boot entry, so the entry of the old location becomes the new entry at the same position. |
 | `WmiVmSettingsService.Storage.cs` | Reads the host disks and the key storage support. |
 
 The rule tests are in `tests/HyperVmware.SettingsRules.Tests/VirtualDiskRulesTests.cs`. The page, editor and plan tests are in `tests/HyperVmware.Tests/StorageDeviceTests.cs`.

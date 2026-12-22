@@ -19,7 +19,7 @@
                         ToolTip="Read the file and show its hardware." />
                 <Button DockPanel.Dock="Right" Content="_Browse..." Width="64" Margin="8,0,0,0" Click="OnBrowseSourceClick"
                         IsEnabled="{Binding CanBrowse}"
-                        ToolTip="Select a file. Available only for this computer." />
+                        ToolTip="Select a file on the host." />
                 <TextBox x:Name="SourceBox" Text="{Binding SourcePath, UpdateSourceTrigger=PropertyChanged}" Padding="2" />
             </DockPanel>
             <TextBlock Text="Reading the source..." Foreground="{DynamicResource SubtleTextBrush}" Margin="0,6,0,0"

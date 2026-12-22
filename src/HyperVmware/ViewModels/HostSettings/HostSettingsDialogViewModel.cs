@@ -12,7 +12,6 @@ namespace HyperVmware.ViewModels.HostSettings;
 public sealed class HostSettingsDialogViewModel : SettingsDialogViewModelBase<HostHyperVSettings>
 {
     private readonly IHostSettingsService _service;
-    private readonly bool _canBrowse;
     private readonly HostSettingsPageKind _startPage;
     private bool _turnOnLiveMigration;
     private IReadOnlyList<HostSettingsPageViewModel> _pages = Array.Empty<HostSettingsPageViewModel>();
@@ -23,7 +22,6 @@ public sealed class HostSettingsDialogViewModel : SettingsDialogViewModelBase<Ho
     /// Makes the view model. Call <see cref="SettingsDialogViewModelBase{TSettings}.LoadAsync"/> to read the settings.
     /// </summary>
     /// <param name="service">The host settings service of the host.</param>
-    /// <param name="canBrowse">True when the host is this computer, so that Browse can open the local folder dialog.</param>
     /// <param name="startPage">The page to show first.</param>
     /// <param name="turnOnLiveMigration">
     /// True to show live migration on when the settings load, for example when the Migrate dialog opens this dialog.
@@ -31,12 +29,10 @@ public sealed class HostSettingsDialogViewModel : SettingsDialogViewModelBase<Ho
     /// </param>
     public HostSettingsDialogViewModel(
         IHostSettingsService service,
-        bool canBrowse,
         HostSettingsPageKind startPage = HostSettingsPageKind.VirtualHardDisks,
         bool turnOnLiveMigration = false)
     {
         _service = service;
-        _canBrowse = canBrowse;
         _startPage = startPage;
         _turnOnLiveMigration = turnOnLiveMigration;
     }
@@ -128,8 +124,8 @@ public sealed class HostSettingsDialogViewModel : SettingsDialogViewModelBase<Ho
 
         var pages = new List<HostSettingsPageViewModel>
         {
-            HostFolderPageViewModel.ForVirtualHardDisks(shown, _canBrowse),
-            HostFolderPageViewModel.ForVirtualMachines(shown, _canBrowse),
+            HostFolderPageViewModel.ForVirtualHardDisks(shown),
+            HostFolderPageViewModel.ForVirtualMachines(shown),
             HostTogglePageViewModel.ForNumaSpanning(shown),
             new LiveMigrationsPageViewModel(shown),
             new StorageMigrationsPageViewModel(shown),

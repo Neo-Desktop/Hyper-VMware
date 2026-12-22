@@ -58,7 +58,7 @@ public sealed class NamePageViewModel : WizardPageViewModel
 }
 
 /// <summary>
-/// The page "Specify Disk Capacity": the maximum size of the new virtual hard disk.
+/// The page "Select a Disk": a new virtual hard disk with a maximum size, or a virtual hard disk that is already on the host.
 /// </summary>
 public sealed class DiskPageViewModel : WizardPageViewModel
 {
@@ -72,10 +72,39 @@ public sealed class DiskPageViewModel : WizardPageViewModel
     }
 
     /// <inheritdoc />
-    public override string Title => "Specify Disk Capacity";
+    public override string Title => "Select a Disk";
 
     /// <inheritdoc />
-    public override string Description => "How large do you want this disk to be?";
+    public override string Description => "Which virtual hard disk do you want to use?";
+
+    /// <summary>True to make a new virtual hard disk.</summary>
+    public bool CreateNew
+    {
+        get => !UseExisting;
+        set => UseExisting = !value;
+    }
+
+    /// <summary>True to use a virtual hard disk that is already on the host.</summary>
+    public bool UseExisting
+    {
+        get => Draft.UseExistingDisk;
+        set
+        {
+            Draft.UseExistingDisk = value;
+            RefreshAll();
+        }
+    }
+
+    /// <summary>The path of the existing virtual hard disk on the host.</summary>
+    public string ExistingPath
+    {
+        get => Draft.ExistingDiskPath;
+        set
+        {
+            Draft.ExistingDiskPath = value;
+            OnPropertyChanged();
+        }
+    }
 
     /// <summary>The maximum disk size in gigabytes.</summary>
     public int DiskGB
@@ -138,8 +167,8 @@ public sealed class HardwarePageViewModel : WizardPageViewModel
         set => Draft.Processors = value;
     }
 
-    /// <summary>The text with the processor limit of the host.</summary>
-    public string ProcessorLimitText => $"The host has {Draft.MaxProcessors} logical processors.";
+    /// <summary>The text with the processor limit.</summary>
+    public string ProcessorLimitText => $"The maximum is {Draft.MaxProcessors} for this host and generation.";
 
     /// <summary>The network choices: "(Not connected)" and the switches of the host.</summary>
     public IReadOnlyList<string> Networks => new[] { NotConnected }.Concat(Wizard.Switches).ToList();
@@ -182,6 +211,25 @@ public sealed class HardwarePageViewModel : WizardPageViewModel
         get => !IsGeneration2;
         set => IsGeneration2 = !value;
     }
+
+    /// <summary>True to add a virtual TPM (generation 2).</summary>
+    public bool VirtualTpm
+    {
+        get => Draft.HasVirtualTpm;
+        set
+        {
+            Draft.VirtualTpm = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>True when the user can select a virtual TPM.</summary>
+    public bool CanUseTpm => Draft.CanUseTpm;
+
+    /// <summary>The text next to the TPM check box: why the TPM is not available, or what it is for.</summary>
+    public string TpmText => !Draft.TpmSupported
+        ? "This host cannot make a key protector for a TPM."
+        : IsGeneration2 ? "Windows 11 needs a TPM." : "A TPM needs generation 2.";
 
     /// <summary>True when Secure Boot is on (generation 2).</summary>
     public bool SecureBootEnabled

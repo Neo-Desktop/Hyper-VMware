@@ -28,9 +28,10 @@
         <Border DockPanel.Dock="Bottom" Padding="12,10" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                    <Button x:Name="OkButton" Content="OK" Style="{StaticResource DialogButton}" IsDefault="True" Click="OnOkClick" />
-                    <Button Content="Cancel" Style="{StaticResource DialogButton}" IsCancel="True" />
-                    <Button Content="_Apply" Style="{StaticResource DialogButton}" Click="OnApplyClick" />
+                    <Button x:Name="OkButton" Content="OK" Style="{StaticResource DialogButton}" IsDefault="True" Click="OnOkClick" Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="Cancel" Style="{StaticResource DialogButton}" IsCancel="True" Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="Close" Style="{StaticResource DialogButton}" IsCancel="True" Visibility="{Binding IsReadOnly, Converter={StaticResource BoolToVisibility}}" />
+                    <Button Content="_Apply" Style="{StaticResource DialogButton}" Click="OnApplyClick" Visibility="{Binding CanEdit, Converter={StaticResource BoolToVisibility}}" />
                 </StackPanel>
                 <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center" />
             </DockPanel>
@@ -55,6 +56,16 @@
             </DockPanel>
         </Border>
 
+        <!-- Note for the settings of a snapshot. -->
+        <Border DockPanel.Dock="Top" Background="{DynamicResource AccentLightBrush}" BorderBrush="{DynamicResource AccentBrush}" BorderThickness="0,0,0,1"
+                Padding="10,6" Visibility="{Binding IsReadOnly, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE946;" Foreground="{DynamicResource AccentDarkBrush}" Margin="0,0,8,0" />
+                <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource AccentDarkBrush}"
+                           Text="These are the settings that the snapshot keeps. You cannot change them. To use them, go to the snapshot." />
+            </DockPanel>
+        </Border>
+
         <Grid Margin="12,12,12,8" DataContext="{Binding Editor}" IsEnabled="{Binding DataContext.IsBusy, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource InverseBool}}">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="320" />
@@ -66,7 +77,8 @@
             <TabControl x:Name="Tabs" Grid.Column="0" SelectionChanged="OnTabChanged" Padding="6">
                 <TabItem Header="Hardware">
                     <DockPanel>
-                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+                        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0"
+                                    Visibility="{Binding DataContext.CanEdit, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}">
                             <Button x:Name="AddButton" Content="A_dd..." Style="{StaticResource DialogButton}" Margin="0" Click="OnAddClick">
                                 <Button.ContextMenu>
                                     <ContextMenu x:Name="AddMenu">
@@ -110,7 +122,7 @@
                         <TextBlock Text="{Binding Error}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" />
                     </Border>
                     <TextBlock Text="Power off the virtual machine to change these settings." Foreground="{DynamicResource SubtleTextBrush}" FontStyle="Italic" Margin="0,6,0,0"
-                               Visibility="{Binding IsLocked, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
+                               Visibility="{Binding NeedsPowerOff, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
                 </StackPanel>
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,6,0">
                     <ContentControl Content="{Binding}" IsEnabled="{Binding IsEditable, FallbackValue=False}" Focusable="False" />

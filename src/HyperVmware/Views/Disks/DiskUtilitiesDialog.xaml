@@ -48,8 +48,8 @@
                     <TextBox x:Name="OpenBox" Text="{Binding OpenPath, UpdateSourceTrigger=PropertyChanged}" Padding="2" />
                     <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                         <Button Content="O_pen" Padding="10,2" Margin="0,0,6,0" Command="{Binding OpenCommand}" />
-                        <Button Content="_Browse..." Padding="10,2" Margin="0,0,6,0" Click="OnBrowseOpenClick" IsEnabled="{Binding CanBrowse}"
-                                ToolTip="Select a disk file. Available only for this computer." />
+                        <Button Content="_Browse..." Padding="10,2" Margin="0,0,6,0" Click="OnBrowseOpenClick"
+                                ToolTip="Select a disk file." />
                         <Button Content="_New Disk..." Padding="10,2" Click="OnNewDiskClick" />
                     </StackPanel>
                 </StackPanel>
@@ -228,8 +228,7 @@
                                        Text="Connects a differencing disk to its parent again, after the parent moved or got a different name." />
                             <DockPanel>
                                 <Label Content="Parent d_isk:" Target="{Binding ElementName=ParentBox}" Padding="0" Width="110" VerticalAlignment="Center" />
-                                <Button DockPanel.Dock="Right" Content="Bro_wse..." Padding="10,2" Margin="8,0,0,0" Click="OnBrowseParentClick"
-                                        IsEnabled="{Binding CanBrowse}" />
+                                <Button DockPanel.Dock="Right" Content="Bro_wse..." Padding="10,2" Margin="8,0,0,0" Click="OnBrowseParentClick" />
                                 <TextBox x:Name="ParentBox" Text="{Binding NewParentPath, UpdateSourceTrigger=PropertyChanged}" />
                             </DockPanel>
                             <CheckBox Content="Accept a parent with a different identifier (can damage the data)" Margin="110,6,0,0"

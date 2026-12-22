@@ -45,6 +45,24 @@ You can also remove this computer from the library. To add it again, connect to 
 - The search box searches all the hosts. The text under the box gives the total for all the hosts.
 - When a host is not connected, its folders stay in the tree without virtual machines.
 
+## 3.2 Browse the files of a remote host
+
+The Browse buttons show the files of the Hyper-V host. For this computer, the Windows file dialog opens. For a remote host, a dialog of the application opens, with the name of the host in its title.
+
+- To open a folder, double-click it, or type its path in the address box and push Enter.
+- To see the drives, click the up arrow until the address box is empty.
+- To use a network share, type its path in the address box, for example `\\server\iso`.
+
+The dialog reads the host through WMI (`Win32_LogicalDisk`, `Win32_Directory` and `CIM_DataFile`) with the credentials of the connection, so it does not need a file share. It reads one folder at a time. Each query selects by drive and path, so that WMI does not read the whole drive. A network share is different: this computer reads it with your Windows account. The host can have different access rights to the share.
+
+Your account must be an administrator of the host to see all the folders. The dialog does not show protected operating system files.
+
+| Class | Function |
+|---|---|
+| `IHostFileBrowser` | Lists one folder. `WmiHostFileBrowser` reads the host. `DemoHostFileBrowser` gives sample files. |
+| `HostFileDialogViewModel` | The navigation and the checks of the dialog, without WPF. |
+| `HostFilePicker` | Opens the Windows dialog or the remote dialog. A window calls `ForHost` one time, and all its Browse buttons then use the correct host. |
+
 ## 4. Saved data
 
 | Data | Location | Contents |

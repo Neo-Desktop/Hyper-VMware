@@ -68,6 +68,21 @@ The guest then shows the battery state of the host, for example on a laptop. The
 - Hyper-V ignores the bandwidth weight when the switch uses the absolute bandwidth mode. Make the switch again in the Virtual Network Editor to change its mode.
 - The WMI property names of device naming and protected network are not in the Microsoft class documentation. An older host that does not have them keeps its values, and the dialog does not show an error.
 
+### 2.1 Processor and memory limits
+
+The dialog and the New Virtual Machine wizard read the Windows version of the host and use its limits:
+
+| Host | Generation 2 processors | Generation 2 memory |
+|---|---|---|
+| Windows Server 2025, Windows 11 version 24H2, or later | 2,048 | 240 TB |
+| Windows Server 2022, Windows 11 before version 24H2 | 1,024 | 240 TB |
+| Windows Server 2019, Windows Server 2016 | 240 | 12 TB |
+
+The limits of generation 1 are 64 processors and 1 TB on each host. The values are from the Microsoft page [Hyper-V maximum scale limits](https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/maximum-scale-limits), which gives them for Windows Server. When the host does not give its version, the dialog uses the newest limits, and Hyper-V refuses a value that is too large.
+
+- Hyper-V does not start a virtual machine with more virtual processors than the host has logical processors. The wizard does not accept such a value.
+- The configuration version of the virtual machine can have a lower limit. For more than 1,024 processors, the guest and the virtual NUMA topology must also support the number.
+
 ## 3. Troubleshooting
 
 | Message | Cause | Remedy |

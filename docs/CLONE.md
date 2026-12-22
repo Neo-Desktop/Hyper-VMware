@@ -11,7 +11,7 @@ This document gives the procedure to clone a virtual machine, the two clone type
 
 Both clone types give the clone a new unique ID. Each network adapter with a static MAC address gets a dynamic MAC address. The clone starts from off: the clone does not get the saved memory of the source or of a snapshot.
 
-All paths are paths on the Hyper-V host. For a remote host, type the path on the host. The Browse button is available only when the host is this computer.
+All paths are paths on the Hyper-V host. For a remote host, Browse shows the folders of the host. See [REMOTE-HOSTS.md](REMOTE-HOSTS.md#32-browse-the-files-of-a-remote-host).
 
 ## 2. Clone a virtual machine
 
