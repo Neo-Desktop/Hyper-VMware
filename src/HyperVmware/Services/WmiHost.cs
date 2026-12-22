@@ -18,7 +18,7 @@ internal static class WmiHost
     /// <summary>The JobState value of a job that completed without errors.</summary>
     private const ushort JobCompleted = 7;
 
-    /// <summary>The longest time to wait for a job.</summary>
+    /// <summary>The longest time to wait for a job when the caller gives no time.</summary>
     private static readonly TimeSpan JobTimeout = TimeSpan.FromMinutes(2);
 
     /// <summary>The time between two reads of the job state.</summary>
@@ -108,6 +108,7 @@ internal static class WmiHost
     /// <param name="method">The method name.</param>
     /// <param name="setParameters">Sets the input parameters.</param>
     /// <param name="action">A short text for error messages, for example "Insert the disc".</param>
+    /// <param name="timeout">The longest time to wait for the job. Null uses two minutes.</param>
     /// <returns>The output parameters of the method.</returns>
     /// <exception cref="HyperVServiceException">The method or its job failed.</exception>
     public static ManagementBaseObject InvokeAndWait(
@@ -115,7 +116,8 @@ internal static class WmiHost
         ManagementObject target,
         string method,
         Action<ManagementBaseObject> setParameters,
-        string action)
+        string action,
+        TimeSpan? timeout = null)
     {
         using ManagementBaseObject input = target.GetMethodParameters(method);
         setParameters(input);
@@ -124,7 +126,7 @@ internal static class WmiHost
         uint result = Convert.ToUInt32(output["ReturnValue"]);
         if (result == JobStarted)
         {
-            WaitForJob(scope, (string)output["Job"], action);
+            WaitForJob(scope, (string)output["Job"], action, timeout ?? JobTimeout);
         }
         else if (result != 0)
         {
@@ -178,10 +180,11 @@ internal static class WmiHost
     /// <param name="scope">The connected WMI scope.</param>
     /// <param name="jobPath">The path of the Msvm_ConcreteJob.</param>
     /// <param name="action">A short text for error messages.</param>
+    /// <param name="timeout">The longest time to wait.</param>
     /// <exception cref="HyperVServiceException">The job failed or did not complete in time.</exception>
-    private static void WaitForJob(ManagementScope scope, string jobPath, string action)
+    private static void WaitForJob(ManagementScope scope, string jobPath, string action, TimeSpan timeout)
     {
-        DateTime deadline = DateTime.UtcNow + JobTimeout;
+        DateTime deadline = DateTime.UtcNow + timeout;
         while (true)
         {
             using var job = new ManagementObject(scope, new ManagementPath(jobPath), null);
@@ -200,7 +203,7 @@ internal static class WmiHost
 
             if (DateTime.UtcNow > deadline)
             {
-                throw new HyperVServiceException($"{action} did not complete in {JobTimeout.TotalMinutes:0} minutes.");
+                throw new HyperVServiceException($"{action} did not complete in {timeout.TotalMinutes:0} minutes.");
             }
 
             Thread.Sleep(JobPollInterval);

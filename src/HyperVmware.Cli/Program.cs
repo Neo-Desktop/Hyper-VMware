@@ -1,8 +1,12 @@
 using System.Runtime.Versioning;
 using HyperVmware.Cli.Core;
+using HyperVmware.Cli.Guest;
+using HyperVmware.Cli.Wmi;
 using HyperVmware.Services;
+using HyperVmware.Services.Manage;
 using HyperVmware.Services.Power;
 using HyperVmware.Services.Snapshots;
+using HyperVmware.Usb;
 
 namespace HyperVmware.Cli;
 
@@ -37,5 +41,13 @@ public static class Program
     /// <param name="connection">The host and the credentials.</param>
     /// <returns>The services. They connect when they do their first operation.</returns>
     private static ICliServices CreateServices(HostConnection connection) =>
-        new CliServices(new WmiHyperVService(connection), new WmiVmPowerService(connection), new WmiSnapshotService(connection));
+        new CliServices(
+            new WmiHyperVService(connection),
+            new WmiVmPowerService(connection),
+            new WmiSnapshotService(connection),
+            new WmiVmCloneService(connection),
+            new WmiVmManageService(connection),
+            new WmiGuestFileCopyService(connection),
+            new WmiGuestInfoService(connection),
+            new PowerShellDirectSessionService(connection, new ProcessRunner()));
 }

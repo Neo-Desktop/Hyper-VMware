@@ -18,7 +18,8 @@ public enum GuestPathStyle
 /// <param name="SourcePath">The full path of the file on the host.</param>
 /// <param name="GuestPath">The full path of the file in the guest.</param>
 /// <param name="Size">The file size in bytes.</param>
-public sealed record FileCopyItem(string SourcePath, string GuestPath, long Size);
+/// <param name="Overwrite">True to replace an existing guest file. False makes the copy fail when the guest file exists.</param>
+public sealed record FileCopyItem(string SourcePath, string GuestPath, long Size, bool Overwrite = false);
 
 /// <summary>
 /// Changes a list of dropped files and folders into a list of single files to copy to the guest.

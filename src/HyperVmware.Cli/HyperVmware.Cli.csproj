@@ -37,6 +37,19 @@
     <Compile Include="$(AppSource)Services\Power\VmPowerServiceBase.cs" LinkBase="App\Services\Power" />
     <Compile Include="$(AppSource)Services\Snapshots\ISnapshotService.cs" LinkBase="App\Services\Snapshots" />
     <Compile Include="$(AppSource)Services\Snapshots\SnapshotServiceBase.cs" LinkBase="App\Services\Snapshots" />
+    <Compile Include="$(AppSource)Models\VmCloneOptions.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Manage\VmDeleteResult.cs" LinkBase="App\Manage" />
+    <Compile Include="$(AppSource)Manage\VmManageRules.cs" LinkBase="App\Manage" />
+    <Compile Include="$(AppSource)Performance\GuestAddressFormat.cs" LinkBase="App\Performance" />
+    <Compile Include="$(AppSource)Services\HostPaths.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\HostOperationServiceBase.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\IVmCloneService.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\VmCloneServiceBase.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\IGuestFileCopyService.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\GuestFileCopyServiceBase.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\VmIds.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\Manage\IVmManageService.cs" LinkBase="App\Services\Manage" />
+    <Compile Include="$(AppSource)Services\Manage\VmManageServiceBase.cs" LinkBase="App\Services\Manage" />
   </ItemGroup>
 
   <ItemGroup>
@@ -47,10 +60,22 @@
     <Compile Include="$(AppSource)Services\Power\WmiVmPowerService.cs" LinkBase="App\Services\Power" />
     <Compile Include="$(AppSource)Services\Snapshots\WmiSnapshotService.cs" LinkBase="App\Services\Snapshots" />
     <Compile Include="$(AppSource)Services\Snapshots\SnapshotWmiText.cs" LinkBase="App\Services\Snapshots" />
-    <Compile Include="$(AppSource)Services\Wmi\WmiConnector.cs" LinkBase="App\Services\Wmi" />
-    <Compile Include="$(AppSource)Services\Wmi\WmiMethodRunner.cs" LinkBase="App\Services\Wmi" />
-    <Compile Include="$(AppSource)Services\Wmi\WmiText.cs" LinkBase="App\Services\Wmi" />
-    <Compile Include="$(AppSource)Services\Wmi\WmiThumbnails.cs" LinkBase="App\Services\Wmi" />
+    <Compile Include="$(AppSource)Services\ScaledProgress.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\IVmTransferService.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\VmTransferServiceBase.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\WmiVmTransferService.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\WmiVmCloneService.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\WmiVmContext.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\WmiGuestFileCopyService.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Manage\VmDiskCleanupPlan.cs" LinkBase="App\Manage" />
+    <Compile Include="$(AppSource)Services\Manage\WmiVmManageService.cs" LinkBase="App\Services\Manage" />
+    <Compile Include="$(AppSource)Services\Wmi\*.cs" LinkBase="App\Services\Wmi" />
+    <Compile Include="$(AppSource)Usb\GuestAddressSource.cs" LinkBase="App\Usb" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\HyperVmware.Sharing\HyperVmware.Sharing.csproj" />
+    <ProjectReference Include="..\HyperVmware.Usb\HyperVmware.Usb.csproj" />
   </ItemGroup>
 
   <ItemGroup>
