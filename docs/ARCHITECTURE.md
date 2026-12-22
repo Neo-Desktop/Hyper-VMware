@@ -255,6 +255,8 @@ Snapshots use a separate service, `ISnapshotService`, with a WMI and a demo impl
 
 AutoProtect adds `AutoProtectRules` (pure rules), `AutoProtectScheduler` (a one-minute timer in `App.AutoProtect`) and `AutoProtectSettingsService`, a decorator of `IVmSettingsService` that keeps the AutoProtect settings on this computer. `AutoProtectStore` and `VmDisplaySettingsStore` derive from `VmJsonFileStore<T>`, which keeps one JSON file for each virtual machine.
 
+`PowerOffMonitor` reverts a virtual machine or takes a snapshot when it powers off. It gets the power states from `MainViewModel.Refreshed`. A revert discards data, so the monitor never turns off a virtual machine and asks the user when it did not see the power off.
+
 Resource metering uses the same service shape: `IVmMeteringService`, `VmMeteringServiceBase`, `WmiVmMeteringService` and `DemoVmMeteringService`. `MeteringReportBuilder` joins the rows of four host-wide queries without WMI types. For the design, see [RESOURCE-METERING-DETAILS.md](RESOURCE-METERING-DETAILS.md).
 
 ## 16. Multiple hosts

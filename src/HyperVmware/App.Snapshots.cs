@@ -8,8 +8,8 @@ namespace HyperVmware;
 /// </summary>
 public partial class App
 {
-    private static readonly Lazy<DemoSnapshotService> DemoSnapshots = new(() => new DemoSnapshotService());
-    private static readonly HostServiceCache<ISnapshotService> SnapshotServices = new(c => new WmiSnapshotService(c));
+    private static readonly Lazy<DemoSnapshotService> DemoSnapshots = new(() => WatchReplacedState(new DemoSnapshotService()));
+    private static readonly HostServiceCache<ISnapshotService> SnapshotServices = new(c => WatchReplacedState(new WmiSnapshotService(c)));
 
     /// <summary>
     /// Gets the checkpoint service for a host. With --demo on the command line, the service is one shared

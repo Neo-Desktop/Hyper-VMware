@@ -159,6 +159,7 @@ public partial class App : Application
         _timeline.Mark("Main window made");
         StartBackgroundMode(window, viewModel);
         StartAutoProtect(autoProtect, viewModel);
+        StartPowerOffMonitor(demo, window, viewModel);
         ListenForSecondInstance(window);
         window.ContentRendered += (_, _) => OnFirstFrame(window, viewModel, demo, options.StartupTrace);
         window.Show();

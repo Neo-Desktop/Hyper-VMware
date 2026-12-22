@@ -2,6 +2,7 @@ using System.Management;
 using System.Runtime.Versioning;
 using HyperVmware.Models;
 using HyperVmware.Models.Snapshots;
+using HyperVmware.Services.Settings;
 using HyperVmware.Services.Wmi;
 
 namespace HyperVmware.Services.Snapshots;
@@ -72,6 +73,25 @@ public sealed class WmiSnapshotService : SnapshotServiceBase
 
     /// <inheritdoc />
     protected override Task ApplyCoreAsync(string vmId, string snapshotId, CancellationToken cancellationToken) =>
+        ApplyAsync(vmId, snapshotId, onlyWhenOff: false, cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Hyper-V refuses ApplySnapshot for a virtual machine that is on. Thus, a start between the state check and the call
+    /// gives an error and does not lose data.
+    /// </remarks>
+    protected override Task ApplyWhenOffCoreAsync(string vmId, string snapshotId, CancellationToken cancellationToken) =>
+        ApplyAsync(vmId, snapshotId, onlyWhenOff: true, cancellationToken);
+
+    /// <summary>
+    /// Goes to a checkpoint.
+    /// </summary>
+    /// <param name="vmId">The virtual machine GUID.</param>
+    /// <param name="snapshotId">The checkpoint GUID.</param>
+    /// <param name="onlyWhenOff">True to give an error when the virtual machine is not off. False to turn it off first.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    /// <returns>A task that completes when the operation is done.</returns>
+    private Task ApplyAsync(string vmId, string snapshotId, bool onlyWhenOff, CancellationToken cancellationToken) =>
         Task.Run(() =>
         {
             ManagementScope scope = Scope();
@@ -81,6 +101,11 @@ public sealed class WmiSnapshotService : SnapshotServiceBase
             // Hyper-V applies a checkpoint only when the virtual machine is off or saved.
             // VMware also discards the running state when it reverts, so turn the machine off first.
             var state = (VmState)Convert.ToUInt16(system["EnabledState"] ?? 0);
+            if (onlyWhenOff && state != VmState.Off)
+            {
+                throw NotOffError();
+            }
+
             if (state is not (VmState.Off or VmState.Saved))
             {
                 WmiMethodRunner.Invoke(
@@ -157,7 +182,8 @@ public sealed class WmiSnapshotService : SnapshotServiceBase
         string? currentId = null;
         bool found = false;
 
-        string wql = "SELECT InstanceID, ElementName, Notes, CreationTime, Parent, VirtualSystemType "
+        // IsAutomaticSnapshot is not on hosts before Windows 10 version 1709. A query that names it fails there, so get all the properties.
+        string wql = "SELECT * "
             + $"FROM Msvm_VirtualSystemSettingData WHERE VirtualSystemIdentifier = '{vmId}'";
 
         foreach (ManagementObject item in WmiSession.Query(scope, wql))
@@ -187,7 +213,8 @@ public sealed class WmiSnapshotService : SnapshotServiceBase
                     item["ElementName"] as string ?? id,
                     item["Notes"] is string[] lines ? string.Join(Environment.NewLine, lines) : string.Empty,
                     ToLocalTime(item["CreationTime"] as string),
-                    type == StandardSnapshotType ? SnapshotKind.Standard : SnapshotKind.Recovery));
+                    type == StandardSnapshotType ? SnapshotKind.Standard : SnapshotKind.Recovery,
+                    WmiObjects.ReadBool(item, "IsAutomaticSnapshot")));
             }
         }
 

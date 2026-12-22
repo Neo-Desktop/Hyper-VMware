@@ -14,6 +14,7 @@ on:
       - src/HyperVmware/Services/HostConnection.cs
       - src/HyperVmware/Services/VmFilePath.cs
       - src/HyperVmware/Services/VmJsonFileStore.cs
+      - src/HyperVmware/Services/IVmStore.cs
       - src/HyperVmware/Services/AtomicFile.cs
       - src/HyperVmware/Services/GuestKeyboardText.cs
       - src/HyperVmware/Services/GuestKeyCombo.cs

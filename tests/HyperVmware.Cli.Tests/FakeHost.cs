@@ -233,6 +233,9 @@ internal sealed class FakeHost : ICliServices
             return Task.CompletedTask;
         }
 
+        protected override Task ApplyWhenOffCoreAsync(string vmId, string snapshotId, CancellationToken cancellationToken) =>
+            ApplyCoreAsync(vmId, snapshotId, cancellationToken);
+
         protected override Task DeleteCoreAsync(string vmId, string snapshotId, bool includeChildren, CancellationToken cancellationToken)
         {
             host.Log.Add($"Delete {vmId} {snapshotId} {includeChildren}");

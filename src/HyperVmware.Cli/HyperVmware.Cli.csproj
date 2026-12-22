@@ -58,6 +58,7 @@
     <Compile Include="$(AppSource)Services\WmiHost.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Services\WmiSession.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Services\Power\WmiVmPowerService.cs" LinkBase="App\Services\Power" />
+    <Compile Include="$(AppSource)Services\Settings\WmiObjects.cs" LinkBase="App\Services\Settings" />
     <Compile Include="$(AppSource)Services\Snapshots\WmiSnapshotService.cs" LinkBase="App\Services\Snapshots" />
     <Compile Include="$(AppSource)Services\Snapshots\SnapshotWmiText.cs" LinkBase="App\Services\Snapshots" />
     <Compile Include="$(AppSource)Services\ScaledProgress.cs" LinkBase="App\Services" />

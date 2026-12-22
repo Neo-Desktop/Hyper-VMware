@@ -90,7 +90,7 @@ The dialog also sets the stop action, the cache types and the memory-mapped I/O 
 |---|---|---|
 | General | Name, notes and smart paging file location. It also shows the firmware type, the configuration version, the configuration folder and the ID. | Name and notes. |
 | Start/Stop | Action when the host starts, start delay, and action when the host shuts down. | Yes. |
-| Snapshots | Snapshot (checkpoint) type, automatic snapshots and the snapshot folder. | Type and automatic snapshots. |
+| Snapshots | Snapshot (checkpoint) type, automatic snapshots, the snapshot folder and the action at power off. This computer keeps the action, not the host. See [SNAPSHOTS.md](SNAPSHOTS.md#211-revert-or-take-a-snapshot-at-power-off). | Type, automatic snapshots and the action at power off. |
 | AutoProtect | On or off, the interval (half-hourly, hourly or daily) and the maximum number of AutoProtect snapshots (1 to 49). This computer keeps these settings, not the host. See [SNAPSHOTS.md](SNAPSHOTS.md#210-use-autoprotect). | Yes. |
 | Integration Services | Operating system shutdown, time synchronization, data exchange, heartbeat, backup and guest services. | Yes. |
 | Firmware | Boot order. Secure boot and its template (generation 2). Num Lock (generation 1). | No. |
