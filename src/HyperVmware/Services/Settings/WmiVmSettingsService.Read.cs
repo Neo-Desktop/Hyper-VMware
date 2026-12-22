@@ -2,8 +2,11 @@ using System.Management;
 using System.Runtime.Versioning;
 using HyperVmware.Conversion.Floppy;
 using HyperVmware.Conversion.Import;
+using HyperVmware.EasyInstall.Provisioning;
 using HyperVmware.Models;
 using HyperVmware.Models.Settings;
+using HyperVmware.Services.Snapshots;
+using HyperVmware.Services.Wmi;
 using static HyperVmware.Services.Settings.WmiObjects;
 
 namespace HyperVmware.Services.Settings;
@@ -35,6 +38,7 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
     private readonly string _hostName;
     private readonly bool _hostIsLocal;
     private readonly VirtualFloppyDisk _floppyDisks;
+    private HostPlatform _platform = HostPlatform.Unknown;
 
     /// <summary>
     /// Makes the service. It uses the WMI connection of a <see cref="WmiHyperVService"/>.
@@ -52,7 +56,29 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
     }
 
     /// <inheritdoc />
-    public Task<VmHardwareSettings> GetSettingsAsync(string vmId, CancellationToken cancellationToken = default)
+    public Task<VmHardwareSettings> GetSettingsAsync(string vmId, CancellationToken cancellationToken = default) =>
+        ReadAsync(vmId, GetSystemSettings, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<VmHardwareSettings> GetSnapshotSettingsAsync(
+        string vmId, VmSnapshotInfo snapshot, CancellationToken cancellationToken = default)
+    {
+        VmHardwareSettings settings = await ReadAsync(vmId, (scope, id) => GetSnapshot(scope, id, snapshot.Id), cancellationToken).ConfigureAwait(false);
+
+        // A checkpoint does not run. The state of the virtual machine has no effect on its settings.
+        return settings with { SnapshotName = snapshot.Name, State = VmState.Off };
+    }
+
+    /// <summary>
+    /// Reads the settings on a worker thread and gives WMI errors a clear text.
+    /// </summary>
+    /// <param name="vmId">The virtual machine GUID.</param>
+    /// <param name="find">Gets the Msvm_VirtualSystemSettingData to read, from the scope and the virtual machine GUID.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    /// <returns>The settings.</returns>
+    /// <exception cref="HyperVServiceException">The read failed.</exception>
+    private Task<VmHardwareSettings> ReadAsync(
+        string vmId, Func<ManagementScope, string, ManagementObject> find, CancellationToken cancellationToken)
     {
         return Task.Run(() =>
         {
@@ -60,7 +86,8 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
             string id = RequireGuid(vmId);
             try
             {
-                return ReadSettings(scope, id, cancellationToken);
+                using ManagementObject vssd = find(scope, id);
+                return ReadSettings(scope, id, vssd, cancellationToken);
             }
             catch (Exception ex) when (ex is ManagementException or System.Runtime.InteropServices.COMException)
             {
@@ -101,17 +128,36 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
             "the settings of the virtual machine");
 
     /// <summary>
+    /// Gets the system settings of a checkpoint.
+    /// </summary>
+    /// <param name="scope">The connected WMI scope.</param>
+    /// <param name="vmId">The virtual machine GUID.</param>
+    /// <param name="instanceId">The InstanceID of the checkpoint, "Microsoft:" and a GUID.</param>
+    /// <returns>The Msvm_VirtualSystemSettingData object.</returns>
+    /// <exception cref="HyperVServiceException">The InstanceID is not correct, or the checkpoint does not exist.</exception>
+    private static ManagementObject GetSnapshot(ManagementScope scope, string vmId, string instanceId)
+    {
+        // The GUID check makes the text safe in a WQL query.
+        string id = SnapshotWmiText.FromInstanceId(instanceId)
+            ?? throw new HyperVServiceException($"\"{instanceId}\" is not a snapshot identifier.");
+        return Single(
+            scope,
+            $"SELECT * FROM Msvm_VirtualSystemSettingData WHERE InstanceID = '{SnapshotWmiText.ToInstanceId(id)}' AND VirtualSystemIdentifier = '{vmId}'",
+            "the snapshot");
+    }
+
+    /// <summary>
     /// Reads all the settings. The method reads the device settings with one association query,
     /// so that the number of calls to the host stays small also for a remote host.
     /// </summary>
     /// <param name="scope">The connected WMI scope.</param>
     /// <param name="id">The virtual machine GUID.</param>
+    /// <param name="vssd">The Msvm_VirtualSystemSettingData to read: the current settings or a checkpoint.</param>
     /// <param name="cancellationToken">Token to stop the operation.</param>
     /// <returns>The settings.</returns>
-    private VmHardwareSettings ReadSettings(ManagementScope scope, string id, CancellationToken cancellationToken)
+    private VmHardwareSettings ReadSettings(ManagementScope scope, string id, ManagementObject vssd, CancellationToken cancellationToken)
     {
         using ManagementObject system = Single(scope, $"SELECT * FROM Msvm_ComputerSystem WHERE Name = '{id}'", "the virtual machine");
-        using ManagementObject vssd = GetSystemSettings(scope, id);
 
         var state = (VmState)Convert.ToUInt16(system["EnabledState"]);
         int generation = ReadString(vssd, "VirtualSystemSubType").EndsWith(":1", StringComparison.Ordinal) ? 1 : 2;
@@ -159,6 +205,7 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
                 ConfigurationPath = ReadString(vssd, "ConfigurationDataRoot"),
                 DefaultDiskFolder = defaults is null ? string.Empty : ReadString(defaults, "DefaultVirtualHardDiskPath"),
                 HostIsLocal = _hostIsLocal,
+                Platform = ReadPlatform(scope),
                 AvailableSwitches = switches.Values.OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList(),
                 General = new GeneralSettings(
                     ReadString(vssd, "ElementName"),
@@ -207,6 +254,21 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
         {
             parts.Dispose();
         }
+    }
+
+    /// <summary>
+    /// Gives the Windows version and the processors of the host. They do not change, so the service reads them one time.
+    /// </summary>
+    /// <param name="scope">The connected WMI scope.</param>
+    /// <returns>The values, or <see cref="HostPlatform.Unknown"/> when the host does not give them.</returns>
+    private HostPlatform ReadPlatform(ManagementScope scope)
+    {
+        if (_platform == HostPlatform.Unknown)
+        {
+            _platform = WmiHostPlatform.Read(scope);
+        }
+
+        return _platform;
     }
 
     /// <summary>

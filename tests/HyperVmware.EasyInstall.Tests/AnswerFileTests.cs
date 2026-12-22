@@ -41,6 +41,28 @@ public class AnswerFileTests
     }
 
     /// <summary>
+    /// Checks that the answer file skips only the Windows 11 hardware checks that the virtual machine does not pass.
+    /// </summary>
+    /// <param name="tpm">True when the virtual machine has a TPM.</param>
+    /// <param name="secureBoot">True when Secure Boot is on.</param>
+    /// <param name="memoryMB">The memory in megabytes.</param>
+    /// <param name="expected">The registry values that the answer file writes, with a space between them.</param>
+    [Theory]
+    [InlineData(true, true, 4096, "")]
+    [InlineData(false, true, 4096, "BypassTPMCheck")]
+    [InlineData(true, false, 2048, "BypassSecureBootCheck BypassRAMCheck")]
+    public void WindowsBypassOnlyWhereNecessary(bool tpm, bool secureBoot, int memoryMB, string expected)
+    {
+        EasyInstallSettings settings = TestData.Settings(user: "Ada") with { Edition = GuestOsCatalog.Windows11.Editions[0] };
+        var context = new AnswerContext(GuestOsCatalog.Windows11, settings, 2) { HasTpm = tpm, HasSecureBoot = secureBoot, MemoryMB = memoryMB };
+        AnswerMedia media = AnswerFileGenerator.For(GuestOsFamily.Windows)!.Generate(context);
+        string xml = System.Text.Encoding.UTF8.GetString(media.Files[0].Content);
+
+        string[] all = { "BypassTPMCheck", "BypassSecureBootCheck", "BypassRAMCheck" };
+        Assert.Equal(expected, string.Join(' ', all.Where(v => xml.Contains(v, StringComparison.Ordinal))));
+    }
+
+    /// <summary>
     /// Checks the BIOS layout and the generic key when the edition has no index.
     /// </summary>
     [Fact]

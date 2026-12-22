@@ -39,7 +39,7 @@
                            Text="The path must be a path on the Hyper-V host, for example D:\ISO\ubuntu.iso." />
 
                 <RadioButton Content="I will install the operating system _later." IsChecked="{Binding IsLater}" GroupName="Source" Margin="0,14,0,0" />
-                <TextBlock Margin="20,2,0,0" Style="{StaticResource Hint}" Text="The virtual machine gets an empty disk and an empty DVD drive." />
+                <TextBlock Margin="20,2,0,0" Style="{StaticResource Hint}" Text="The virtual machine gets an empty DVD drive. Select this also to use an existing virtual hard disk." />
 
                 <TextBlock Text="Guest operating system:" FontWeight="SemiBold" Margin="0,16,0,6" />
                 <ComboBox ItemsSource="{Binding Profiles}" SelectedItem="{Binding SelectedProfile}" Width="380" HorizontalAlignment="Left" />
@@ -103,15 +103,26 @@
             </StackPanel>
         </DataTemplate>
 
-        <!-- Page 4: Specify Disk Capacity. -->
+        <!-- Page 4: Select a Disk. -->
         <DataTemplate DataType="{x:Type nv:DiskPageViewModel}">
             <StackPanel>
-                <TextBlock TextWrapping="Wrap" Text="The virtual hard disk is a VHDX file on the host. It starts small and grows as the guest adds data, up to the maximum size." />
-                <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                    <TextBlock Text="Maximum disk _size (GB):" VerticalAlignment="Center" Width="160" />
-                    <TextBox Style="{StaticResource Field}" Width="90" Text="{Binding DiskGB, UpdateSourceTrigger=PropertyChanged}" />
+                <RadioButton Content="_Create a new virtual hard disk" IsChecked="{Binding CreateNew}" GroupName="Disk" />
+                <StackPanel Margin="20,2,0,0" IsEnabled="{Binding CreateNew}">
+                    <TextBlock Style="{StaticResource Hint}" Text="The disk is a VHDX file on the host. It starts small and grows as the guest adds data, up to the maximum size." />
+                    <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                        <TextBlock Text="Maximum disk size (GB):" VerticalAlignment="Center" Width="160" />
+                        <TextBox Style="{StaticResource Field}" Width="90" Text="{Binding DiskGB, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <TextBlock Style="{StaticResource Hint}" Text="{Binding RecommendedText}" />
                 </StackPanel>
-                <TextBlock Style="{StaticResource Hint}" Margin="0,8,0,0" Text="{Binding RecommendedText}" />
+                <RadioButton Content="Use an e_xisting virtual hard disk" IsChecked="{Binding UseExisting}" GroupName="Disk" Margin="0,18,0,0" />
+                <StackPanel Margin="20,6,0,0" IsEnabled="{Binding UseExisting}">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="B_rowse..." Width="84" Margin="8,0,0,0" Click="OnBrowseDiskClick" />
+                        <TextBox Style="{StaticResource Field}" Text="{Binding ExistingPath, UpdateSourceTrigger=PropertyChanged}" />
+                    </DockPanel>
+                    <TextBlock Style="{StaticResource Hint}" Text="The file stays in its folder. If the disk has an operating system, select the generation that it was installed with on the next page." />
+                </StackPanel>
             </StackPanel>
         </DataTemplate>
 
@@ -123,6 +134,7 @@
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -155,11 +167,17 @@
                 </StackPanel>
                 <TextBlock Grid.Row="4" Text="Secure Boot:" VerticalAlignment="Center" />
                 <CheckBox Grid.Row="4" Grid.Column="1" Margin="0,4" Content="On" IsChecked="{Binding SecureBootEnabled}" IsEnabled="{Binding IsGeneration2}" />
-                <TextBlock Grid.Row="5" Text="Compatibility:" VerticalAlignment="Center" />
-                <CheckBox Grid.Row="5" Grid.Column="1" Margin="0,4" Content="Limit processor functions for an older operating system"
+                <TextBlock Grid.Row="5" Text="Virtual TPM:" VerticalAlignment="Center" />
+                <StackPanel Grid.Row="5" Grid.Column="1" Orientation="Horizontal" Margin="0,4">
+                    <CheckBox Content="On" VerticalAlignment="Center" IsChecked="{Binding VirtualTpm}" IsEnabled="{Binding CanUseTpm}"
+                              ToolTip="The TPM uses a local key protector. To move the virtual machine to a different host, copy the certificates of the key protector too." />
+                    <TextBlock Style="{StaticResource Hint}" Margin="14,0,0,0" VerticalAlignment="Center" Text="{Binding TpmText}" />
+                </StackPanel>
+                <TextBlock Grid.Row="6" Text="Compatibility:" VerticalAlignment="Center" />
+                <CheckBox Grid.Row="6" Grid.Column="1" Margin="0,4" Content="Limit processor functions for an older operating system"
                           IsChecked="{Binding CompatibilityForOlderOperatingSystems}"
                           ToolTip="Windows NT 4.0, Windows 9x and MS-DOS stop during Setup on a new processor without this setting." />
-                <TextBlock Grid.Row="6" Grid.ColumnSpan="2" Style="{StaticResource Hint}" Margin="0,14,0,0"
+                <TextBlock Grid.Row="7" Grid.ColumnSpan="2" Style="{StaticResource Hint}" Margin="0,14,0,0"
                            Text="You can change all these values later in the virtual machine settings." />
             </Grid>
         </DataTemplate>

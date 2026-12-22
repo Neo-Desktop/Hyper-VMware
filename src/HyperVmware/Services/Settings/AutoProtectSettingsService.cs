@@ -1,3 +1,4 @@
+using HyperVmware.Models;
 using HyperVmware.Models.Settings;
 using HyperVmware.Services.Snapshots;
 
@@ -33,6 +34,11 @@ public sealed class AutoProtectSettingsService : IVmSettingsService
         VmHardwareSettings settings = await _inner.GetSettingsAsync(vmId, cancellationToken);
         return settings with { AutoProtect = _store.Load(_host, settings.VmId) };
     }
+
+    /// <inheritdoc />
+    /// <remarks>A checkpoint does not keep AutoProtect settings.</remarks>
+    public Task<VmHardwareSettings> GetSnapshotSettingsAsync(string vmId, VmSnapshotInfo snapshot, CancellationToken cancellationToken = default) =>
+        _inner.GetSnapshotSettingsAsync(vmId, snapshot, cancellationToken);
 
     /// <inheritdoc />
     /// <remarks>The host changes come first. When they fail, the AutoProtect settings do not change.</remarks>

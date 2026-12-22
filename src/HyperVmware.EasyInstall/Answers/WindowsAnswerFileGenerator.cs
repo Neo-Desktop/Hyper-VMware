@@ -32,8 +32,19 @@ public sealed class WindowsAnswerFileGenerator : AnswerFileGenerator
     private static readonly XNamespace Wcm = "http://schemas.microsoft.com/WMIConfig/2002/State";
     private static readonly Regex ProductKeyPattern = new("^([A-Z0-9]{5}-){4}[A-Z0-9]{5}$", RegexOptions.CultureInvariant);
 
-    /// <summary>The registry values that let Windows 11 Setup continue without a TPM, Secure Boot or 4 GB of memory.</summary>
-    private static readonly string[] HardwareCheckBypass = { "BypassTPMCheck", "BypassSecureBootCheck", "BypassRAMCheck" };
+    /// <summary>The memory that Windows 11 Setup needs, in megabytes.</summary>
+    private const long Windows11MemoryMB = 4096;
+
+    /// <summary>
+    /// The registry values that let Windows 11 Setup continue without a TPM, Secure Boot or 4 GB of memory.
+    /// Each value is written only when the virtual machine does not have that part.
+    /// </summary>
+    private static readonly (string Value, Func<AnswerContext, bool> IsNeeded)[] HardwareCheckBypass =
+    {
+        ("BypassTPMCheck", c => !c.HasTpm),
+        ("BypassSecureBootCheck", c => !c.HasSecureBoot),
+        ("BypassRAMCheck", c => c.MemoryMB < Windows11MemoryMB),
+    };
 
     /// <inheritdoc />
     public override string VolumeLabel => "EASYINSTALL";
@@ -120,9 +131,10 @@ public sealed class WindowsAnswerFileGenerator : AnswerFileGenerator
             ImageInstall(context),
             UserData(context));
 
-        if (context.Profile.NeedsHardwareCheckBypass)
+        string[] bypass = HardwareCheckBypass.Where(b => b.IsNeeded(context)).Select(b => b.Value).ToArray();
+        if (context.Profile.NeedsWindows11Hardware && bypass.Length > 0)
         {
-            setup.Add(El("RunSynchronous", HardwareCheckBypass.Select((value, i) =>
+            setup.Add(El("RunSynchronous", bypass.Select((value, i) =>
                 El("RunSynchronousCommand", Add(),
                     El("Order", (i + 1).ToString(CultureInfo.InvariantCulture)),
                     El("Path", $@"reg.exe add HKLM\SYSTEM\Setup\LabConfig /v {value} /t REG_DWORD /d 1 /f")))));

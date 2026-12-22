@@ -61,6 +61,30 @@ public partial class NewVmWizard : Window
     }
 
     /// <summary>
+    /// Shows a file dialog to select the existing virtual hard disk.
+    /// </summary>
+    /// <param name="sender">The Browse button.</param>
+    /// <param name="e">Not used.</param>
+    private void OnBrowseDiskClick(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: DiskPageViewModel page })
+        {
+            return;
+        }
+
+        var dialog = new OpenFileDialog
+        {
+            Title = "Browse for Virtual Hard Disk",
+            Filter = "Virtual hard disks (*.vhdx;*.vhd)|*.vhdx;*.vhd|All files (*.*)|*.*",
+            CheckFileExists = true,
+        };
+        if (dialog.ShowDialog(this) == true)
+        {
+            page.ExistingPath = dialog.FileName;
+        }
+    }
+
+    /// <summary>
     /// Shows a folder dialog to select the location of the virtual machine.
     /// </summary>
     /// <param name="sender">The Browse button.</param>

@@ -119,7 +119,7 @@ public sealed class InstallSourcePageViewModel : WizardPageViewModel
 
     /// <summary>The text under the Easy Install check box.</summary>
     public string EasyInstallText => !IsDiscImage
-        ? "The virtual machine gets an empty disk. Install the operating system later."
+        ? "Install the operating system later, or select an existing disk on a later page."
         : Draft.Profile.SupportsEasyInstall
             ? "This operating system can use Easy Install. Easy Install installs it without questions."
             : $"Easy Install is not available for {Draft.Profile.DisplayName}. You install the operating system in the console.";

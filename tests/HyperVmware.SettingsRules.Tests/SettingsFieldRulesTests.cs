@@ -58,13 +58,15 @@ public class SettingsFieldRulesTests
     [Fact]
     public void NumaRules()
     {
-        Assert.Null(SettingsFieldRules.ValidateNumaProcessors(16, 1));
-        Assert.NotNull(SettingsFieldRules.ValidateNumaProcessors(0, 1));
-        Assert.NotNull(SettingsFieldRules.ValidateNumaProcessors(16, 0));
-        Assert.NotNull(SettingsFieldRules.ValidateNumaProcessors(241, 1));
-        Assert.Null(SettingsFieldRules.ValidateNumaMemory(65536));
-        Assert.NotNull(SettingsFieldRules.ValidateNumaMemory(63));
-        Assert.NotNull(SettingsFieldRules.ValidateNumaMemory(1025));
+        Assert.Null(SettingsFieldRules.ValidateNumaProcessors(16, 1, 240));
+        Assert.NotNull(SettingsFieldRules.ValidateNumaProcessors(0, 1, 240));
+        Assert.NotNull(SettingsFieldRules.ValidateNumaProcessors(16, 0, 240));
+        Assert.NotNull(SettingsFieldRules.ValidateNumaProcessors(241, 1, 240));
+        Assert.Null(SettingsFieldRules.ValidateNumaProcessors(241, 1, 2048));
+        Assert.Null(SettingsFieldRules.ValidateNumaMemory(65536, 1048576));
+        Assert.NotNull(SettingsFieldRules.ValidateNumaMemory(1048578, 1048576));
+        Assert.NotNull(SettingsFieldRules.ValidateNumaMemory(63, 1048576));
+        Assert.NotNull(SettingsFieldRules.ValidateNumaMemory(1025, 1048576));
     }
 
     /// <summary>

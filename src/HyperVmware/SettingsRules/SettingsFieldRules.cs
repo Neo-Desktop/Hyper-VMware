@@ -24,17 +24,11 @@ public static class SettingsFieldRules
     /// <summary>The largest guest screen height.</summary>
     public const int MaximumHeight = 4320;
 
-    /// <summary>The most virtual processors in one virtual NUMA node.</summary>
-    public const int MaximumProcessorsPerNode = 240;
-
     /// <summary>The most virtual NUMA nodes in one virtual socket.</summary>
     public const int MaximumNodesPerSocket = 64;
 
     /// <summary>The smallest memory of one virtual NUMA node, in megabytes.</summary>
     public const long MinimumMemoryPerNodeMB = 64;
-
-    /// <summary>The largest memory of one virtual NUMA node (12 TB), in megabytes.</summary>
-    public const long MaximumMemoryPerNodeMB = 12L * 1024 * 1024;
 
     /// <summary>The screen sizes in the drop-down list of the Display page, smallest first.</summary>
     public static IReadOnlyList<(int Width, int Height)> ResolutionPresets { get; } = new[]
@@ -81,10 +75,11 @@ public static class SettingsFieldRules
     /// </summary>
     /// <param name="processorsPerNode">The most virtual processors in one node.</param>
     /// <param name="nodesPerSocket">The most nodes in one socket.</param>
+    /// <param name="maximumProcessors">The most virtual processors of the virtual machine. One node cannot have more.</param>
     /// <returns>Null when the values are correct, or else the error text.</returns>
-    public static string? ValidateNumaProcessors(int processorsPerNode, int nodesPerSocket) =>
-        processorsPerNode < 1 || processorsPerNode > MaximumProcessorsPerNode
-            ? $"The processors in a NUMA node must be from 1 to {MaximumProcessorsPerNode}."
+    public static string? ValidateNumaProcessors(int processorsPerNode, int nodesPerSocket, int maximumProcessors) =>
+        processorsPerNode < 1 || processorsPerNode > maximumProcessors
+            ? $"The processors in a NUMA node must be from 1 to {maximumProcessors}."
             : nodesPerSocket < 1 || nodesPerSocket > MaximumNodesPerSocket
                 ? $"The NUMA nodes in a socket must be from 1 to {MaximumNodesPerSocket}."
                 : null;
@@ -93,10 +88,11 @@ public static class SettingsFieldRules
     /// Checks the memory part of the virtual NUMA topology.
     /// </summary>
     /// <param name="memoryPerNodeMB">The most memory in one node, in megabytes.</param>
+    /// <param name="maximumMemoryMB">The most memory of the virtual machine, in megabytes. One node cannot have more.</param>
     /// <returns>Null when the value is correct, or else the error text.</returns>
-    public static string? ValidateNumaMemory(long memoryPerNodeMB) =>
-        memoryPerNodeMB < MinimumMemoryPerNodeMB || memoryPerNodeMB > MaximumMemoryPerNodeMB
-            ? $"The memory in a NUMA node must be from {MinimumMemoryPerNodeMB} to {MaximumMemoryPerNodeMB} MB."
+    public static string? ValidateNumaMemory(long memoryPerNodeMB, long maximumMemoryMB) =>
+        memoryPerNodeMB < MinimumMemoryPerNodeMB || memoryPerNodeMB > maximumMemoryMB
+            ? $"The memory in a NUMA node must be from {MinimumMemoryPerNodeMB} to {maximumMemoryMB} MB."
             : memoryPerNodeMB % 2 != 0
                 ? "The memory in a NUMA node must be a multiple of 2 MB."
                 : null;

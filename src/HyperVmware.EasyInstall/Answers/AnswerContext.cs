@@ -16,6 +16,15 @@ public sealed record AnswerContext(GuestOsProfile Profile, EasyInstallSettings S
     /// </summary>
     public string? PasswordSalt { get; init; }
 
+    /// <summary>True when the virtual machine has a virtual TPM.</summary>
+    public bool HasTpm { get; init; }
+
+    /// <summary>True when the virtual machine starts with Secure Boot.</summary>
+    public bool HasSecureBoot { get; init; }
+
+    /// <summary>The startup memory in megabytes. Zero when it is not known.</summary>
+    public long MemoryMB { get; init; }
+
     /// <summary>True for a UEFI (generation 2) virtual machine.</summary>
     public bool IsUefi => Generation == 2;
 }

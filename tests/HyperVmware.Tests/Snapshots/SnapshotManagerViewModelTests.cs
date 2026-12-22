@@ -336,6 +336,9 @@ public class SnapshotManagerViewModelTests
         public List<(string Operation, VmSnapshotInfo Snapshot)> Calls { get; } = new();
 
         /// <inheritdoc />
+        public void ShowSettings(VmSnapshotInfo snapshot) => Calls.Add(("Settings", snapshot));
+
+        /// <inheritdoc />
         public void Clone(VmSnapshotInfo snapshot) => Calls.Add(("Clone", snapshot));
 
         /// <inheritdoc />

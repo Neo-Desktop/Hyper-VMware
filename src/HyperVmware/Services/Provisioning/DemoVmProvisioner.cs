@@ -19,7 +19,8 @@ public sealed class DemoVmProvisioner : VmProvisionerBase
             @"C:\ProgramData\Microsoft\Windows\Hyper-V",
             new[] { "Default Switch", "External LAN", "Lab Private" },
             "Default Switch",
-            Environment.ProcessorCount));
+            new HostPlatform(26100, Environment.ProcessorCount),
+            TpmSupported: true));
 
     /// <inheritdoc />
     /// <remarks>Demo mode reads the real file on this computer, so that the detection works without Hyper-V.</remarks>
@@ -49,6 +50,9 @@ public sealed class DemoVmProvisioner : VmProvisionerBase
 
     /// <inheritdoc />
     protected override Task SetComputeAsync(string vmId, NewVmPlan plan, CancellationToken cancellationToken) => Step(cancellationToken);
+
+    /// <inheritdoc />
+    protected override Task AddTpmAsync(string vmId, CancellationToken cancellationToken) => Step(cancellationToken);
 
     /// <inheritdoc />
     protected override Task CreateDiskAsync(string path, long sizeBytes, CancellationToken cancellationToken) => Step(cancellationToken);

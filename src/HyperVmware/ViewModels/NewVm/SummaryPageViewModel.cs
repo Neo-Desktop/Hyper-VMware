@@ -29,7 +29,9 @@ public sealed class SummaryPageViewModel : WizardPageViewModel
     public override string Title => "Ready to Create Virtual Machine";
 
     /// <inheritdoc />
-    public override string Description => "Click Finish to create the virtual machine. Then you can install " + Draft.Profile.DisplayName + ".";
+    public override string Description => Draft.UseExistingDisk
+        ? "Click Finish to create the virtual machine with the existing disk."
+        : "Click Finish to create the virtual machine. Then you can install " + Draft.Profile.DisplayName + ".";
 
     /// <summary>The summary rows.</summary>
     public IReadOnlyList<SummaryLine> Lines
@@ -38,7 +40,7 @@ public sealed class SummaryPageViewModel : WizardPageViewModel
         private set => SetProperty(ref _lines, value);
     }
 
-    /// <summary>True to start the virtual machine after the creation. Only with an installer disc.</summary>
+    /// <summary>True to start the virtual machine after the creation. Only with an installer disc or an existing disk.</summary>
     public bool StartAfterCreate
     {
         get => Draft.StartAfterCreate;
@@ -46,7 +48,7 @@ public sealed class SummaryPageViewModel : WizardPageViewModel
     }
 
     /// <summary>True when the power-on option is available.</summary>
-    public bool CanStart => Draft.Source == InstallSource.DiscImage;
+    public bool CanStart => Draft.CanStart;
 
     /// <inheritdoc />
     public override void OnShown()
@@ -58,7 +60,7 @@ public sealed class SummaryPageViewModel : WizardPageViewModel
             new("Host:", Wizard.HostName),
             new("Guest OS:", Draft.Detection?.VersionText ?? Draft.Profile.DisplayName),
             new("Installation:", InstallationText()),
-            new("Hard disk:", $"{Draft.DiskGB} GB, dynamically expanding VHDX"),
+            new("Hard disk:", Draft.UseExistingDisk ? $"{Draft.ExistingDiskPath.Trim()} (existing)" : $"{Draft.DiskGB} GB, dynamically expanding VHDX"),
             new("Memory:", string.Create(CultureInfo.CurrentCulture, $"{Draft.MemoryMB} MB{(Draft.DynamicMemory ? ", dynamic" : string.Empty)}")),
             new("Processors:", Draft.Processors.ToString(CultureInfo.CurrentCulture)),
             new("Network:", Draft.SwitchName is not { } network ? "Not connected"
@@ -67,6 +69,7 @@ public sealed class SummaryPageViewModel : WizardPageViewModel
             new("Firmware:", Draft.Generation == 2
                 ? "Generation 2 (UEFI), Secure Boot " + (Draft.SecureBoot == SecureBootTemplate.Off ? "off" : "on")
                 : "Generation 1 (BIOS)"),
+            new("Virtual TPM:", Draft.HasVirtualTpm ? "On" : "Off"),
         };
 
         if (Draft.CompatibilityForOlderOperatingSystems)
@@ -99,7 +102,7 @@ public sealed class SummaryPageViewModel : WizardPageViewModel
     {
         if (Draft.Source == InstallSource.Later)
         {
-            return "Later (empty DVD drive)";
+            return Draft.UseExistingDisk ? "None (starts from the existing disk)" : "Later (empty DVD drive)";
         }
 
         string iso = Draft.IsoPath.Trim();

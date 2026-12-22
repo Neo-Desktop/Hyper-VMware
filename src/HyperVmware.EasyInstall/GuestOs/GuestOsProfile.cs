@@ -21,10 +21,10 @@ public sealed record GuestOsProfile
     public bool SupportsEasyInstall { get; init; }
 
     /// <summary>
-    /// True when Windows Setup must skip its TPM, Secure Boot and memory checks.
-    /// Windows 11 needs this, because the wizard does not add a virtual TPM.
+    /// True when Windows Setup checks for a TPM, Secure Boot and 4 GB of memory (Windows 11). The wizard then selects a virtual TPM,
+    /// and Easy Install skips only the checks of the parts that the virtual machine does not have.
     /// </summary>
-    public bool NeedsHardwareCheckBypass { get; init; }
+    public bool NeedsWindows11Hardware { get; init; }
 
     /// <summary>The recommended startup memory in megabytes.</summary>
     public int MemoryMB { get; init; } = 2048;

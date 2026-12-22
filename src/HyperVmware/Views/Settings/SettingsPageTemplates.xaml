@@ -275,8 +275,7 @@
         <GroupBox Header="Virtual device node" Style="{StaticResource Group}">
             <StackPanel Orientation="Horizontal">
                 <ComboBox Width="160" ItemsSource="{Binding NodeChoices}" SelectedItem="{Binding Node}" IsEnabled="{Binding CanEditNode}" />
-                <TextBlock Text="The location of a drive can change only before you apply." Style="{StaticResource Note}" Margin="10,0,0,0" VerticalAlignment="Center"
-                           Visibility="{Binding CanEditNode, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Text="{Binding NodeNote}" Style="{StaticResource Note}" Margin="10,0,0,0" VerticalAlignment="Center" />
             </StackPanel>
         </GroupBox>
     </DataTemplate>

@@ -1,3 +1,4 @@
+using HyperVmware.EasyInstall.Provisioning;
 using HyperVmware.Models;
 using HyperVmware.Models.Snapshots;
 
@@ -17,6 +18,21 @@ public sealed record VmHardwareSettings
 
     /// <summary>The generation (1 or 2).</summary>
     public int Generation { get; init; }
+
+    /// <summary>The Windows version and the processors of the host.</summary>
+    public HostPlatform Platform { get; init; } = HostPlatform.Unknown;
+
+    /// <summary>The largest processor count and memory for the generation on the host.</summary>
+    public VmLimits Limits => VmLimits.For(Generation, Platform.Build);
+
+    /// <summary>
+    /// The name of the snapshot that the settings are from. Null for the current settings of the virtual machine.
+    /// The settings of a snapshot are read-only.
+    /// </summary>
+    public string? SnapshotName { get; init; }
+
+    /// <summary>True when the settings are from a snapshot, so that they are read-only.</summary>
+    public bool IsSnapshot => SnapshotName is not null;
 
     /// <summary>The configuration version, for example "11.0".</summary>
     public string Version { get; init; } = string.Empty;

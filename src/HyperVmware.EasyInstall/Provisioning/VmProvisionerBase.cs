@@ -14,6 +14,7 @@ namespace HyperVmware.EasyInstall.Provisioning;
 /// <item>Write the Easy Install answer disc (only with Easy Install).</item>
 /// <item>Define the virtual machine.</item>
 /// <item>Set the memory and the processors.</item>
+/// <item>Add the virtual TPM (only when the plan has one).</item>
 /// <item>Make the virtual hard disk (only when the plan has no existing disks).</item>
 /// <item>Attach the disks, the installer disc and the answer disc.</item>
 /// <item>Add each network adapter and connect it to its switch.</item>
@@ -72,6 +73,11 @@ public abstract class VmProvisionerBase : IVmProvisioner
 
         steps.Add(("Creating the virtual machine", async () => vmId = await DefineSystemAsync(plan, cancellationToken).ConfigureAwait(false)));
         steps.Add(("Setting the memory and the processors", () => SetComputeAsync(vmId!, plan, cancellationToken)));
+        if (plan.VirtualTpm)
+        {
+            steps.Add(("Adding the virtual TPM", () => AddTpmAsync(vmId!, cancellationToken)));
+        }
+
         if (plan.CreatesDisk)
         {
             steps.Add(("Creating the virtual hard disk", async () =>
@@ -216,6 +222,15 @@ public abstract class VmProvisionerBase : IVmProvisioner
     /// <param name="cancellationToken">Token to stop the operation.</param>
     /// <returns>A task that completes when the settings are applied.</returns>
     protected abstract Task SetComputeAsync(string vmId, NewVmPlan plan, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Adds a virtual TPM to a generation 2 virtual machine that is off. Hyper-V needs a key protector first,
+    /// so the method also adds a local key protector.
+    /// </summary>
+    /// <param name="vmId">The virtual machine GUID.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    /// <returns>A task that completes when the TPM is on.</returns>
+    protected abstract Task AddTpmAsync(string vmId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Makes a dynamically expanding VHDX file.
