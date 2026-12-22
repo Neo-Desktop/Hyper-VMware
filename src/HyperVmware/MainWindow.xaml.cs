@@ -66,7 +66,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var dialog = new VmSettingsDialog(new VmSettingsDialogViewModel(service, vm.Id, vm.Name)) { Owner = this };
+        var dialog = new VmSettingsDialog(new VmSettingsDialogViewModel(service, vm.Id, vm.Name)) { Owner = this }.ForHost(_viewModel.Connection);
         if (dialog.ShowDialog() == true)
         {
             _viewModel.RefreshCommand.Execute(null);

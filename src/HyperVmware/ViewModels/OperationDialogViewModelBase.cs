@@ -42,7 +42,7 @@ public abstract class OperationDialogViewModelBase : ObservableObject
     /// True when the Browse buttons can open the local file dialogs. The paths are on the host,
     /// so Browse is correct only when the host is this computer.
     /// </summary>
-    public bool CanBrowse { get; init; }
+    public bool CanBrowse { get; init; } = true;
 
     /// <summary>Starts the operation.</summary>
     public RelayCommand StartCommand { get; }

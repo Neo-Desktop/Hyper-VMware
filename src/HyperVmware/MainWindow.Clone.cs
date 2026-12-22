@@ -50,10 +50,9 @@ public partial class MainWindow
         string? folder = connection.IsLocal ? App.Preferences.Current.DefaultVmFolder : null;
         var viewModel = new CloneWizardViewModel(App.CreateCloneService(connection), vm, folder)
         {
-            CanBrowse = connection.IsLocal,
             InitialSnapshot = snapshot,
         };
         viewModel.Completed += async (_, _) => await _viewModel.RefreshAsync();
-        new CloneWizard(viewModel) { Owner = owner }.ShowDialog();
+        new CloneWizard(viewModel) { Owner = owner }.ForHost(connection).ShowDialog();
     }
 }

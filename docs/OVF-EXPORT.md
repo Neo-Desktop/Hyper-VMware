@@ -15,7 +15,7 @@ For the design, the hardware mapping, the benchmark and the tests, see [OVF-EXPO
 1. Select the virtual machine in the library, or open its tab.
 2. Click File > Export to OVF.
 3. Read the summary and the yellow notes. The notes tell which parts the package does not have.
-4. Type the path of the file on the host. For this computer, you can click Browse.
+4. Type the path of the file on the host. You can also click Browse and select the folder.
 5. Select the format:
 
    | Format | Result |

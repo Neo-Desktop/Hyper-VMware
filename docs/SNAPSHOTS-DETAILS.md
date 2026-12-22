@@ -14,7 +14,7 @@ This document gives the design of the snapshot function, of AutoProtect and of t
 | `Services/Snapshots/DemoSnapshotService` | Keeps sample checkpoints in memory and changes them as Hyper-V does. The application uses it with `--demo`. |
 | `ViewModels/Snapshots/SnapshotManagerViewModel` | The tree, the selection, the details and the commands. The main window also uses it without a window for the VM > Snapshot menu. |
 | `ViewModels/Snapshots/ISnapshotPrompts` | The questions to the user. `Views/Snapshots/DialogSnapshotPrompts` shows WPF dialogs. The unit tests give fixed answers. |
-| `ViewModels/Snapshots/ISnapshotTransfers` | Clone and Export of one snapshot. `MainWindow.Snapshots.cs` opens the Clone wizard and the Export dialog on top of the Snapshot Manager. The snapshot goes as a `VmSnapshotInfo` with the WMI InstanceID ("Microsoft:&lt;GUID&gt;"), because the clone and export services use that ID. |
+| `ViewModels/Snapshots/ISnapshotTransfers` | Settings, Clone and Export of one snapshot. `MainWindow.Snapshots.cs` opens the settings dialog, the Clone wizard and the Export dialog on top of the Snapshot Manager. The snapshot goes as a `VmSnapshotInfo` with the WMI InstanceID ("Microsoft:&lt;GUID&gt;"), because the clone and export services use that ID. |
 | `Views/Snapshots/SnapshotManagerWindow` | The window. The tree is a `ListBox` on a `Canvas`, with the lines in an `ItemsControl` below it. |
 | `Models/Snapshots/AutoProtect` | `AutoProtectSettings`, and `AutoProtectRules`: the marker, the names, the validation and the plan for one virtual machine. It has no WPF or WMI code. |
 | `Services/Snapshots/AutoProtectScheduler` | Does the AutoProtect work that is due for the running virtual machines, one virtual machine at a time. |
@@ -53,6 +53,7 @@ The time is O(n log n) for n checkpoints. Benchmark (synthetic random trees, Rel
 | Go to, revert | `Msvm_ComputerSystem.RequestStateChange(3)` when the virtual machine is not off or saved, then `ApplySnapshot`. |
 | Delete | `DestroySnapshot` (one checkpoint) or `DestroySnapshotTree` (with children). |
 | Rename | `Msvm_VirtualSystemManagementService.ModifySystemSettings` with `ElementName` and `Notes`. |
+| Settings | `IVmSettingsService.GetSnapshotSettingsAsync` reads the `Msvm_VirtualSystemSettingData` of the checkpoint with the same code as the current settings. `VmHardwareSettings.SnapshotName` makes each page of the dialog read-only. |
 | Picture | `GetVirtualSystemThumbnailImage` with the checkpoint settings. |
 
 `WmiMethodRunner` waits for each job (return value 4096) and gives the `Msvm_Error` text when a job fails.

@@ -3,6 +3,7 @@ using HyperVmware.EasyInstall.Provisioning;
 using HyperVmware.Services.Provisioning;
 using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.NewVm;
+using HyperVmware.Views;
 using HyperVmware.Views.NewVm;
 
 namespace HyperVmware;
@@ -37,7 +38,7 @@ public partial class MainWindow
         // The default folder from Edit > Preferences is a folder of this computer, so it applies only to the local host.
         string? folder = _viewModel.Connection.IsLocal ? App.Preferences.Current.DefaultVmFolder : null;
         var wizard = new NewVmWizardViewModel(provisioner, _viewModel.HostName, _viewModel.VirtualMachines.Select(v => v.Name), folder);
-        if (new NewVmWizard(wizard) { Owner = this }.ShowDialog() != true || wizard.CreatedVmId is not { } id)
+        if (new NewVmWizard(wizard) { Owner = this }.ForHost(_viewModel.Connection).ShowDialog() != true || wizard.CreatedVmId is not { } id)
         {
             return;
         }

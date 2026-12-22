@@ -79,6 +79,6 @@ public partial class MainWindow
 
             await _viewModel.RefreshAsync(force: true);
         };
-        new MigrateDialog(viewModel) { Owner = this }.ShowDialog();
+        new MigrateDialog(viewModel, name => _viewModel.FindHost(name)?.Connection) { Owner = this }.ShowDialog();
     }
 }

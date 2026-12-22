@@ -48,10 +48,7 @@ public partial class App
         return new OvfExportDialogViewModel(
             IsDemo ? new DemoOvfExporter() : new OvfExporter(files),
             async token => ExportMachineMapper.Map(await settings.GetSettingsAsync(vm.Id, token), files),
-            vm.Name)
-        {
-            CanBrowse = connection.IsLocal,
-        };
+            vm.Name);
     }
 
     /// <summary>

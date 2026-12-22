@@ -158,7 +158,8 @@ public sealed class NewVmWizardViewModel : ObservableObject
             Switches = defaults.Switches;
             Draft.Location = _preferredLocation ?? defaults.VmLocation;
             Draft.SwitchName = defaults.DefaultSwitch;
-            Draft.MaxProcessors = Math.Max(1, defaults.MaxProcessors);
+            Draft.Platform = defaults.Platform;
+            Draft.TpmSupported = defaults.TpmSupported;
             Draft.Processors = Math.Min(Draft.Processors, Draft.MaxProcessors);
             CurrentPage.OnShown();
         }

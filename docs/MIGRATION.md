@@ -77,4 +77,3 @@ Select "Keep the virtual hard disks in the old location" to keep the source disk
 - The two hosts must both be connected in the library. The destination host name in the dialog is the name that you typed for the connection. The source host must be able to find the destination host with that name.
 - The dialog does not move ISO images that are in a DVD drive. Eject them first, or make sure that the destination host can open them.
 - Migration of a virtual machine in a failover cluster (cluster role) is not supported. Use Failover Cluster Manager for those virtual machines.
-- The Browse button is available only when the destination folder is on this computer.

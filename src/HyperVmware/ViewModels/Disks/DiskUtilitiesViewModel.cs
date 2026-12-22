@@ -75,9 +75,6 @@ public sealed class DiskUtilitiesViewModel : HostOperationsViewModelBase
     /// <summary>True when the dialog shows the disks of a virtual machine, false for the disks of a host.</summary>
     public bool HasVirtualMachine => _owner is not null;
 
-    /// <summary>True when the Browse buttons can open the local file dialogs. The paths are on the host, so the host must be this computer.</summary>
-    public bool CanBrowse { get; init; }
-
     /// <summary>The virtual hard disks of the virtual machine, and then the disks that the user opened.</summary>
     public ObservableCollection<DiskItemViewModel> Disks { get; } = new();
 
@@ -348,7 +345,7 @@ public sealed class DiskUtilitiesViewModel : HostOperationsViewModelBase
     /// Makes the view model of the New Virtual Disk dialog. The selected disk is the first proposal for the parent.
     /// </summary>
     /// <returns>The view model.</returns>
-    public NewDiskViewModel NewDisk() => new(_disks, SelectedDisk?.Path ?? string.Empty) { CanBrowse = CanBrowse };
+    public NewDiskViewModel NewDisk() => new(_disks, SelectedDisk?.Path ?? string.Empty);
 
     /// <summary>
     /// Reads the virtual hard disks of the virtual machine.

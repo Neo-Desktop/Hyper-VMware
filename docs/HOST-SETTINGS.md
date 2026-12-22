@@ -23,7 +23,7 @@ The host must be connected. Click OK to apply the changes and close the dialog. 
 | Storage Migrations | The number of simultaneous storage migrations. | 2 |
 | Enhanced Session Mode Policy | Lets the consoles use enhanced session mode (clipboard, drives, audio and screen size). | Not allowed on Windows Server, allowed on Windows 10 and 11 |
 
-Each folder is a path on the host. For a remote host, type the path. The Browse button works only for this computer. When the folder is not on the host, the application makes it when you apply the change.
+Each folder is a path on the host. For a remote host, Browse shows the folders of the host. When the folder is not on the host, the application makes it when you apply the change.
 
 ## 3. Live Migrations page
 

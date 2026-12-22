@@ -1,7 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
+using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.Disks;
-using Microsoft.Win32;
 
 namespace HyperVmware.Views.Disks;
 
@@ -59,7 +59,9 @@ public partial class DiskUtilitiesDialog : Window
     private async void OnNewDiskClick(object sender, RoutedEventArgs e)
     {
         NewDiskViewModel newDisk = _viewModel.NewDisk();
-        new NewDiskDialog(newDisk) { Owner = this }.ShowDialog();
+        var dialog = new NewDiskDialog(newDisk) { Owner = this };
+        HostFilePicker.SetRemoteFiles(dialog, HostFilePicker.GetRemoteFiles(this));
+        dialog.ShowDialog();
         if (newDisk.Created is { } created)
         {
             await _viewModel.OpenAsync(created.Path);
@@ -71,11 +73,8 @@ public partial class DiskUtilitiesDialog : Window
     /// </summary>
     /// <param name="title">The dialog title.</param>
     /// <returns>The file, or null when the user cancels.</returns>
-    private string? BrowseDisk(string title)
-    {
-        var dialog = new OpenFileDialog { Title = title, Filter = SettingsRules.VirtualDiskRules.BrowseFilter, CheckFileExists = true };
-        return dialog.ShowDialog(this) == true ? dialog.FileName : null;
-    }
+    private string? BrowseDisk(string title) =>
+        HostFilePicker.Pick(this, new HostFileRequest(HostFileMode.OpenFile, title) { Filter = SettingsRules.VirtualDiskRules.BrowseFilter });
 
     /// <summary>
     /// Keeps the dialog open while an operation runs, and asks the operation to stop.

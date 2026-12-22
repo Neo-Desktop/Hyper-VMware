@@ -15,7 +15,7 @@ public class ProvisioningTests
     [Fact]
     public void ProfileChangeAppliesDefaults()
     {
-        var draft = new NewVmDraft { MaxProcessors = 1 };
+        var draft = new NewVmDraft { Platform = new HostPlatform(26100, 1) };
         draft.Profile = GuestOsCatalog.Ubuntu;
         Assert.Equal(4096, draft.MemoryMB);
         Assert.Equal(1, draft.Processors);
@@ -87,6 +87,118 @@ public class ProvisioningTests
         Assert.Null(plan.Answer);
         Assert.False(plan.StartAfterCreate);
         Assert.Equal(SecureBootTemplate.Off, plan.SecureBoot);
+    }
+
+    /// <summary>
+    /// Checks the largest values for each generation and host version.
+    /// </summary>
+    /// <param name="generation">The generation.</param>
+    /// <param name="build">The Windows build of the host. Zero when it is not known.</param>
+    /// <param name="processors">The expected processor limit.</param>
+    /// <param name="memoryTB">The expected memory limit in terabytes.</param>
+    [Theory]
+    [InlineData(1, 26100, 64, 1)]
+    [InlineData(2, 26100, 2048, 240)]
+    [InlineData(2, 20348, 1024, 240)]
+    [InlineData(2, 17763, 240, 12)]
+    [InlineData(2, 14393, 240, 12)]
+    [InlineData(2, 0, 2048, 240)]
+    public void LimitsFollowTheHost(int generation, int build, int processors, long memoryTB)
+    {
+        VmLimits limits = VmLimits.For(generation, build);
+        Assert.Equal(processors, limits.MaxProcessors);
+        Assert.Equal(memoryTB * 1024 * 1024, limits.MaxMemoryMB);
+    }
+
+    /// <summary>
+    /// Checks that the wizard uses the processors of the host, up to the limit of the generation.
+    /// </summary>
+    [Fact]
+    public void WizardProcessorLimit()
+    {
+        var draft = new NewVmDraft { Platform = new HostPlatform(26100, 512), Generation = 2 };
+        Assert.Equal(512, draft.MaxProcessors);
+        draft.Processors = 512;
+        Assert.Null(draft.ValidateHardware());
+
+        draft.Generation = 1;
+        Assert.Equal(64, draft.MaxProcessors);
+        Assert.NotNull(draft.ValidateHardware());
+    }
+
+    /// <summary>
+    /// Checks a plan with an existing disk: no new disk, and the virtual machine can start without an installer disc.
+    /// </summary>
+    [Fact]
+    public void BuildsExistingDiskPlan()
+    {
+        NewVmDraft draft = UbuntuDraft();
+        draft.Source = InstallSource.Later;
+        draft.UseExistingDisk = true;
+        Assert.NotNull(draft.ValidateDisk());
+        draft.ExistingDiskPath = @"D:\Disks\notes.txt";
+        Assert.NotNull(draft.ValidateDisk());
+        draft.ExistingDiskPath = @" D:\Disks\old server.vhdx ";
+        Assert.Null(draft.ValidateDisk());
+
+        NewVmPlan plan = draft.BuildPlan();
+        Assert.Equal(new[] { @"D:\Disks\old server.vhdx" }, plan.DiskPaths);
+        Assert.True(plan.StartAfterCreate);
+        Assert.Empty(plan.Validate());
+    }
+
+    /// <summary>
+    /// Checks that Easy Install does not run with an existing disk, because the answer file erases the disk.
+    /// </summary>
+    [Fact]
+    public void EasyInstallRefusesExistingDisk()
+    {
+        NewVmDraft draft = UbuntuDraft();
+        draft.UseExistingDisk = true;
+        draft.ExistingDiskPath = @"D:\Disks\data.vhdx";
+        Assert.Contains("erases", draft.ValidateDisk(), StringComparison.Ordinal);
+        Assert.Throws<ArgumentException>(() => draft.BuildPlan());
+
+        draft.UseEasyInstall = false;
+        Assert.Null(draft.ValidateDisk());
+    }
+
+    /// <summary>
+    /// Checks when a virtual machine gets a TPM: Windows 11 by default, only generation 2, and only when the host supports it.
+    /// </summary>
+    [Fact]
+    public void TpmFollowsProfileGenerationAndHost()
+    {
+        var draft = new NewVmDraft { Profile = GuestOsCatalog.Windows11 };
+        Assert.True(draft.HasVirtualTpm);
+        draft.Generation = 1;
+        Assert.False(draft.HasVirtualTpm);
+        draft.Generation = 2;
+        draft.TpmSupported = false;
+        Assert.False(draft.HasVirtualTpm);
+
+        draft.TpmSupported = true;
+        draft.Profile = GuestOsCatalog.Ubuntu;
+        Assert.False(draft.HasVirtualTpm);
+
+        var plan = new NewVmPlan { Name = "a", Location = @"D:\VMs", Generation = 1, VirtualTpm = true };
+        Assert.NotEmpty(plan.Validate());
+    }
+
+    /// <summary>
+    /// Checks that the TPM step runs after the compute step, and that a failure removes the virtual machine.
+    /// </summary>
+    [Fact]
+    public async Task CreateAddsTpm()
+    {
+        NewVmPlan plan = UbuntuDraft().BuildPlan(TestData.Salt) with { VirtualTpm = true };
+        var fake = new FakeProvisioner();
+        await fake.CreateAsync(plan);
+        Assert.Equal(fake.Calls.IndexOf("compute") + 1, fake.Calls.IndexOf("tpm"));
+
+        var failing = new FakeProvisioner { FailAt = "tpm" };
+        await Assert.ThrowsAsync<ProvisioningException>(() => failing.CreateAsync(plan));
+        Assert.Contains("delete-vm:vm-1", failing.Calls);
     }
 
     /// <summary>
@@ -256,7 +368,7 @@ public class ProvisioningTests
 
         /// <inheritdoc />
         public override Task<ProvisioningDefaults> GetDefaultsAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(new ProvisioningDefaults(@"D:\VMs", new[] { "Default Switch" }, "Default Switch", 4));
+            Task.FromResult(new ProvisioningDefaults(@"D:\VMs", new[] { "Default Switch" }, "Default Switch", new HostPlatform(26100, 4), TpmSupported: true));
 
         /// <inheritdoc />
         protected override Stream OpenHostFile(string hostPath) => new MemoryStream();
@@ -279,6 +391,9 @@ public class ProvisioningTests
 
         /// <inheritdoc />
         protected override Task SetComputeAsync(string vmId, NewVmPlan plan, CancellationToken cancellationToken) => Record("compute");
+
+        /// <inheritdoc />
+        protected override Task AddTpmAsync(string vmId, CancellationToken cancellationToken) => Record("tpm");
 
         /// <inheritdoc />
         protected override Task CreateDiskAsync(string path, long sizeBytes, CancellationToken cancellationToken) => Record("disk");

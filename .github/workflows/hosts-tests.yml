@@ -1,7 +1,7 @@
 name: hosts-tests
 
 # The unit tests cover the platform-neutral multi-host logic: host names, the saved host list,
-# the credential store keys, the retry back-off and the list merge.
+# the credential store keys, the retry back-off, the list merge and the file dialog for a remote host.
 # A pull request runs them only when that logic or the tests change. A push to main always runs them.
 on:
   # all-tests.yml calls this workflow for nightly builds and releases.
@@ -13,7 +13,13 @@ on:
       - src/HyperVmware/Services/HostConnection.cs
       - src/HyperVmware/Services/Hosts/**
       - src/HyperVmware/Services/AtomicFile.cs
+      - src/HyperVmware/Services/HostPaths.cs
+      - src/HyperVmware/Services/HyperVServiceException.cs
+      - src/HyperVmware/Services/HostFiles/**
       - src/HyperVmware/ViewModels/CollectionMerger.cs
+      - src/HyperVmware/ViewModels/ObservableObject.cs
+      - src/HyperVmware/ViewModels/HostFileDialogViewModel.cs
+      - src/HyperVmware/ViewModels/Settings/DelegateCommand.cs
       - tests/HyperVmware.Hosts.Tests/**
       - .github/workflows/hosts-tests.yml
 

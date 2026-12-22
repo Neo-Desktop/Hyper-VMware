@@ -3,8 +3,11 @@ using System.Windows.Input;
 using HyperVmware.Library;
 using HyperVmware.Models;
 using HyperVmware.Services;
+using HyperVmware.Services.Settings;
 using HyperVmware.ViewModels;
+using HyperVmware.ViewModels.Settings;
 using HyperVmware.ViewModels.Snapshots;
+using HyperVmware.Views.Settings;
 using HyperVmware.Views.Snapshots;
 
 namespace HyperVmware;
@@ -314,7 +317,7 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// Opens the Clone wizard and the Export dialog for a snapshot of the Snapshot Manager, on top of its window.
+    /// Opens the settings, the Clone wizard and the Export dialog for a snapshot of the Snapshot Manager, on top of its window.
     /// </summary>
     private sealed class SnapshotTransfers : ISnapshotTransfers
     {
@@ -337,6 +340,15 @@ public partial class MainWindow
 
         /// <summary>The owner window of the dialogs. The main window until the snapshot manager window is made.</summary>
         public Window? Owner { get; set; }
+
+        /// <inheritdoc />
+        public void ShowSettings(VmSnapshotInfo snapshot)
+        {
+            if (VmSettingsServiceFactory.Create(_vm.Host?.Service ?? _main._viewModel.Service) is { } service)
+            {
+                new VmSettingsDialog(new VmSettingsDialogViewModel(service, _vm.Id, _vm.Name, snapshot)) { Owner = Owner ?? _main }.ShowDialog();
+            }
+        }
 
         /// <inheritdoc />
         public void Clone(VmSnapshotInfo snapshot) => _main.ShowCloneWizard(_vm, Owner ?? _main, snapshot);

@@ -26,6 +26,7 @@
 | `src/HyperVmware/Views` | Dialogs and windows, for example `ConnectDialog`, `RemoteAccessDialog` and `FullScreenWindow`. |
 | `src/HyperVmware/Converters` | WPF value converters. |
 | `src/HyperVmware/Models/Settings` | The settings records of the settings dialog: `VmHardwareSettings` and its parts, for example `SecuritySettings`. |
+| `src/HyperVmware/Services/HostFiles` | `IHostFileBrowser` and the demo browser: the file list of a remote host. See [REMOTE-HOSTS.md](REMOTE-HOSTS.md#32-browse-the-files-of-a-remote-host). |
 | `src/HyperVmware/Services/Settings` | `IVmSettingsService`, `WmiVmSettingsService`, `DemoVmSettingsService` and `VmSettingsChangePlan`. |
 | `src/HyperVmware/ViewModels/Settings` | The settings dialog view model, the editor and one view model for each page. |
 | `src/HyperVmware/Views/Settings` | `VmSettingsDialog` and the page templates. |
@@ -226,6 +227,8 @@ The settings dialog has four layers:
 The WMI service uses the WMI connection of `WmiHyperVService`. The service calls the methods of `Msvm_VirtualSystemManagementService` (`ModifySystemSettings`, `ModifyResourceSettings`, `AddResourceSettings`, `RemoveResourceSettings`, `AddFeatureSettings`, `ModifyFeatureSettings`, `RemoveFeatureSettings`), `Msvm_SecurityService.ModifySecuritySettings` and `Msvm_ImageManagementService` (`CreateVirtualHardDisk`, `ResizeVirtualHardDisk`, `GetVirtualHardDiskSettingData`). It waits for each `Msvm_ConcreteJob`. The network adapter port features (VLAN, bandwidth, security, offload) use one table of `PortFeature` entries, so one code path adds, changes and removes all of them.
 
 The passthrough devices use `Msvm_GpuPartitionSettingData` (GPU-P) and `Msvm_PciExpressSettingData` (DDA). The host lists come from `Msvm_PartitionableGpu` and `Msvm_PciExpress`. A host without these classes gives empty lists. `GpuPartitionPageViewModel` and `PciDevicePageViewModel` derive from `PassthroughDevicePageViewModel`, which locks the page while the virtual machine runs. `VmSettingsBuilder.Build` calls `PassthroughRequirements.Apply`, so that the stop action, the cache types and the MMIO space agree with the devices. The code is in `WmiVmSettingsService.Passthrough.cs` and `PassthroughPages.cs`. For the user procedures, see [GPU-AND-PCI-PASSTHROUGH.md](GPU-AND-PCI-PASSTHROUGH.md).
+
+The limits of processors and memory come from `VmLimits` in `HyperVmware.EasyInstall`. `WmiHostPlatform` reads the Windows build of the host. The settings dialog and the New Virtual Machine wizard use the same class.
 
 For the user procedures, see [VM-SETTINGS.md](VM-SETTINGS.md).
 

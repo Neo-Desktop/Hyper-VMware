@@ -20,6 +20,9 @@ public enum InstallSource
 /// <remarks>The class has no UI types, so that the tests can check the wizard rules on Linux.</remarks>
 public sealed class NewVmDraft
 {
+    /// <summary>The file types of an existing virtual hard disk. A VHD Set (.vhds) is only for a guest cluster.</summary>
+    private static readonly string[] DiskExtensions = { ".vhdx", ".vhd", ".avhdx", ".avhd" };
+
     private GuestOsProfile _profile = GuestOsCatalog.Windows11;
 
     /// <summary>
@@ -98,6 +101,12 @@ public sealed class NewVmDraft
     /// <summary>The size of the virtual hard disk in gigabytes.</summary>
     public int DiskGB { get; set; }
 
+    /// <summary>True to use a virtual hard disk that is already on the host. False to make a new disk.</summary>
+    public bool UseExistingDisk { get; set; }
+
+    /// <summary>The path of the existing virtual hard disk on the host.</summary>
+    public string ExistingDiskPath { get; set; } = string.Empty;
+
     /// <summary>The startup memory in megabytes.</summary>
     public int MemoryMB { get; set; }
 
@@ -107,8 +116,14 @@ public sealed class NewVmDraft
     /// <summary>The number of virtual processors.</summary>
     public int Processors { get; set; }
 
-    /// <summary>The maximum number of processors, from the host.</summary>
-    public int MaxProcessors { get; set; } = 64;
+    /// <summary>The Windows version and the processors of the host.</summary>
+    public HostPlatform Platform { get; set; } = HostPlatform.Unknown;
+
+    /// <summary>The Hyper-V limits for the selected generation on the host.</summary>
+    public VmLimits Limits => VmLimits.For(Generation, Platform.Build);
+
+    /// <summary>The maximum number of processors for the selected generation on the host.</summary>
+    public int MaxProcessors => Platform.MaxProcessorsFor(Generation);
 
     /// <summary>The switch for the network adapter. Null for no network.</summary>
     public string? SwitchName { get; set; }
@@ -125,8 +140,23 @@ public sealed class NewVmDraft
     /// <summary>The Secure Boot template (generation 2).</summary>
     public SecureBootTemplate SecureBoot { get; set; }
 
+    /// <summary>True when the host can add a virtual TPM.</summary>
+    public bool TpmSupported { get; set; } = true;
+
+    /// <summary>True when the user wants a virtual TPM. <see cref="HasVirtualTpm"/> tells if the virtual machine gets one.</summary>
+    public bool VirtualTpm { get; set; }
+
+    /// <summary>True when a virtual TPM is possible: the host supports it and the generation is 2.</summary>
+    public bool CanUseTpm => TpmSupported && Generation == 2;
+
+    /// <summary>True when the virtual machine gets a virtual TPM.</summary>
+    public bool HasVirtualTpm => VirtualTpm && CanUseTpm;
+
     /// <summary>True to start the virtual machine after the creation.</summary>
     public bool StartAfterCreate { get; set; } = true;
+
+    /// <summary>True when the virtual machine has something to start from: an installer disc or an existing disk.</summary>
+    public bool CanStart => Source == InstallSource.DiscImage || UseExistingDisk;
 
     /// <summary>
     /// The computer name for the guest: made from the virtual machine name with the rules of the family.
@@ -141,9 +171,10 @@ public sealed class NewVmDraft
     public void ApplyProfileDefaults()
     {
         MemoryMB = Profile.MemoryMB;
-        Processors = Math.Min(Profile.Processors, Math.Max(1, MaxProcessors));
         DiskGB = Profile.DiskGB;
         Generation = Profile.Generation;
+        Processors = Math.Min(Profile.Processors, MaxProcessors);
+        VirtualTpm = Profile.NeedsWindows11Hardware;
         SecureBoot = Profile.SecureBoot;
         LegacyNetworkAdapter = Profile.NeedsLegacyNetworkAdapter;
         CompatibilityForOlderOperatingSystems = Profile.NeedsProcessorCompatibility;
@@ -207,11 +238,27 @@ public sealed class NewVmDraft
     }
 
     /// <summary>
-    /// Checks the "Specify Disk Capacity" page.
+    /// Checks the "Select a Disk" page.
     /// </summary>
     /// <returns>The error text, or null when the page is good.</returns>
-    public string? ValidateDisk() =>
-        DiskGB is < 1 or > 65536 ? "Type a disk size from 1 GB to 65536 GB." : null;
+    public string? ValidateDisk()
+    {
+        if (!UseExistingDisk)
+        {
+            return DiskGB is < 1 or > 65536 ? "Type a disk size from 1 GB to 65536 GB." : null;
+        }
+
+        string path = ExistingDiskPath.Trim();
+        if (!HostPath.IsFullPath(path) || !DiskExtensions.Any(e => path.EndsWith(e, StringComparison.OrdinalIgnoreCase)))
+        {
+            return "Select a virtual hard disk file on the host (.vhdx, .vhd, .avhdx or .avhd).";
+        }
+
+        // The answer file erases disk 0. An existing disk must not lose its data.
+        return IsEasyInstall
+            ? "Easy Install erases the disk. Go back and clear \"Use Easy Install\", or make a new virtual hard disk."
+            : null;
+    }
 
     /// <summary>
     /// Checks the "Hardware" page.
@@ -219,9 +266,9 @@ public sealed class NewVmDraft
     /// <returns>The error text, or null when the page is good.</returns>
     public string? ValidateHardware()
     {
-        if (MemoryMB is < 32 or > 1048576 || MemoryMB % 2 != 0)
+        if (MemoryMB < VmLimits.MinMemoryMB || MemoryMB > Limits.MaxMemoryMB || MemoryMB % 2 != 0)
         {
-            return "Type an even memory size from 32 MB to 1048576 MB.";
+            return $"Type an even memory size from {VmLimits.MinMemoryMB} MB to {Limits.MaxMemoryMB} MB.";
         }
 
         if (Processors < 1 || Processors > MaxProcessors)
@@ -278,12 +325,15 @@ public sealed class NewVmDraft
             DynamicMemory = DynamicMemory,
             Processors = Processors,
             DiskGB = DiskGB,
+            ExistingDisks = UseExistingDisk ? new[] { ExistingDiskPath.Trim() } : Array.Empty<string>(),
+            HostBuild = Platform.Build,
+            VirtualTpm = HasVirtualTpm,
             SwitchName = SwitchName,
             LegacyNetworkAdapter = LegacyNetworkAdapter && Generation == 1,
             CompatibilityForOlderOperatingSystems = CompatibilityForOlderOperatingSystems,
             InstallerIsoPath = disc ? IsoPath.Trim() : null,
             SecureBoot = Generation == 2 ? SecureBoot : SecureBootTemplate.Off,
-            StartAfterCreate = StartAfterCreate && disc,
+            StartAfterCreate = StartAfterCreate && CanStart,
             Answer = answer,
             Notes = MakeNotes(),
         };
@@ -307,7 +357,12 @@ public sealed class NewVmDraft
             AutoLogon = AutoLogon,
             Locale = Locale,
         };
-        return new AnswerContext(Profile, settings, Generation);
+        return new AnswerContext(Profile, settings, Generation)
+        {
+            HasTpm = HasVirtualTpm,
+            HasSecureBoot = Generation == 2 && SecureBoot != SecureBootTemplate.Off,
+            MemoryMB = MemoryMB,
+        };
     }
 
     /// <summary>

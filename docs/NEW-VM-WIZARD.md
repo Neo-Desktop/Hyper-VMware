@@ -48,8 +48,8 @@ Do one of these steps:
 | Guest Operating System Installation | Select the installer disc image, or select **I will install the operating system later**. The wizard reads the disc and shows the operating system that it found. You can select a different operating system in the list. |
 | Easy Install Information | Type the full name, the user name and the password. For Windows, you can also type a product key and select the edition. This page shows only for Easy Install. |
 | Name the Virtual Machine | Type the name and the folder on the host. |
-| Specify Disk Capacity | Type the maximum size of the virtual hard disk. The disk is a dynamically expanding VHDX file. |
-| Customize Hardware | Change the memory, the processors, the network switch, the legacy network adapter, the generation, Secure Boot and the processor compatibility for older operating systems. The wizard sets the recommended values for the operating system. |
+| Select a Disk | Make a new virtual hard disk and type its maximum size, or select a virtual hard disk that is already on the host. A new disk is a dynamically expanding VHDX file. |
+| Customize Hardware | Change the memory, the processors, the network switch, the legacy network adapter, the generation, Secure Boot, the virtual TPM and the processor compatibility for older operating systems. The wizard sets the recommended values for the operating system. |
 | Ready to Create Virtual Machine | Examine the settings. Select or clear **Power on this virtual machine after creation**. |
 
 Click **Finish** on any page to go to the end. The wizard checks all pages first. If a page has an error, the wizard shows that page.
@@ -59,7 +59,7 @@ Click **Finish** on any page to go to the end. The wizard checks all pages first
 1. Open the wizard.
 2. Select **Installer disc image file (iso)**. Click **Browse** and select the ISO file.
 
-   NOTE: The path must be a path on the Hyper-V host. For a remote host, use a path on the host, for example `D:\ISO\ubuntu.iso`. The wizard reads the file through the administrative share (`\\host\D$`).
+   NOTE: The path must be a path on the Hyper-V host. For a remote host, Browse shows the files of the host. The wizard reads the file through the administrative share (`\\host\D$`).
 
 3. Make sure that the wizard shows the correct operating system, and that **Use Easy Install** is selected.
 4. Click **Next**.
@@ -80,6 +80,26 @@ The wizard shows each step. When it completes, it opens the tab of the new virtu
 
 The virtual machine gets an empty disk and an empty DVD drive. It does not start.
 
+### 5.1 Create a virtual machine from an existing disk
+
+1. Open the wizard.
+2. Select **I will install the operating system later**. Select the operating system of the disk in the list.
+3. On the Select a Disk page, select **Use an existing virtual hard disk**. Click **Browse** and select the file.
+4. On the Customize Hardware page, select the generation that the operating system was installed with. A disk from a generation 1 virtual machine does not start in generation 2.
+5. Complete the other pages and click **Finish**.
+
+The file stays in its folder. If the creation fails, the wizard does not delete the file.
+
+WARNING: Do not select a disk that a different virtual machine uses, or a disk that is the parent of a snapshot or of a linked clone. A change to a parent disk damages its child disks.
+
+You can also use an existing disk with an installer disc. Then **Use Easy Install** must be off, because Easy Install erases the disk.
+
+### 5.2 Virtual TPM
+
+Windows 11 needs a TPM. The wizard selects the virtual TPM for Windows 11. For other operating systems, you can select it. The virtual machine must be generation 2.
+
+The TPM uses a local key protector. Its keys are in the certificate store of the host. To start the virtual machine on a different host, copy the certificates of the guardian to that host first. See [VM-ENCRYPTION.md](VM-ENCRYPTION.md#5-key-protectors).
+
 ## 6. After the installation
 
 The answer disc stays in the second DVD drive. Its file is `<location>\<name>\Easy Install\easy-install.iso`.
@@ -94,11 +114,12 @@ WARNING: For Windows, the answer disc contains the password in an encoded form. 
 | The Windows console stops at "Press any key to boot from CD or DVD". | The host was slow, and the keys came too late. | Push a key in the console. |
 | The Ubuntu console shows the boot menu, and the installation does not start. | The GRUB menu came after the boot keys. | Type `c`, then `linux /casper/vmlinuz autoinstall ---`, `initrd /casper/initrd` and `boot`. |
 | The Ubuntu installer asks "Continue with autoinstall?". | The kernel command line does not contain `autoinstall`. | Type `yes`. |
-| Windows 11 Setup says that the computer does not meet the requirements. | The edition or the disc does not accept the setup bypass. | Add a virtual TPM in the virtual machine settings, then start the virtual machine again. |
+| Windows 11 Setup says that the computer does not meet the requirements. | The virtual machine has no virtual TPM, and the disc does not accept the setup bypass. | Turn on the virtual TPM in the virtual machine settings, then start the virtual machine again. |
 | The creation fails. | A step on the host failed. The wizard shows the step and the cause. | Correct the cause and click **Back**, then **Finish**. The wizard removes the parts that it created before the error. |
 
 ## 8. Limits
 
-- The wizard does not add a virtual TPM. Windows 11 Easy Install uses the Windows Setup bypass for TPM, Secure Boot and memory checks.
+- The number of processors and the memory have the limits of the host. See [VM-SETTINGS-ADVANCED.md](VM-SETTINGS-ADVANCED.md#21-processor-and-memory-limits).
+- When the virtual TPM is off, Secure Boot is off or the memory is less than 4 GB, Windows 11 Easy Install turns off that check of Windows Setup.
 - Easy Install for Debian is not available. The Debian installer reads an answer file only from a boot parameter or a changed installer disc.
 - The answer disc is not removed automatically after the installation.

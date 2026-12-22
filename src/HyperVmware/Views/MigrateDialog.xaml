@@ -36,8 +36,7 @@
                 <Label Content="{Binding FolderLabel}" Target="{Binding ElementName=FolderBox}" Padding="0,0,0,4" />
                 <DockPanel>
                     <Button DockPanel.Dock="Right" Content="_Browse..." Width="84" Margin="8,0,0,0" Click="OnBrowseClick"
-                            IsEnabled="{Binding CanBrowseFolder}"
-                            ToolTip="Browse is available only for a folder on this computer. For a remote host, type the path on the host." />
+                            IsEnabled="{Binding CanBrowseFolder}" />
                     <TextBox x:Name="FolderBox" Text="{Binding DestinationFolder, UpdateSourceTrigger=PropertyChanged}" Padding="2" />
                 </DockPanel>
                 <TextBlock Margin="0,2,0,0" Foreground="{DynamicResource SubtleTextBrush}" TextWrapping="Wrap"

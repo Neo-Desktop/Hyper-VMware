@@ -21,8 +21,7 @@
             <Label Content="Export _to this file on the host:" Target="{Binding ElementName=TargetBox}" Padding="0,0,0,4" Margin="0,14,0,0" />
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="_Browse..." Width="84" Margin="8,0,0,0" Click="OnBrowseClick"
-                        IsEnabled="{Binding CanBrowse}"
-                        ToolTip="Browse is available only for this computer. For a remote host, type the path on the host." />
+                        IsEnabled="{Binding CanBrowse}" />
                 <TextBox x:Name="TargetBox" Text="{Binding TargetPath, UpdateSourceTrigger=PropertyChanged}" Padding="2" />
             </DockPanel>
             <RadioButton Content="One file (.o_va)" IsChecked="{Binding IsOva}" GroupName="Format" Margin="0,8,0,2" />

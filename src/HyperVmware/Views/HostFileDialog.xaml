@@ -1,0 +1,62 @@
+<!-- The file dialog for a remote host. The Windows file dialogs show only the files of this computer. -->
+<Window x:Class="HyperVmware.Views.HostFileDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:globalization="clr-namespace:System.Globalization;assembly=System.Runtime"
+        Title="{Binding Title}"
+        Width="680" Height="460" MinWidth="480" MinHeight="320"
+        Background="{DynamicResource FrameBrush}" Foreground="{DynamicResource TextBrush}"
+        FontFamily="Segoe UI" FontSize="12"
+        ShowInTaskbar="False" ResizeMode="CanResizeWithGrip" WindowStartupLocation="CenterOwner">
+    <DockPanel Margin="12">
+        <!-- Address bar. -->
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+            <Button DockPanel.Dock="Left" Command="{Binding UpCommand}" Width="32" Margin="0,0,6,0" ToolTip="Up one level">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE74A;" />
+            </Button>
+            <Button DockPanel.Dock="Right" Content="_Go" Command="{Binding GoCommand}" Width="48" Margin="6,0,0,0" />
+            <TextBox x:Name="FolderBox" Text="{Binding FolderText, UpdateSourceTrigger=PropertyChanged}" Padding="2" VerticalContentAlignment="Center"
+                     KeyDown="OnFolderKeyDown" AutomationProperties.Name="Folder on the host" />
+        </DockPanel>
+
+        <!-- Buttons. -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="OK" Width="84" IsDefault="True" Click="OnOkClick" Margin="0,0,8,0" />
+                <Button Content="Cancel" Width="84" IsCancel="True" />
+            </StackPanel>
+            <TextBlock Text="Reading the folder..." Foreground="{DynamicResource SubtleTextBrush}" VerticalAlignment="Center"
+                       Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+        </DockPanel>
+
+        <!-- Name and file type. -->
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+            <Label DockPanel.Dock="Left" Content="{Binding NameLabel}" Target="{Binding ElementName=NameBox}" Padding="0,0,8,0" VerticalAlignment="Center" />
+            <ComboBox DockPanel.Dock="Right" Width="220" Margin="8,0,0,0" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}"
+                      Visibility="{Binding ShowsFiles, Converter={StaticResource BoolToVisibility}}" AutomationProperties.Name="File type" />
+            <TextBox x:Name="NameBox" Text="{Binding FileName, UpdateSourceTrigger=PropertyChanged}" Padding="2" VerticalContentAlignment="Center" />
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Bottom" Text="{Binding ErrorText}" Foreground="{DynamicResource ErrorBrush}" TextWrapping="Wrap" Margin="0,8,0,0"
+                   Visibility="{Binding HasError, Converter={StaticResource BoolToVisibility}}" />
+
+        <!-- Folders and files. -->
+        <ListView ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" SelectionMode="Single" MouseDoubleClick="OnItemDoubleClick">
+            <ListView.View>
+                <GridView>
+                    <GridViewColumn Header="Name" Width="360">
+                        <GridViewColumn.CellTemplate>
+                            <DataTemplate>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" Margin="0,0,8,0" VerticalAlignment="Center" />
+                                    <TextBlock Text="{Binding Name}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </GridViewColumn.CellTemplate>
+                    </GridViewColumn>
+                    <GridViewColumn Header="Date modified" Width="140" DisplayMemberBinding="{Binding Modified, StringFormat=g, ConverterCulture={x:Static globalization:CultureInfo.CurrentCulture}}" />
+                    <GridViewColumn Header="Size" Width="110" DisplayMemberBinding="{Binding SizeText}" />
+                </GridView>
+            </ListView.View>
+        </ListView>
+    </DockPanel>
+</Window>

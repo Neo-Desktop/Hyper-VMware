@@ -8,6 +8,9 @@ namespace HyperVmware.Views;
 /// </summary>
 public partial class OvfExportDialog : TransferDialogWindow
 {
+    private const string OvaFilter = "OVF package in one file (*.ova)|*.ova";
+    private const string OvfFilter = "OVF descriptor and disk files (*.ovf)|*.ovf";
+
     private readonly OvfExportDialogViewModel _viewModel;
 
     /// <summary>
@@ -29,7 +32,9 @@ public partial class OvfExportDialog : TransferDialogWindow
     /// <param name="e">Not used.</param>
     private void OnBrowseClick(object sender, RoutedEventArgs e)
     {
-        if (BrowseSaveFile("Export to OVF", "OVF package in one file (*.ova)|*.ova|OVF descriptor and disk files (*.ovf)|*.ovf", _viewModel.TargetPath) is { } file)
+        // The file dialogs select the first type, so the current format is first.
+        string filter = _viewModel.IsOvf ? $"{OvfFilter}|{OvaFilter}" : $"{OvaFilter}|{OvfFilter}";
+        if (BrowseSaveFile("Export to OVF", filter, _viewModel.TargetPath.Trim()) is { } file)
         {
             _viewModel.TargetPath = file;
         }

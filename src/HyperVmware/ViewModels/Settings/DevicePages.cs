@@ -184,7 +184,7 @@ public abstract class DrivePageViewModel : DevicePageViewModel, IMediaFilePage
     /// <param name="original">The settings that the service read.</param>
     /// <param name="drive">The drive.</param>
     /// <param name="controller">The controller of the drive.</param>
-    /// <param name="freeNodes">Gives the free locations that this drive can move to. Only new drives can move.</param>
+    /// <param name="freeNodes">Gives the free locations that this drive can move to.</param>
     protected DrivePageViewModel(
         VmHardwareSettings original, DriveSettings drive, StorageControllerSettings controller, Func<DrivePageViewModel, IReadOnlyList<DeviceNode>> freeNodes)
         : base(original, drive.Id)
@@ -210,6 +210,7 @@ public abstract class DrivePageViewModel : DevicePageViewModel, IMediaFilePage
             if (value is not null && Edit(ref _node, value))
             {
                 OnPropertyChanged(nameof(NodeChoices));
+                OnPropertyChanged(nameof(NodeNote));
                 OnNodeChanged();
             }
         }
@@ -225,8 +226,32 @@ public abstract class DrivePageViewModel : DevicePageViewModel, IMediaFilePage
     /// <summary>The locations that the user can select: the current location and the free locations.</summary>
     public IReadOnlyList<DeviceNode> NodeChoices => new[] { Node }.Concat(_freeNodes(this)).ToList();
 
-    /// <summary>True when the user can change the location. Only a new drive can move.</summary>
-    public bool CanEditNode => IsNew;
+    /// <summary>
+    /// True when the user can change the location. A drive that exists can move only while the virtual machine is off,
+    /// because the host detaches it and attaches it again. A disk with snapshots does not move, so that its snapshot files stay safe.
+    /// </summary>
+    public bool CanEditNode => IsNew || (!IsRunning && IsEditable && !VirtualDiskRules.IsCheckpointDisk(Drive.MediaPath));
+
+    /// <summary>The text next to the location: why the drive cannot move, or what a move does.</summary>
+    public string NodeNote
+    {
+        get
+        {
+            if (Original.IsSnapshot)
+            {
+                return string.Empty;
+            }
+
+            if (!CanEditNode)
+            {
+                return IsRunning ? "Power off the virtual machine to move the drive." : "Delete the snapshots before you move this disk.";
+            }
+
+            return Original.Generation == 1 && Kind == DriveKind.HardDisk && Node.Controller.Kind == ControllerKind.Scsi
+                ? "A generation 1 virtual machine cannot start from a SCSI disk."
+                : "To move the drive, select a free location.";
+        }
+    }
 
     /// <summary>The path of the media file (VHD, VHDX or ISO) on the host. Empty when there is no media.</summary>
     public string MediaPath
@@ -239,7 +264,7 @@ public abstract class DrivePageViewModel : DevicePageViewModel, IMediaFilePage
     protected string MediaName => ImageMediaRules.FileName(MediaPath);
 
     /// <inheritdoc />
-    public bool CanBrowse => Original.HostIsLocal && IsEditable;
+    public bool CanBrowse => IsEditable;
 
     /// <inheritdoc />
     public abstract string BrowseFilter { get; }
@@ -604,7 +629,7 @@ public sealed class FloppyDrivePageViewModel : SettingsPageViewModel, IMediaFile
     public string BrowseFilter => CreateNew ? FloppyDriveSettings.NewDiskFilter : FloppyImageFormat.DialogFilter;
 
     /// <inheritdoc />
-    public bool CanBrowse => Original.HostIsLocal;
+    public bool CanBrowse => IsEditable;
 
     /// <inheritdoc />
     public bool BrowsesForNewFile => CreateNew;

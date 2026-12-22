@@ -93,7 +93,12 @@ public sealed class VmSettingsEditor : ObservableObject
         OptionsPages.Add(new GeneralPageViewModel(original));
         OptionsPages.Add(new AutomaticActionsPageViewModel(original));
         OptionsPages.Add(new CheckpointsPageViewModel(original));
-        OptionsPages.Add(new AutoProtectPageViewModel(original));
+        if (!original.IsSnapshot)
+        {
+            // AutoProtect is a setting of the virtual machine. A snapshot does not keep it.
+            OptionsPages.Add(new AutoProtectPageViewModel(original));
+        }
+
         OptionsPages.Add(new IntegrationServicesPageViewModel(original));
         OptionsPages.Add(new FirmwarePageViewModel(original));
         if (original.Generation != 1)
@@ -157,7 +162,7 @@ public sealed class VmSettingsEditor : ObservableObject
     /// </summary>
     /// <param name="kind">The device type.</param>
     /// <returns>True when the device can be added.</returns>
-    public bool CanAdd(AddableDevice kind) => kind switch
+    public bool CanAdd(AddableDevice kind) => !Original.IsSnapshot && kind switch
     {
         AddableDevice.ScsiController => !IsRunning && ScsiControllers().Count() < MaxScsiControllers,
         AddableDevice.GpuPartition => !IsRunning && Original.AvailableGpus.Count > 0,
@@ -382,7 +387,7 @@ public sealed class VmSettingsEditor : ObservableObject
     /// <param name="page">The drive page.</param>
     /// <returns>The free locations. Only new drives can move, so this list is empty for other drives.</returns>
     private IReadOnlyList<DeviceNode> FreeNodesFor(DrivePageViewModel page) =>
-        page.IsNew ? FreeNodes(page).Where(n => n != page.Node && IsAllowed(n, page.Kind)).ToList() : Array.Empty<DeviceNode>();
+        page.CanEditNode ? FreeNodes(page).Where(n => n != page.Node && IsAllowed(n, page.Kind)).ToList() : Array.Empty<DeviceNode>();
 
     /// <summary>
     /// Finds the first free location for a new drive.
@@ -485,13 +490,26 @@ public sealed class VmSettingsEditor : ObservableObject
     /// <param name="controller">The controller of the drive.</param>
     /// <param name="createNew">True to make a new virtual disk file.</param>
     /// <returns>The page.</returns>
-    private DrivePageViewModel MakeDrivePage(DriveSettings drive, StorageControllerSettings controller, bool createNew) => drive.Kind switch
+    private DrivePageViewModel MakeDrivePage(DriveSettings drive, StorageControllerSettings controller, bool createNew)
     {
-        DriveKind.HardDisk => new HardDiskPageViewModel(Original, drive, controller, FreeNodesFor, createNew),
-        DriveKind.PhysicalDisk => new PhysicalDiskPageViewModel(Original, drive, controller, FreeNodesFor, FreePhysicalDisks),
-        DriveKind.KeyStorage => new KeyStorageDrivePageViewModel(Original, drive, controller, FreeNodesFor),
-        _ => new DvdDrivePageViewModel(Original, drive, controller, FreeNodesFor),
-    };
+        DrivePageViewModel page = drive.Kind switch
+        {
+            DriveKind.HardDisk => new HardDiskPageViewModel(Original, drive, controller, FreeNodesFor, createNew),
+            DriveKind.PhysicalDisk => new PhysicalDiskPageViewModel(Original, drive, controller, FreeNodesFor, FreePhysicalDisks),
+            DriveKind.KeyStorage => new KeyStorageDrivePageViewModel(Original, drive, controller, FreeNodesFor),
+            _ => new DvdDrivePageViewModel(Original, drive, controller, FreeNodesFor),
+        };
+
+        // A move changes the drive count of two controllers.
+        page.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(DrivePageViewModel.Node))
+            {
+                RefreshDevicePages();
+            }
+        };
+        return page;
+    }
 
     /// <summary>
     /// Puts a page into the hardware list at the position of its rank.

@@ -41,6 +41,9 @@ public sealed class VmSettingsChangePlan
     /// <summary>The drives that exist and have changes, as pairs of the old and the new value.</summary>
     public IReadOnlyList<(DriveSettings Old, DriveSettings New)> ChangedDrives { get; private init; } = Array.Empty<(DriveSettings, DriveSettings)>();
 
+    /// <summary>The changed drives that go to another controller or location. They are also in <see cref="ChangedDrives"/>.</summary>
+    public IReadOnlyList<(DriveSettings Old, DriveSettings New)> MovedDrives { get; private init; } = Array.Empty<(DriveSettings, DriveSettings)>();
+
     /// <summary>The network adapters to remove.</summary>
     public IReadOnlyList<NetworkAdapterSettings> RemovedAdapters { get; private init; } = Array.Empty<NetworkAdapterSettings>();
 
@@ -142,6 +145,7 @@ public sealed class VmSettingsChangePlan
             RemovedDrives = removedDrives,
             AddedDrives = addedDrives,
             ChangedDrives = changedDrives,
+            MovedDrives = changedDrives.Where(d => IsMove(d.Old, d.New)).ToList(),
             RemovedAdapters = removedAdapters,
             AddedAdapters = addedAdapters,
             ChangedAdapters = changedAdapters,
@@ -161,6 +165,15 @@ public sealed class VmSettingsChangePlan
             ChangedFibreChannelAdapters = changedFc,
         };
     }
+
+    /// <summary>
+    /// Tells if a drive goes to another controller or location.
+    /// </summary>
+    /// <param name="before">The drive before the edit.</param>
+    /// <param name="after">The drive after the edit.</param>
+    /// <returns>True when the location changed.</returns>
+    public static bool IsMove(DriveSettings before, DriveSettings after) =>
+        before.Location != after.Location || !string.Equals(before.ControllerId, after.ControllerId, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Compares the floppy drive before and after the edit. The drive is fixed hardware, so only a change of the

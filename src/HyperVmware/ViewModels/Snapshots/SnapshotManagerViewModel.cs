@@ -58,6 +58,7 @@ public sealed class SnapshotManagerViewModel : ObservableObject
         BranchCommand = new RelayCommand(async _ => await BranchAsync(), _ => CanChange && SelectedSnapshot is not null);
         DeleteCommand = new RelayCommand(async _ => await DeleteAsync(false), _ => CanDelete);
         DeleteTreeCommand = new RelayCommand(async _ => await DeleteAsync(true), _ => CanDelete);
+        SettingsCommand = new RelayCommand(_ => Transfer(t => t.ShowSettings), _ => CanTransfer);
         CloneCommand = new RelayCommand(_ => Transfer(t => t.Clone), _ => CanTransfer);
         ExportCommand = new RelayCommand(_ => Transfer(t => t.Export), _ => CanTransfer);
         SaveDetailsCommand = new RelayCommand(async _ => await SaveDetailsAsync(), _ => CanChange && IsDetailsChanged);
@@ -92,7 +93,7 @@ public sealed class SnapshotManagerViewModel : ObservableObject
     /// <summary>The text that tells why snapshots cannot be deleted. Null when the virtual machine is not a template.</summary>
     public string? TemplateNotice => VmTemplateRules.BlockReason(_isTemplate, TemplateGuardedOperation.DeleteSnapshot, VmName);
 
-    /// <summary>True when the window shows the Clone and Export operations.</summary>
+    /// <summary>True when the window shows the Settings, Clone and Export operations.</summary>
     public bool CanTransferSnapshots => _transfers is not null;
 
     /// <summary>The window title.</summary>
@@ -247,6 +248,9 @@ public sealed class SnapshotManagerViewModel : ObservableObject
 
     /// <summary>Deletes the selected checkpoint and all the checkpoints below it.</summary>
     public RelayCommand DeleteTreeCommand { get; }
+
+    /// <summary>Shows the virtual machine settings that the selected checkpoint keeps.</summary>
+    public RelayCommand SettingsCommand { get; }
 
     /// <summary>Opens the Clone wizard with the selected checkpoint as the source.</summary>
     public RelayCommand CloneCommand { get; }
@@ -449,7 +453,7 @@ public sealed class SnapshotManagerViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Starts a clone or an export of the selected checkpoint.
+    /// Shows the settings of the selected checkpoint, or starts a clone or an export of it.
     /// </summary>
     /// <param name="operation">Selects the operation of <see cref="ISnapshotTransfers"/>.</param>
     private void Transfer(Func<ISnapshotTransfers, Action<VmSnapshotInfo>> operation)

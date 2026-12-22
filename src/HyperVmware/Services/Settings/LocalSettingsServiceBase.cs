@@ -1,3 +1,4 @@
+using HyperVmware.Models;
 using HyperVmware.Models.Settings;
 
 namespace HyperVmware.Services.Settings;
@@ -36,6 +37,11 @@ public abstract class LocalSettingsServiceBase<T> : IVmSettingsService
         VmHardwareSettings settings = await _inner.GetSettingsAsync(vmId, cancellationToken);
         return With(settings, _store.Load(_host, settings.VmId));
     }
+
+    /// <inheritdoc />
+    /// <remarks>A checkpoint does not keep the added settings, so the result has their default values.</remarks>
+    public Task<VmHardwareSettings> GetSnapshotSettingsAsync(string vmId, VmSnapshotInfo snapshot, CancellationToken cancellationToken = default) =>
+        _inner.GetSnapshotSettingsAsync(vmId, snapshot, cancellationToken);
 
     /// <inheritdoc />
     /// <remarks>The host changes come first. When they fail, the added settings do not change.</remarks>

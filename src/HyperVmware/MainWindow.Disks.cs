@@ -39,7 +39,7 @@ public partial class MainWindow
         }
 
         var owner = new DiskOwner(settings, vm.Id, vm.Name, vm.State);
-        ShowDiskUtilities(new DiskUtilitiesViewModel(App.GetDiskService(connection), DiskPrompt(), owner) { CanBrowse = connection.IsLocal });
+        ShowDiskUtilities(new DiskUtilitiesViewModel(App.GetDiskService(connection), DiskPrompt(), owner), connection);
         await _viewModel.RefreshAsync(force: true);
     }
 
@@ -57,17 +57,16 @@ public partial class MainWindow
             return;
         }
 
-        ShowDiskUtilities(new DiskUtilitiesViewModel(App.GetDiskService(host.Connection), DiskPrompt(), host.DisplayName)
-        {
-            CanBrowse = host.Connection.IsLocal,
-        });
+        ShowDiskUtilities(new DiskUtilitiesViewModel(App.GetDiskService(host.Connection), DiskPrompt(), host.DisplayName), host.Connection);
     }
 
     /// <summary>
     /// Shows the Virtual Disk Utilities dialog and waits until it closes.
     /// </summary>
     /// <param name="viewModel">The view model.</param>
-    private void ShowDiskUtilities(DiskUtilitiesViewModel viewModel) => new DiskUtilitiesDialog(viewModel) { Owner = this }.ShowDialog();
+    /// <param name="connection">The host of the disks. The Browse buttons show its files.</param>
+    private void ShowDiskUtilities(DiskUtilitiesViewModel viewModel, HostConnection connection) =>
+        new DiskUtilitiesDialog(viewModel) { Owner = this }.ForHost(connection).ShowDialog();
 
     /// <summary>
     /// Makes the prompt of the disk utilities. Its messages show above the open dialog.

@@ -275,8 +275,7 @@
         <GroupBox Header="Virtual device node" Style="{StaticResource Group}">
             <StackPanel Orientation="Horizontal">
                 <ComboBox Width="160" ItemsSource="{Binding NodeChoices}" SelectedItem="{Binding Node}" IsEnabled="{Binding CanEditNode}" />
-                <TextBlock Text="The location of a drive can change only before you apply." Style="{StaticResource Note}" Margin="10,0,0,0" VerticalAlignment="Center"
-                           Visibility="{Binding CanEditNode, Converter={StaticResource BoolToVisibility}}" />
+                <TextBlock Text="{Binding NodeNote}" Style="{StaticResource Note}" Margin="10,0,0,0" VerticalAlignment="Center" />
             </StackPanel>
         </GroupBox>
     </DataTemplate>
@@ -744,8 +743,7 @@
             <GroupBox Header="Smart paging file location" Style="{StaticResource Group}">
                 <StackPanel>
                     <DockPanel IsEnabled="{Binding CanEditPaths}">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}" Click="OnBrowseFolderClick" Tag="{Binding ElementName=PagingBox}"
-                                IsEnabled="{Binding Original.HostIsLocal}" />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}" Click="OnBrowseFolderClick" Tag="{Binding ElementName=PagingBox}" />
                         <TextBox x:Name="PagingBox" Text="{Binding SmartPagingPath, UpdateSourceTrigger=PropertyChanged}" />
                     </DockPanel>
                     <TextBlock Style="{StaticResource Note}" Text="Hyper-V uses this file when the virtual machine restarts and the host does not have sufficient memory." />
@@ -809,8 +807,7 @@
             </GroupBox>
             <GroupBox Header="Snapshot file location" Style="{StaticResource Group}">
                 <DockPanel IsEnabled="{Binding CanEditPath}">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}" Click="OnBrowseFolderClick" Tag="{Binding ElementName=SnapshotBox}"
-                            IsEnabled="{Binding Original.HostIsLocal}" />
+                    <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}" Click="OnBrowseFolderClick" Tag="{Binding ElementName=SnapshotBox}" />
                     <TextBox x:Name="SnapshotBox" Text="{Binding CheckpointPath, UpdateSourceTrigger=PropertyChanged}" />
                 </DockPanel>
             </GroupBox>
@@ -968,9 +965,7 @@
                 <StackPanel>
                     <TextBlock Style="{StaticResource Note}" Text="{Binding Note}" />
                     <DockPanel>
-                        <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}" Click="OnBrowseFolderClick" Tag="{Binding ElementName=HostFolderBox}"
-                                IsEnabled="{Binding CanBrowse}"
-                                ToolTip="Browse is available only for this computer. For a remote host, type the path on the host." />
+                        <Button DockPanel.Dock="Right" Style="{StaticResource BrowseButton}" Click="OnBrowseFolderClick" Tag="{Binding ElementName=HostFolderBox}" />
                         <TextBox x:Name="HostFolderBox" Text="{Binding Path, UpdateSourceTrigger=PropertyChanged}" />
                     </DockPanel>
                     <TextBlock Style="{StaticResource Note}" Text="If the folder is not on the host, it is made when you apply the change." />

@@ -43,8 +43,8 @@ public partial class MainWindow
     /// <param name="snapshot">The snapshot to export as a new virtual machine, or null to export the virtual machine.</param>
     private static void ShowExportDialog(VmItemViewModel vm, HostConnection connection, Window owner, VmSnapshotInfo? snapshot)
     {
-        var viewModel = new ExportDialogViewModel(App.CreateTransferService(connection), vm, snapshot) { CanBrowse = connection.IsLocal };
-        new ExportDialog(viewModel) { Owner = owner }.ShowDialog();
+        var viewModel = new ExportDialogViewModel(App.CreateTransferService(connection), vm, snapshot);
+        new ExportDialog(viewModel) { Owner = owner }.ForHost(connection).ShowDialog();
     }
 
     /// <summary>
@@ -64,7 +64,7 @@ public partial class MainWindow
             return;
         }
 
-        new OvfExportDialog(App.CreateOvfExportDialog(connection, settings, vm)) { Owner = this }.ShowDialog();
+        new OvfExportDialog(App.CreateOvfExportDialog(connection, settings, vm)) { Owner = this }.ForHost(connection).ShowDialog();
     }
 
     /// <summary>
@@ -79,9 +79,9 @@ public partial class MainWindow
             return;
         }
 
-        var viewModel = new ImportDialogViewModel(App.CreateTransferService(connection)) { CanBrowse = connection.IsLocal };
+        var viewModel = new ImportDialogViewModel(App.CreateTransferService(connection));
         viewModel.Completed += async (_, _) => await _viewModel.RefreshAsync();
-        new ImportDialog(viewModel) { Owner = this }.ShowDialog();
+        new ImportDialog(viewModel) { Owner = this }.ForHost(connection).ShowDialog();
     }
 
     /// <summary>
@@ -96,9 +96,9 @@ public partial class MainWindow
             return;
         }
 
-        var viewModel = new ForeignImportDialogViewModel(App.CreateForeignImporter(connection)) { CanBrowse = connection.IsLocal };
+        var viewModel = new ForeignImportDialogViewModel(App.CreateForeignImporter(connection));
         viewModel.Completed += async (_, _) => await _viewModel.RefreshAsync();
-        new ForeignImportDialog(viewModel) { Owner = this }.ShowDialog();
+        new ForeignImportDialog(viewModel) { Owner = this }.ForHost(connection).ShowDialog();
     }
 
     /// <summary>

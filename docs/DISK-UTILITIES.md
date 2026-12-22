@@ -25,7 +25,7 @@ For the other disk files on a host, click Edit > Virtual Disk Utilities. You can
 
 ## Open a disk
 
-1. In "Open a disk on the host", type the path. On this computer, you can also click Browse.
+1. In "Open a disk on the host", type the path, or click Browse. For a remote host, Browse shows the files of the host.
 2. Click Open.
 
 The disk goes into the list. "Used by" shows the virtual machines that use the disk, and the virtual machines that use a child of it, for example a snapshot or a linked clone. To examine the parent, click Open Parent.

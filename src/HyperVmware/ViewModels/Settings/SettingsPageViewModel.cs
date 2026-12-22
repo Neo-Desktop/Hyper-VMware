@@ -30,8 +30,11 @@ public abstract class SettingsPageViewModel : SettingsPageBase
     /// <summary>True when this page cannot change while the virtual machine runs. Pages override this value.</summary>
     protected virtual bool LockedWhileRunning => false;
 
-    /// <summary>True when the page is read-only because the virtual machine runs.</summary>
-    public override bool IsLocked => IsRunning && LockedWhileRunning;
+    /// <summary>True when the page is read-only: the virtual machine runs, or the settings are from a snapshot.</summary>
+    public override bool IsLocked => Original.IsSnapshot || NeedsPowerOff;
+
+    /// <summary>True when the page is read-only until the user powers off the virtual machine.</summary>
+    public bool NeedsPowerOff => IsRunning && LockedWhileRunning;
 
     /// <summary>
     /// Puts the values of the page into the builder.
@@ -66,7 +69,7 @@ public abstract class DevicePageViewModel : SettingsPageViewModel
     protected virtual bool HotRemovable => false;
 
     /// <summary>True when the user can remove the device now.</summary>
-    public virtual bool CanRemove => IsNew || !IsRunning || HotRemovable;
+    public virtual bool CanRemove => !Original.IsSnapshot && (IsNew || !IsRunning || HotRemovable);
 }
 
 /// <summary>

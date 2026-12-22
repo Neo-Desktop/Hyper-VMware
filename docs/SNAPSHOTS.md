@@ -90,6 +90,13 @@ Hyper-V merges the disk files in the background. The merge can continue after th
 
 The export has the configuration and the disks of the snapshot, as a virtual machine with no snapshots. To make the new virtual machine, click File > Import Virtual Machine and select the export folder. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 
+### 2.8.1 See the settings of a snapshot
+
+1. Select the snapshot.
+2. Click Settings. You can also right-click the snapshot and click Settings.
+
+The Virtual Machine Settings dialog opens with the hardware and the options that the snapshot keeps. The dialog is read-only. To use these settings, go to the snapshot.
+
 ### 2.9 Snapshots of a template
 
 When template mode is on, Delete and Delete with Children are not available, and the Snapshot Manager tells why. Linked clones can use the snapshot disks. See [TEMPLATES.md](TEMPLATES.md).

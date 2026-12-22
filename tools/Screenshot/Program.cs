@@ -7,6 +7,7 @@ using System.Windows.Threading;
 using HyperVmware;
 using HyperVmware.Conversion.Import;
 using HyperVmware.Displays;
+using HyperVmware.EasyInstall.Provisioning;
 using HyperVmware.Library;
 using HyperVmware.Models;
 using HyperVmware.Models.Settings;
@@ -16,6 +17,7 @@ using HyperVmware.Networking.Dhcp;
 using HyperVmware.Performance;
 using HyperVmware.Services;
 using HyperVmware.Services.Disks;
+using HyperVmware.Services.HostFiles;
 using HyperVmware.Services.HostSettings;
 using HyperVmware.Services.Migration;
 using HyperVmware.Services.OvfExport;
@@ -32,12 +34,14 @@ using HyperVmware.ViewModels.Disks;
 using HyperVmware.ViewModels.HostSettings;
 using HyperVmware.ViewModels.Library;
 using HyperVmware.ViewModels.Network;
+using HyperVmware.ViewModels.NewVm;
 using HyperVmware.ViewModels.Preferences;
 using HyperVmware.ViewModels.Replication;
 using HyperVmware.ViewModels.Settings;
 using HyperVmware.ViewModels.Storage;
 using HyperVmware.Views;
 using HyperVmware.Views.Disks;
+using HyperVmware.Views.NewVm;
 using HyperVmware.Views.Preferences;
 using HyperVmware.Views.Replication;
 using HyperVmware.Views.Settings;
@@ -166,9 +170,9 @@ public static class Program
 
         // The Hyper-V Settings dialog, as "Turn On Live Migration..." opens it, then on the Virtual Hard Disks page.
         var liveSettings = new HostSettingsDialogViewModel(
-            new DemoHostSettingsService(local.Connection), canBrowse: true, HostSettingsPageKind.LiveMigrations, turnOnLiveMigration: true);
+            new DemoHostSettingsService(local.Connection), HostSettingsPageKind.LiveMigrations, turnOnLiveMigration: true);
         RenderDialog(new HostSettingsDialog(liveSettings), Path.Combine(outDir, "host-settings-live-migration.png"));
-        var hostSettings = new HostSettingsDialogViewModel(new DemoHostSettingsService(local.Connection), canBrowse: true);
+        var hostSettings = new HostSettingsDialogViewModel(new DemoHostSettingsService(local.Connection));
         RenderDialog(new HostSettingsDialog(hostSettings), Path.Combine(outDir, "host-settings.png"));
 
         // The Team Settings dialog of the "Lab" team of the demo library.
@@ -198,11 +202,14 @@ public static class Program
         var export = new OvfExportDialogViewModel(
             new DemoOvfExporter(TimeSpan.Zero),
             async token => ExportMachineMapper.Map(await exportSettings.GetSettingsAsync(exportVm.Id, token), new HostFileMap()),
-            exportVm.Name) { CanBrowse = true };
+            exportVm.Name);
         RenderDialog(new OvfExportDialog(export), export.ReadAsync, Path.Combine(outDir, "export-ovf.png"));
 
         RenderDiskUtilities(local, outDir, string.Empty);
         RenderPassthroughSettings(outDir, string.Empty);
+        RenderNewVmWizard(outDir);
+        RenderSnapshotSettings(outDir);
+        RenderHostFileDialog(outDir);
         RenderReplication(outDir, local);
         RenderNetworkEditor(outDir);
         RenderVirtualSanManager(outDir);
@@ -286,7 +293,7 @@ public static class Program
         dialog.Close();
 
         // The dialog of a host with a differencing disk. The window is tall, so that the picture shows all the operations.
-        var hostDisks = new DiskUtilitiesViewModel(service, new MessageBoxPrompt(() => null), local.DisplayName) { CanBrowse = true };
+        var hostDisks = new DiskUtilitiesViewModel(service, new MessageBoxPrompt(() => null), local.DisplayName);
         RenderDialog(
             new DiskUtilitiesDialog(hostDisks) { Height = 1120 },
             () => hostDisks.OpenAsync(@"D:\VMs\Lab\web01-test.avhdx"),
@@ -297,7 +304,7 @@ public static class Program
         newDisk.IsDifferencing = true;
         RenderDialog(new NewDiskDialog(newDisk), Path.Combine(outDir, $"new-disk{suffix}.png"));
 
-        var import = new ImportDialogViewModel(new DemoVmTransferService(TimeSpan.Zero, "Lab Network")) { SourcePath = @"D:\Exports\Web01", CanBrowse = true };
+        var import = new ImportDialogViewModel(new DemoVmTransferService(TimeSpan.Zero, "Lab Network")) { SourcePath = @"D:\Exports\Web01" };
         RenderDialog(new ImportDialog(import), import.StartAsync, Path.Combine(outDir, $"import-networks{suffix}.png"));
     }
 
@@ -441,6 +448,68 @@ public static class Program
         Pump();
         Render(dialog, path);
         dialog.Close();
+    }
+
+    /// <summary>
+    /// Renders the disk page of the New Virtual Machine wizard with an existing disk, and the hardware page with a virtual TPM.
+    /// </summary>
+    /// <param name="outDir">The output folder.</param>
+    private static void RenderNewVmWizard(string outDir)
+    {
+        (Type Page, string File)[] pages =
+        {
+            (typeof(DiskPageViewModel), "new-vm-disk.png"),
+            (typeof(HardwarePageViewModel), "new-vm-hardware.png"),
+        };
+        foreach ((Type page, string file) in pages)
+        {
+            var wizard = new NewVmWizardViewModel(new DemoVmProvisioner(), "hv-lab-01", Array.Empty<string>());
+            RenderDialog(
+                new NewVmWizard(wizard),
+                async () =>
+                {
+                    await wizard.LoadAsync();
+                    wizard.Draft.Source = InstallSource.Later;
+                    wizard.Draft.UseExistingDisk = true;
+                    wizard.Draft.ExistingDiskPath = @"D:\VMs\Web 01\Web 01.vhdx";
+                    wizard.Draft.Name = "Web 01";
+                    for (int i = 0; i < 10 && wizard.CurrentPage.GetType() != page; i++)
+                    {
+                        wizard.NextCommand.Execute(null);
+                    }
+                },
+                Path.Combine(outDir, file));
+        }
+    }
+
+    /// <summary>
+    /// Renders the read-only settings of a snapshot.
+    /// </summary>
+    /// <param name="outDir">The output folder.</param>
+    private static void RenderSnapshotSettings(string outDir)
+    {
+        var source = new DemoHyperVService();
+        Task<IReadOnlyList<VirtualMachine>> list = source.GetVirtualMachinesAsync();
+        Wait(list);
+        VirtualMachine vm = list.Result[0];
+        var snapshot = new VmSnapshotInfo("Microsoft:" + Guid.Empty, "Before the update", DateTime.Now, null);
+        var model = new VmSettingsDialogViewModel(new DemoVmSettingsService(source.GetVirtualMachinesAsync), vm.Id, vm.Name, snapshot);
+        RenderDialog(new VmSettingsDialog(model), () => model.LoadAsync(), Path.Combine(outDir, "snapshot-settings.png"));
+    }
+
+    /// <summary>
+    /// Renders the file dialog for a remote host.
+    /// </summary>
+    /// <param name="outDir">The output folder.</param>
+    private static void RenderHostFileDialog(string outDir)
+    {
+        var request = new HostFileRequest(HostFileMode.OpenFile, "Browse for ISO Image")
+        {
+            Filter = "Disc images (*.iso)|*.iso|All files (*.*)|*.*",
+            InitialPath = @"D:\ISO\windows-server-2025.iso",
+        };
+        var model = new HostFileDialogViewModel(new DemoHostFileBrowser(), request, "hv-lab-02");
+        RenderDialog(new HostFileDialog(model), model.LoadAsync, Path.Combine(outDir, "host-file-dialog.png"));
     }
 
     /// <summary>

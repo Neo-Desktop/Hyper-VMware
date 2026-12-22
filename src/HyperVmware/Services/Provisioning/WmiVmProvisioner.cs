@@ -5,6 +5,8 @@ using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
 using HyperVmware.EasyInstall.GuestOs;
 using HyperVmware.EasyInstall.Provisioning;
+using HyperVmware.Services.Settings;
+using HyperVmware.Services.Wmi;
 
 namespace HyperVmware.Services.Provisioning;
 
@@ -47,6 +49,9 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
 
     /// <summary>The SCSI target and LUN in a UEFI device path, for example "Scsi(0,1)".</summary>
     private static readonly Regex ScsiLocation = new(@"Scsi\(\s*\d+\s*,\s*(\d+)\s*\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+    /// <summary>The maximum of dynamic memory that Hyper-V gives to a new virtual machine (1 TB), in megabytes.</summary>
+    private const ulong DefaultMaximumMemoryMB = 1048576;
 
     private readonly HostConnection _connection;
     private readonly string _hostDisplayName;
@@ -95,8 +100,8 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
             switches.Sort(StringComparer.CurrentCultureIgnoreCase);
             string? preferred = switches.FirstOrDefault(s => s.Equals("Default Switch", StringComparison.OrdinalIgnoreCase))
                 ?? switches.FirstOrDefault();
-            int processors = _connection.IsLocal ? Environment.ProcessorCount : 64;
-            return new ProvisioningDefaults(location, switches, preferred, processors);
+            return new ProvisioningDefaults(
+                location, switches, preferred, WmiHostPlatform.Read(Scope), WmiHostGuardian.ReadHost(Scope).ClientAvailable);
         }, "read the host defaults", cancellationToken);
     }
 
@@ -171,7 +176,7 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
             memory["VirtualQuantity"] = startup;
             memory["DynamicMemoryEnabled"] = plan.DynamicMemory;
             memory["Reservation"] = plan.DynamicMemory ? Math.Min(512UL, startup) : startup;
-            memory["Limit"] = plan.DynamicMemory ? 1048576UL : startup;
+            memory["Limit"] = plan.DynamicMemory ? Math.Max(DefaultMaximumMemoryMB, startup) : startup;
             processor["VirtualQuantity"] = (ulong)plan.Processors;
             processor["LimitCPUID"] = plan.CompatibilityForOlderOperatingSystems;
 
@@ -182,6 +187,17 @@ public sealed class WmiVmProvisioner : VmProvisionerBase
                 processor.GetText(TextFormat.WmiDtd20),
             }, cancellationToken).Dispose();
         }, "set the memory and the processors", cancellationToken);
+    }
+
+    /// <inheritdoc />
+    protected override Task AddTpmAsync(string vmId, CancellationToken cancellationToken)
+    {
+        return Run(() =>
+        {
+            using ManagementObject settings = SystemSettings(vmId);
+            WmiVmSecurity.AddLocalKeyProtector(Scope, settings, cancellationToken);
+            WmiVmSecurity.Modify(Scope, settings, s => s["TpmEnabled"] = true, cancellationToken);
+        }, "add the virtual TPM", cancellationToken);
     }
 
     /// <inheritdoc />
