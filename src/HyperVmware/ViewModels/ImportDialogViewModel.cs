@@ -1,4 +1,6 @@
+using System.Collections.ObjectModel;
 using System.IO;
+using HyperVmware.Manage;
 using HyperVmware.Models;
 using HyperVmware.Services;
 
@@ -44,6 +46,9 @@ public sealed class ImportDialogViewModel : TransferDialogViewModelBase
             string oldSuggestion = DestinationSuggestion;
             if (SetProperty(ref _sourcePath, value))
             {
+                // The switches belong to the last export.
+                MissingSwitches.Clear();
+                OnPropertyChanged(nameof(HasMissingSwitches));
                 OnPropertyChanged(nameof(DestinationSuggestion));
                 if (string.Equals(DestinationFolder, oldSuggestion, StringComparison.OrdinalIgnoreCase))
                 {
@@ -122,12 +127,19 @@ public sealed class ImportDialogViewModel : TransferDialogViewModelBase
     /// <summary>True when the mode copies files, so the dialog shows the destination folder.</summary>
     public bool NeedsDestination => Mode != VmImportMode.RegisterInPlace;
 
+    /// <summary>The switches that the last import did not find on the host. Empty before an import finds one.</summary>
+    public ObservableCollection<MissingSwitchViewModel> MissingSwitches { get; } = new();
+
+    /// <summary>True when the dialog shows the Networks part.</summary>
+    public bool HasMissingSwitches => MissingSwitches.Count > 0;
+
     /// <summary>The import settings from the current values.</summary>
     public VmImportOptions Options => new(
         SourcePath.Trim(),
         Mode,
         NeedsDestination ? DestinationFolder.Trim() : null,
-        string.IsNullOrWhiteSpace(NewName) ? null : NewName.Trim());
+        string.IsNullOrWhiteSpace(NewName) ? null : NewName.Trim(),
+        HasMissingSwitches ? MissingSwitches.ToDictionary(s => s.Id, s => s.Selected.Value, StringComparer.OrdinalIgnoreCase) : null);
 
     /// <inheritdoc />
     protected override bool CanStart =>
@@ -137,7 +149,18 @@ public sealed class ImportDialogViewModel : TransferDialogViewModelBase
     protected override async Task<string> RunCoreAsync(IProgress<VmTransferProgress> progress, CancellationToken cancellationToken)
     {
         VmImportOptions options = Options;
-        string name = await Service.ImportAsync(options, progress, cancellationToken);
+        string name;
+        try
+        {
+            name = await Service.ImportAsync(options, progress, cancellationToken);
+        }
+        catch (MissingSwitchException ex)
+        {
+            // The base class shows the message. The user selects the switches and starts the import again.
+            ShowMissingSwitches(ex);
+            throw;
+        }
+
         if (options.DestinationFolder is { } destination)
         {
             string parent = Path.GetDirectoryName(VmTransferServiceBase.TrimSeparators(destination)) ?? destination;
@@ -145,6 +168,25 @@ public sealed class ImportDialogViewModel : TransferDialogViewModelBase
         }
 
         return $"Imported \"{name}\".";
+    }
+
+    /// <summary>
+    /// Adds the missing switches to the Networks part. A row that is there already stays, unless its switch is missing again.
+    /// </summary>
+    /// <param name="error">The error of the import.</param>
+    private void ShowMissingSwitches(MissingSwitchException error)
+    {
+        foreach (MissingSwitch missing in error.Missing)
+        {
+            if (MissingSwitches.FirstOrDefault(s => s.Id.Equals(missing.Id, StringComparison.OrdinalIgnoreCase)) is { } old)
+            {
+                MissingSwitches.Remove(old);
+            }
+
+            MissingSwitches.Add(new MissingSwitchViewModel(missing, error.Available));
+        }
+
+        OnPropertyChanged(nameof(HasMissingSwitches));
     }
 
     /// <summary>

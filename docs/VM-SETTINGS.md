@@ -128,5 +128,4 @@ The dialog also sets the stop action, the cache types and the memory-mapped I/O 
 
 ## 7. Limits
 
-- The dialog does not show Fibre Channel adapters, GPU partitions or pass-through physical disks.
 - In demo mode (`--demo`), the changes stay in memory while the application runs. The Home list does not show them.

@@ -75,6 +75,37 @@ public class TransferFlowTests
     }
 
     /// <summary>
+    /// Makes sure that the Import dialog asks for a switch when the host does not have it, and that the second import uses the selection.
+    /// </summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task ImportDialog_AsksForAMissingSwitch()
+    {
+        var viewModel = new ImportDialogViewModel(new DemoVmTransferService(TimeSpan.Zero, "Lab Network"))
+        {
+            SourcePath = @"D:\Exports\Web01",
+            Mode = VmImportMode.RegisterInPlace,
+        };
+
+        await viewModel.StartAsync();
+        Assert.False(viewModel.IsDone);
+        Assert.True(viewModel.HasError);
+        MissingSwitchViewModel row = Assert.Single(viewModel.MissingSwitches);
+        Assert.Equal("Lab Network", row.Text);
+        Assert.Equal("Not connected", row.Selected.Text);
+
+        row.Selected = row.Choices.First(c => c.Value == "Default Switch");
+        Assert.Equal("Default Switch", viewModel.Options.SwitchSelection![row.Id]);
+        await viewModel.StartAsync();
+        Assert.True(viewModel.IsDone);
+
+        // A different export has different switches.
+        viewModel.SourcePath = @"D:\Exports\Web02";
+        Assert.False(viewModel.HasMissingSwitches);
+        Assert.Null(viewModel.Options.SwitchSelection);
+    }
+
+    /// <summary>
     /// Makes sure that the Import dialog completes and sends the Completed event.
     /// </summary>
     /// <returns>A task that completes when the test is done.</returns>

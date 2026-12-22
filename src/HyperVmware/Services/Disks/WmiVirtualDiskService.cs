@@ -1,6 +1,7 @@
 using System.IO;
 using System.Management;
 using System.Runtime.Versioning;
+using HyperVmware.Manage;
 using HyperVmware.Models;
 using HyperVmware.Models.Disks;
 using HyperVmware.Services.Settings;
@@ -14,6 +15,7 @@ namespace HyperVmware.Services.Disks;
 /// <item>Msvm_ImageManagementService.GetVirtualHardDiskSettingData and GetVirtualHardDiskState read the disk data.</item>
 /// <item>CompactVirtualHardDisk compacts. A VHDX disk is mounted read-only during the operation, which lets the host find more unused blocks.</item>
 /// <item>ConvertVirtualHardDisk makes the converted copy.</item>
+/// <item>CreateVirtualHardDisk, ResizeVirtualHardDisk, MergeVirtualHardDisk and SetParentVirtualHardDisk make, resize, merge and reconnect a disk.</item>
 /// <item>AttachVirtualHardDisk mounts a disk, and Msvm_MountedStorageImage.DetachVirtualHardDisk removes it.</item>
 /// </list>
 /// All the work runs on a background thread.
@@ -50,7 +52,10 @@ public sealed class WmiVirtualDiskService : VirtualDiskServiceBase
 
     /// <inheritdoc />
     protected override Task<bool> ExistsCoreAsync(string path, CancellationToken cancellationToken) =>
-        Task.Run(() => _connection.IsLocal ? File.Exists(path) : Session().HostFileExists(path), cancellationToken);
+        Task.Run(
+            // WMI cannot see a network path, but this computer can.
+            () => _connection.IsLocal || path.StartsWith(@"\\", StringComparison.Ordinal) ? File.Exists(path) : Session().HostFileExists(path),
+            cancellationToken);
 
     /// <inheritdoc />
     protected override Task CompactCoreAsync(VirtualDiskInfo disk, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken) =>
@@ -120,6 +125,95 @@ public sealed class WmiVirtualDiskService : VirtualDiskServiceBase
         }, cancellationToken);
 
     /// <inheritdoc />
+    protected override Task<VirtualDiskUse> GetUseCoreAsync(string path, CancellationToken cancellationToken) =>
+        Task.Run(() =>
+        {
+            WmiHostSession session = Session();
+            using ManagementObject images = session.GetSingleton("Msvm_ImageManagementService");
+            return VirtualDiskUse.Find(path, WmiDiskReader.ReadReferences(session), disk =>
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return WmiDiskReader.TryReadParent(images, disk);
+            });
+        }, cancellationToken);
+
+    /// <inheritdoc />
+    protected override Task CreateCoreAsync(VirtualDiskCreation creation, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken) =>
+        Task.Run(() =>
+        {
+            WmiHostSession session = Session();
+            if (Path.GetDirectoryName(creation.Path) is { Length: > 0 } folder)
+            {
+                session.EnsureHostFolder(folder);
+            }
+
+            string settings = WmiDiskProvisioner.DiskSettings(
+                session, creation.Path, (ushort)creation.Type, (ushort)VirtualDiskRules.FormatOf(creation.Path), creation.ParentPath,
+                creation.ParentPath is null ? creation.SizeBytes : 0);
+            try
+            {
+                RunImageMethod(
+                    "CreateVirtualHardDisk", new() { ["VirtualDiskSettingData"] = settings }, "Making the disk", progress, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                // Remove a part of the new file after a stop.
+                session.DeleteHostFiles(new[] { creation.Path });
+                throw;
+            }
+        }, cancellationToken);
+
+    /// <inheritdoc />
+    protected override Task ResizeCoreAsync(
+        VirtualDiskInfo disk, long sizeBytes, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken) =>
+        Task.Run(
+            () => RunImageMethod(
+                "ResizeVirtualHardDisk",
+                new() { ["Path"] = disk.Path, ["MaxInternalSize"] = (ulong)sizeBytes },
+                "Changing the size of the disk",
+                progress,
+                cancellationToken),
+            cancellationToken);
+
+    /// <inheritdoc />
+    protected override Task MergeCoreAsync(
+        VirtualDiskInfo child, VirtualDiskInfo parent, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken) =>
+        Task.Run(
+            () => RunImageMethod(
+                "MergeVirtualHardDisk",
+                new() { ["SourcePath"] = child.Path, ["DestinationPath"] = parent.Path },
+                "Merging the disk into its parent",
+                progress,
+                cancellationToken),
+            cancellationToken);
+
+    /// <inheritdoc />
+    protected override Task ReconnectCoreAsync(string path, string parentPath, bool ignoreMismatch, CancellationToken cancellationToken) =>
+        Task.Run(
+            () => RunImageMethod(
+                "SetParentVirtualHardDisk",
+                new() { ["ChildPath"] = path, ["ParentPath"] = parentPath, ["LeafPath"] = null, ["IgnoreIDMismatch"] = ignoreMismatch },
+                "Connecting the parent disk",
+                null,
+                cancellationToken),
+            cancellationToken);
+
+    /// <summary>
+    /// Calls a method of Msvm_ImageManagementService and waits for its job.
+    /// </summary>
+    /// <param name="method">The method name.</param>
+    /// <param name="inputs">The input parameters.</param>
+    /// <param name="step">The progress text.</param>
+    /// <param name="progress">Gets the progress. Can be null.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    private void RunImageMethod(
+        string method, Dictionary<string, object?> inputs, string step, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken)
+    {
+        using ManagementObject images = Session().GetSingleton("Msvm_ImageManagementService");
+        WmiMethodRunner.Invoke(images, method, inputs, step, progress, 0, 100, cancellationToken).Dispose();
+    }
+
+    /// <inheritdoc />
     protected override Task<VirtualDiskMount> MountCoreAsync(string path, bool readOnly, CancellationToken cancellationToken) =>
         Task.Run(() =>
         {
@@ -170,11 +264,18 @@ public sealed class WmiVirtualDiskService : VirtualDiskServiceBase
             settings = result["SettingData"] as string;
         }
 
-        string? state;
-        using (ManagementBaseObject result = WmiMethodRunner.Invoke(
-            images, "GetVirtualHardDiskState", input, "Reading the disk state", null, 0, 0, cancellationToken))
+        string? state = null;
+        string? readProblem = null;
+        try
         {
+            using ManagementBaseObject result = WmiMethodRunner.Invoke(
+                images, "GetVirtualHardDiskState", input, "Reading the disk state", null, 0, 0, cancellationToken);
             state = result["State"] as string;
+        }
+        catch (HyperVServiceException ex) when ((VirtualDiskType)CimXml.ReadNumber(settings, "Type") == VirtualDiskType.Differencing)
+        {
+            // The parent is probably missing. The settings are sufficient to connect the parent again.
+            readProblem = $"The host cannot read all the data of the disk. Examine its parent disk. {ex.Message}";
         }
 
         string? parent = WmiText.ReadProperty(settings is null ? null : new[] { settings }, "ParentPath").FirstOrDefault();
@@ -198,6 +299,11 @@ public sealed class WmiVirtualDiskService : VirtualDiskServiceBase
         {
             IsMounted = mounted,
             DriveLetters = letters,
+            BlockSize = CimXml.ReadNumber(settings, "BlockSize"),
+            LogicalSectorSize = (int)CimXml.ReadNumber(settings, "LogicalSectorSize"),
+            PhysicalSectorSize = (int)CimXml.ReadNumber(settings, "PhysicalSectorSize"),
+            MinInternalSize = CimXml.ReadNumber(state, "MinInternalSize"),
+            ReadProblem = readProblem,
             FragmentationPercent = state is not null && state.Contains("FragmentationPercentage", StringComparison.Ordinal)
                 ? (int)CimXml.ReadNumber(state, "FragmentationPercentage")
                 : null,

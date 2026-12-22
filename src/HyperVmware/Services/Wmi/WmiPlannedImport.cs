@@ -1,6 +1,7 @@
 using System.IO;
 using System.Management;
 using System.Runtime.Versioning;
+using HyperVmware.Manage;
 using HyperVmware.Models;
 
 namespace HyperVmware.Services.Wmi;
@@ -13,13 +14,19 @@ namespace HyperVmware.Services.Wmi;
 /// </summary>
 /// <remarks>
 /// The progress of <see cref="Run"/> goes from 0 to 99 percent:
-/// read 0-5, settings 5-6, disks 6-89, check 90-93, register 93-99.
+/// read 0-5, switches 5, settings 5-6, disks 6-89, check 90-93, register 93-99.
 /// </remarks>
 [SupportedOSPlatform("windows")]
 public class WmiPlannedImport
 {
     /// <summary>The name of the disk subfolder, the same as in Hyper-V Manager.</summary>
     public const string VirtualHardDisksFolder = "Virtual Hard Disks";
+
+    /// <summary>The EnabledState of a network adapter that is connected.</summary>
+    private const ushort EnabledStateOn = 2;
+
+    /// <summary>The EnabledState of a network adapter that is disconnected.</summary>
+    private const ushort EnabledStateOff = 3;
 
     /// <summary>The overall percent when the first disk starts.</summary>
     protected const int DisksFirstPercent = 6;
@@ -61,6 +68,21 @@ public class WmiPlannedImport
 
     /// <summary>The new display name, or null to keep the name.</summary>
     public string? NewName { get; init; }
+
+    /// <summary>
+    /// True to copy a virtual machine with snapshots. The disk files then stay as they are (<see cref="DiskChainCopyPlan"/>),
+    /// and <see cref="Disks"/> is not used. False to refuse a virtual machine with snapshots.
+    /// </summary>
+    public bool CopiesSnapshots { get; init; }
+
+    /// <summary>
+    /// True to connect the network adapters to a switch of the host when the switch in the configuration is not on the host.
+    /// A clone does not need this, because its source is on the same host.
+    /// </summary>
+    public bool ReconnectsSwitches { get; init; }
+
+    /// <summary>The switches that the user selected. See <see cref="VmImportOptions.SwitchSelection"/>.</summary>
+    public IReadOnlyDictionary<string, string>? SwitchSelection { get; init; }
 
     /// <summary>The host session.</summary>
     protected WmiHostSession Session { get; }
@@ -110,6 +132,7 @@ public class WmiPlannedImport
     /// <param name="progress">Gets the progress. Can be null.</param>
     /// <param name="cancellationToken">Token to stop the operation.</param>
     /// <returns>The display name of the new virtual machine.</returns>
+    /// <exception cref="MissingSwitchException">The host does not have a switch, and <see cref="SwitchSelection"/> does not replace it.</exception>
     /// <exception cref="HyperVServiceException">A step failed.</exception>
     /// <exception cref="OperationCanceledException">The operation was stopped.</exception>
     public string Run(IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken)
@@ -134,15 +157,25 @@ public class WmiPlannedImport
         using ManagementObject planned = Session.GetMethodResult(imported, "ImportedSystem", "Msvm_PlannedComputerSystem")
             ?? throw new HyperVServiceException("Hyper-V read the configuration, but did not give the planned virtual machine.");
         var madeDisks = new List<string>();
+        List<ManagementObject> snapshots = new();
 
         try
         {
             using ManagementObject systemSettings = Session.GetSystemSettings(planned);
+            snapshots = GetSnapshots(planned);
+            ManagementObject[] states = snapshots.Prepend(systemSettings).ToArray();
+
+            // Do this before the disk copy, so that the user does not wait for a copy that then fails.
+            if (ReconnectsSwitches)
+            {
+                ConnectSwitches(service, states, progress, cancellationToken);
+            }
+
             bool changed = false;
 
             if (DestinationFolder is not null)
             {
-                MoveToDestination(planned, systemSettings, DestinationFolder);
+                MoveToDestination(snapshots.Count > 0, systemSettings, DestinationFolder);
                 changed = true;
             }
 
@@ -167,7 +200,14 @@ public class WmiPlannedImport
 
             if (Disks is not null && DestinationFolder is not null)
             {
-                ReplaceDisks(service, systemSettings, Disks, DestinationFolder, madeDisks, progress, cancellationToken);
+                if (snapshots.Count > 0)
+                {
+                    CopyDiskChains(service, states, DestinationFolder, madeDisks, progress, cancellationToken);
+                }
+                else
+                {
+                    ReplaceDisks(service, systemSettings, Disks, DestinationFolder, madeDisks, progress, cancellationToken);
+                }
             }
 
             CustomizePlannedSystem(service, systemSettings, progress, cancellationToken);
@@ -201,6 +241,10 @@ public class WmiPlannedImport
             DestroyPlannedSystem(service, planned);
             Session.DeleteHostFiles(madeDisks);
             throw;
+        }
+        finally
+        {
+            snapshots.ForEach(s => s.Dispose());
         }
     }
 
@@ -251,41 +295,18 @@ public class WmiPlannedImport
     }
 
     /// <summary>
-    /// Gives a file name that is not used by another disk of the same operation: "disk.vhdx", then "disk (2).vhdx".
-    /// </summary>
-    /// <param name="name">The wanted file name.</param>
-    /// <param name="usedNames">The names that are used. The method adds the new name.</param>
-    /// <returns>The unique file name.</returns>
-    public static string UniqueFileName(string name, ISet<string> usedNames)
-    {
-        string stem = Path.GetFileNameWithoutExtension(name);
-        string extension = Path.GetExtension(name);
-        string candidate = name;
-        for (int n = 2; !usedNames.Add(candidate); n++)
-        {
-            candidate = $"{stem} ({n}){extension}";
-        }
-
-        return candidate;
-    }
-
-    /// <summary>
-    /// Prepares a planned system for a new folder. The method stops when the system has snapshots,
-    /// and sets the configuration, snapshot and smart paging folders to the destination folder.
+    /// Prepares a planned system for a new folder. The method sets the configuration, snapshot and smart paging folders to the destination folder.
     /// The caller must save <paramref name="systemSettings"/> with ModifySystemSettings.
     /// </summary>
-    /// <param name="planned">The planned system.</param>
+    /// <param name="hasSnapshots">True when the planned system has snapshots.</param>
     /// <param name="systemSettings">The Msvm_VirtualSystemSettingData of the planned system.</param>
     /// <param name="destination">The destination folder.</param>
-    /// <exception cref="HyperVServiceException">The planned system has snapshots.</exception>
-    private void MoveToDestination(ManagementObject planned, ManagementObject systemSettings, string destination)
+    /// <exception cref="HyperVServiceException">The planned system has snapshots, and <see cref="CopiesSnapshots"/> is false.</exception>
+    private void MoveToDestination(bool hasSnapshots, ManagementObject systemSettings, string destination)
     {
-        string wql = $"ASSOCIATORS OF {{{planned.Path.Path}}} WHERE AssocClass = Msvm_SnapshotOfVirtualSystem";
-        foreach (ManagementObject snapshot in Session.Query(wql))
+        if (hasSnapshots && !CopiesSnapshots)
         {
-            snapshot.Dispose();
-            throw new HyperVServiceException(
-                "This version cannot copy a virtual machine with snapshots. Use \"Register in place\", or export the virtual machine again without snapshots.");
+            throw new HyperVServiceException("The operation cannot copy a virtual machine with snapshots.");
         }
 
         string folder = HostOperationServiceBase.TrimSeparators(destination);
@@ -320,11 +341,7 @@ public class WmiPlannedImport
         using ManagementObject images = Session.GetSingleton("Msvm_ImageManagementService");
         string diskFolder = Path.Combine(HostOperationServiceBase.TrimSeparators(destination), VirtualHardDisksFolder);
 
-        List<ManagementObject> disks = Session.GetResourceSettings(systemSettings, "Msvm_StorageAllocationSettingData")
-            .Where(d => Convert.ToUInt16(d["ResourceType"]) == WmiHostSession.LogicalDiskResourceType
-                && d["HostResource"] is string[] { Length: > 0 } paths
-                && !string.IsNullOrWhiteSpace(paths[0]))
-            .ToList();
+        List<ManagementObject> disks = GetDisks(systemSettings);
 
         var usedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
@@ -332,7 +349,7 @@ public class WmiPlannedImport
         {
             using ManagementObject disk = disks[i];
             string source = ((string[])disk["HostResource"])[0];
-            string target = Path.Combine(diskFolder, UniqueFileName(DiskFileName(source, i), usedNames));
+            string target = Path.Combine(diskFolder, DiskChainCopyPlan.UniqueFileName(DiskFileName(source, i), usedNames));
             int from = DisksFirstPercent + ((DisksLastPercent - DisksFirstPercent) * i / disks.Count);
             int to = DisksFirstPercent + ((DisksLastPercent - DisksFirstPercent) * (i + 1) / disks.Count);
             string step = provisioner.StepText(i, disks.Count);
@@ -344,6 +361,188 @@ public class WmiPlannedImport
             ModifyResource(service, disk, step, progress, to, cancellationToken);
         }
     }
+
+    /// <summary>
+    /// Gets the settings of the snapshots of a planned system.
+    /// </summary>
+    /// <param name="planned">The planned system.</param>
+    /// <returns>The Msvm_VirtualSystemSettingData of each snapshot. The caller must dispose them.</returns>
+    private List<ManagementObject> GetSnapshots(ManagementObject planned) =>
+        Session.Query($"ASSOCIATORS OF {{{planned.Path.Path}}} WHERE AssocClass = Msvm_SnapshotOfVirtualSystem ResultClass = Msvm_VirtualSystemSettingData")
+            .Cast<ManagementObject>()
+            .ToList();
+
+    /// <summary>
+    /// Gets the virtual hard disks of the current state or of one snapshot.
+    /// </summary>
+    /// <param name="systemSettings">The Msvm_VirtualSystemSettingData.</param>
+    /// <returns>The Msvm_StorageAllocationSettingData objects that have a disk file. The caller must dispose them.</returns>
+    private List<ManagementObject> GetDisks(ManagementObject systemSettings) =>
+        Session.GetResourceSettings(systemSettings, "Msvm_StorageAllocationSettingData")
+            .Where(d => Convert.ToUInt16(d["ResourceType"]) == WmiHostSession.LogicalDiskResourceType
+                && d["HostResource"] is string[] { Length: > 0 } paths
+                && !string.IsNullOrWhiteSpace(paths[0]))
+            .ToList();
+
+    /// <summary>
+    /// Copies the disks of a virtual machine with snapshots. The copies have the same data and the same names as the sources.
+    /// The method then sets the parent of each copy, and changes the disk paths of the current state and of each snapshot.
+    /// </summary>
+    /// <param name="service">The Msvm_VirtualSystemManagementService.</param>
+    /// <param name="states">The settings of the current state and of the snapshots.</param>
+    /// <param name="destination">The destination folder.</param>
+    /// <param name="madeDisks">Gets the path of each new disk, so that the caller can remove them after an error.</param>
+    /// <param name="progress">Gets the progress. Can be null.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    private void CopyDiskChains(
+        ManagementObject service,
+        IReadOnlyList<ManagementObject> states,
+        string destination,
+        List<string> madeDisks,
+        IProgress<VmTransferProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        using ManagementObject images = Session.GetSingleton("Msvm_ImageManagementService");
+        List<ManagementObject> disks = states.SelectMany(GetDisks).ToList();
+        try
+        {
+            DiskChainCopyPlan plan = DiskChainCopyPlan.Create(
+                disks.Select(SourcePath),
+                path => WmiDiskReader.ReadParent(images, path, cancellationToken),
+                Path.Combine(HostOperationServiceBase.TrimSeparators(destination), VirtualHardDisksFolder));
+
+            for (int i = 0; i < plan.Copies.Count; i++)
+            {
+                DiskChainCopy copy = plan.Copies[i];
+                string step = $"Copying disk file {i + 1} of {plan.Copies.Count}";
+                int from = DisksFirstPercent + ((DisksLastPercent - DisksFirstPercent) * i / plan.Copies.Count);
+                int to = DisksFirstPercent + ((DisksLastPercent - DisksFirstPercent) * (i + 1) / plan.Copies.Count);
+                progress?.Report(new VmTransferProgress(from, step));
+                if (Session.HostFileExists(copy.Target))
+                {
+                    throw new HyperVServiceException($"The file {copy.Target} exists. Select a different destination folder.");
+                }
+
+                Session.CopyHostFile(
+                    copy.Source, copy.Target, p => progress?.Report(new VmTransferProgress(from + ((to - from) * p / 100), step)), cancellationToken);
+                madeDisks.Add(copy.Target);
+
+                if (copy.TargetParent is not null)
+                {
+                    // The copy of the parent has the same identifier. Thus, a mismatch is an error.
+                    WmiMethodRunner.Invoke(
+                        images,
+                        "SetParentVirtualHardDisk",
+                        new Dictionary<string, object?>
+                        {
+                            ["ChildPath"] = copy.Target,
+                            ["ParentPath"] = copy.TargetParent,
+                            ["LeafPath"] = null,
+                            ["IgnoreIDMismatch"] = false,
+                        },
+                        step,
+                        progress,
+                        to,
+                        to,
+                        cancellationToken).Dispose();
+                }
+            }
+
+            foreach (ManagementObject disk in disks)
+            {
+                disk["HostResource"] = new[] { plan.TargetOf(SourcePath(disk)) };
+                ModifyResource(service, disk, "Connecting the disks", progress, DisksLastPercent, cancellationToken);
+            }
+        }
+        finally
+        {
+            disks.ForEach(d => d.Dispose());
+        }
+
+        static string SourcePath(ManagementObject disk) => ((string[])disk["HostResource"])[0];
+    }
+
+    /// <summary>
+    /// Connects the network adapters of the current state and of the snapshots to the switches of the host.
+    /// See <see cref="SwitchConnectionPlan"/>.
+    /// </summary>
+    /// <param name="service">The Msvm_VirtualSystemManagementService.</param>
+    /// <param name="states">The settings of the current state and of the snapshots.</param>
+    /// <param name="progress">Gets the progress. Can be null.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    /// <exception cref="MissingSwitchException">The user must select a switch.</exception>
+    private void ConnectSwitches(
+        ManagementObject service, IEnumerable<ManagementObject> states, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken)
+    {
+        var settings = new Dictionary<string, ManagementObject>(StringComparer.Ordinal);
+        var switchPaths = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var connections = new List<AdapterConnection>();
+            foreach (ManagementObject item in states.SelectMany(s => Session.GetResourceSettings(s, "Msvm_EthernetPortAllocationSettingData")))
+            {
+                string id = (string)item["InstanceID"];
+                settings[id] = item;
+
+                // An adapter that is disconnected or that uses a switch pool does not need a switch of the host.
+                if (Convert.ToUInt16(item["EnabledState"] ?? EnabledStateOn) != EnabledStateOff
+                    && item["HostResource"] is string[] { Length: > 0 } paths
+                    && WmiText.ReadPathKey(paths[0], "Name") is { Length: > 0 } switchId)
+                {
+                    connections.Add(new AdapterConnection(id, switchId, ReadText(item, "LastKnownSwitchName")));
+                }
+            }
+
+            var hostSwitches = new List<HostSwitch>();
+            foreach (ManagementObject item in Session.Query("SELECT * FROM Msvm_VirtualEthernetSwitch"))
+            {
+                using (item)
+                {
+                    var hostSwitch = new HostSwitch((string)item["Name"], ReadText(item, "ElementName"));
+                    hostSwitches.Add(hostSwitch);
+                    switchPaths[hostSwitch.Id] = item.Path.Path;
+                }
+            }
+
+            SwitchConnectionPlan plan = SwitchConnectionPlan.Create(connections, hostSwitches, SwitchSelection);
+            if (plan.Missing.Count > 0)
+            {
+                throw new MissingSwitchException(
+                    plan.Missing, hostSwitches.Select(s => s.Name).Order(StringComparer.CurrentCultureIgnoreCase).ToList());
+            }
+
+            foreach (SwitchConnectionChange change in plan.Changes)
+            {
+                ManagementObject item = settings[change.ConnectionId];
+                if (change.Target is { } target)
+                {
+                    item["HostResource"] = new[] { switchPaths[target.Id] };
+                }
+                else
+                {
+                    item["EnabledState"] = EnabledStateOff;
+                }
+
+                ModifyResource(service, item, "Connecting the network adapters", progress, 5, cancellationToken);
+            }
+        }
+        finally
+        {
+            foreach (ManagementObject item in settings.Values)
+            {
+                item.Dispose();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Reads a text property. Older hosts do not have some properties.
+    /// </summary>
+    /// <param name="item">The WMI object.</param>
+    /// <param name="name">The property name.</param>
+    /// <returns>The text, or an empty text when the object does not have the property or a value.</returns>
+    private static string ReadText(ManagementObject item, string name) =>
+        item.Properties.Cast<PropertyData>().FirstOrDefault(p => p.Name.Equals(name, StringComparison.OrdinalIgnoreCase))?.Value as string ?? string.Empty;
 
     /// <summary>
     /// Removes a planned system after an error. Errors of this cleanup are ignored.

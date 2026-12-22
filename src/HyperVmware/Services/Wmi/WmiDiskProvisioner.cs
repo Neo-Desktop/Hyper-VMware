@@ -85,8 +85,9 @@ public abstract class WmiDiskProvisioner
     /// <param name="type">The disk type.</param>
     /// <param name="format">The disk format, or 0 to let Hyper-V use the extension.</param>
     /// <param name="parentPath">The parent of a differencing disk, or null.</param>
+    /// <param name="maxInternalSize">The virtual size in bytes, or 0 to let Hyper-V use the size of the source or the parent.</param>
     /// <returns>The settings as CIM-XML text.</returns>
-    internal static string DiskSettings(WmiHostSession session, string path, ushort type, ushort format, string? parentPath)
+    internal static string DiskSettings(WmiHostSession session, string path, ushort type, ushort format, string? parentPath, long maxInternalSize = 0)
     {
         using var diskClass = new ManagementClass(session.Scope, new ManagementPath("Msvm_VirtualHardDiskSettingData"), null);
         using ManagementObject settings = diskClass.CreateInstance();
@@ -100,6 +101,11 @@ public abstract class WmiDiskProvisioner
         if (parentPath is not null)
         {
             settings["ParentPath"] = parentPath;
+        }
+
+        if (maxInternalSize > 0)
+        {
+            settings["MaxInternalSize"] = (ulong)maxInternalSize;
         }
 
         return settings.GetText(TextFormat.WmiDtd20);

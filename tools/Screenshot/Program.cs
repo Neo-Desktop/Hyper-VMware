@@ -263,8 +263,9 @@ public static class Program
     private static void RenderDiskUtilities(HostViewModel local, string outDir, string suffix)
     {
         VmItemViewModel off = local.VirtualMachines.First(v => v.State == VmState.Off);
+        var service = new DemoVirtualDiskService(TimeSpan.Zero);
         var disks = new DiskUtilitiesViewModel(
-            new DemoVirtualDiskService(TimeSpan.Zero), VmSettingsServiceFactory.Create(local.Service)!, off.Id, off.Name, off.State);
+            service, new MessageBoxPrompt(() => null), new DiskOwner(VmSettingsServiceFactory.Create(local.Service)!, off.Id, off.Name, off.State));
         var dialog = new DiskUtilitiesDialog(disks)
         {
             WindowStartupLocation = WindowStartupLocation.Manual,
@@ -279,6 +280,21 @@ public static class Program
         Pump();
         Render(dialog, Path.Combine(outDir, $"disk-utilities{suffix}.png"));
         dialog.Close();
+
+        // The dialog of a host with a differencing disk. The window is tall, so that the picture shows all the operations.
+        var hostDisks = new DiskUtilitiesViewModel(service, new MessageBoxPrompt(() => null), local.DisplayName);
+        RenderDialog(
+            new DiskUtilitiesDialog(hostDisks) { Height = 1120 },
+            () => hostDisks.OpenAsync(@"D:\VMs\Lab\web01-test.avhdx"),
+            Path.Combine(outDir, $"disk-utilities-host{suffix}.png"));
+
+        NewDiskViewModel newDisk = hostDisks.NewDisk();
+        newDisk.Path = @"D:\VMs\Lab\web02.vhdx";
+        newDisk.IsDifferencing = true;
+        RenderDialog(new NewDiskDialog(newDisk), Path.Combine(outDir, $"new-disk{suffix}.png"));
+
+        var import = new ImportDialogViewModel(new DemoVmTransferService(TimeSpan.Zero, "Lab Network")) { SourcePath = @"D:\Exports\Web01" };
+        RenderDialog(new ImportDialog(import), import.StartAsync, Path.Combine(outDir, $"import-networks{suffix}.png"));
     }
 
     /// <summary>

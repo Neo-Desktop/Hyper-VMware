@@ -16,7 +16,7 @@ public partial class App
     /// <param name="connection">The connected host.</param>
     /// <returns>The service.</returns>
     public static IVmTransferService CreateTransferService(HostConnection connection) =>
-        IsDemo ? new DemoVmTransferService() : new WmiVmTransferService(connection);
+        IsDemo ? new DemoVmTransferService(exportSwitch: "Lab Network") : new WmiVmTransferService(connection);
 
     /// <summary>
     /// Makes the importer of VMware and OVF virtual machines for a host. It makes the virtual machine with the provisioner
