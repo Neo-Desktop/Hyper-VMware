@@ -14,7 +14,7 @@ public sealed class MissingSwitchException : HyperVServiceException
     /// <param name="missing">The switches that are not on the host.</param>
     /// <param name="available">The names of the switches of the host.</param>
     public MissingSwitchException(IReadOnlyList<MissingSwitch> missing, IReadOnlyList<string> available)
-        : base("The host does not have all the virtual switches of this virtual machine. Select a switch for each one below, then click Import again.")
+        : base("The host does not have all the virtual switches of this virtual machine. Select a switch for each one in \"Networks\", then click Import again.")
     {
         Missing = missing;
         Available = available;
