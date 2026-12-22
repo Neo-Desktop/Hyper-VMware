@@ -7,10 +7,10 @@ namespace HyperVmware.Services;
 /// <summary>
 /// The base class of the stores that keep one JSON file for each virtual machine on this computer.
 /// The path is &lt;root&gt;\&lt;host&gt;\&lt;vm id&gt;.json (see <see cref="VmFilePath"/>).
-/// The display settings and the AutoProtect settings use it.
+/// The display settings, the AutoProtect settings and the power off settings use it.
 /// </summary>
 /// <typeparam name="T">The settings type. A new instance holds the default settings.</typeparam>
-public abstract class VmJsonFileStore<T>
+public abstract class VmJsonFileStore<T> : IVmStore<T>
     where T : class, new()
 {
     private static readonly JsonSerializerOptions Options = new()

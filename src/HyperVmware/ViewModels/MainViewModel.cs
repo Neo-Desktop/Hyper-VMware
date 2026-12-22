@@ -423,6 +423,9 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
         return true;
     }
 
+    /// <summary>Occurs after each refresh of the hosts, when the power states are new.</summary>
+    public event EventHandler? Refreshed;
+
     /// <summary>The cause of the last failure of <see cref="ConnectAsync"/>. Null after a success.</summary>
     public string? LastConnectError { get; private set; }
 
@@ -447,6 +450,7 @@ public sealed class MainViewModel : ObservableObject, IHostOwner
         finally
         {
             _isRefreshing = false;
+            Refreshed?.Invoke(this, EventArgs.Empty);
             OnPropertyChanged(nameof(IsBusy));
 
             // The power and snapshot commands depend on the power states, so ask WPF to check them again.

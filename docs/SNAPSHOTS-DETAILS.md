@@ -1,6 +1,6 @@
 # Snapshots: Design
 
-This document gives the design of the snapshot function and of AutoProtect. For the procedures, see [SNAPSHOTS.md](SNAPSHOTS.md).
+This document gives the design of the snapshot function, of AutoProtect and of the snapshot actions at power off. For the procedures, see [SNAPSHOTS.md](SNAPSHOTS.md).
 
 ## 1. Classes
 
@@ -19,7 +19,10 @@ This document gives the design of the snapshot function and of AutoProtect. For 
 | `Models/Snapshots/AutoProtect` | `AutoProtectSettings`, and `AutoProtectRules`: the marker, the names, the validation and the plan for one virtual machine. It has no WPF or WMI code. |
 | `Services/Snapshots/AutoProtectScheduler` | Does the AutoProtect work that is due for the running virtual machines, one virtual machine at a time. |
 | `Services/Snapshots/AutoProtectStore` | `IAutoProtectStore`, the JSON file store and the memory store (demo mode and tests). |
-| `Services/Settings/AutoProtectSettingsService` | A decorator of `IVmSettingsService`. It adds the AutoProtect settings to the settings that the host gives, and saves them in the store. |
+| `Services/Settings/LocalSettingsServiceBase<T>` | The base class of the decorators of `IVmSettingsService`. A decorator adds settings from a store on this computer to the settings that the host gives. `AutoProtectSettingsService` and `PowerOffSettingsService` derive from it. |
+| `Models/Snapshots/PowerOff` | `PowerOffSettings`, `PowerOffWatch` and `PowerOffRules`: the texts, the names and the snapshot that a revert uses. |
+| `Services/Snapshots/PowerOffMonitor` | Finds each power off and does the action. It has no WPF code. |
+| `Views/Snapshots/PowerOffDialog` | The question after a power off. It does not block the application. |
 | `Services/Wmi/WmiThumbnails` | Shared WMI helper. The virtual machine list and the snapshot service use the same thumbnail code. Queries use `WmiSession.Query` and `WmiSession.First`. |
 
 ## 2. Layout
@@ -96,8 +99,49 @@ The plan reads the list one time and sorts only the AutoProtect snapshots: O(n +
 
 The scheduler uses `ISnapshotService`, so it works with the WMI service and the demo service without changes.
 
-## 5. Tests
+## 5. Snapshot actions at power off
+
+### 5.1 Settings
+
+`PowerOffStore` keeps the setting in `%LOCALAPPDATA%\HyperVmware\PowerOff`. `PowerOffWatchStore` keeps one flag in `%LOCALAPPDATA%\HyperVmware\PowerOffWatch`: the virtual machine was on, and its power off is not processed. The two stores are separate, so that the dialog and the monitor do not write the same file. Each store implements `IVmStore<T>`. `MemoryVmStore<T>` replaces them in demo mode and in the tests.
+
+### 5.2 Find a power off
+
+`MainViewModel.Refreshed` occurs after each read of the hosts (5 seconds, or immediately after an operation). `App.PowerOff` then gives the states of the connected hosts to `PowerOffMonitor.ObserveAsync`:
+
+| Last state | New state | Monitor |
+|---|---|---|
+| Any | On, paused or changing | Remembers that the virtual machine is on. Writes the flag when the setting has an action. |
+| On | Suspended | Waits. A later off state is a power off. |
+| On | Off | Waits 3 seconds, then does the action. |
+| On (last read more than 2 minutes ago, or before a restart of the application) | Off | A missed power off. A revert asks the user. |
+| Off, not processed | On | Stops the action and closes the question. |
+| Off, processed | Off | Nothing. |
+
+The wait of 3 seconds ignores a virtual machine that is off for a moment, for example while it moves to a different host. During the wait, `IsHolding` is true and the window does not accept a start.
+
+### 5.3 Protection of the data
+
+- `ISnapshotService.ApplyWhenOffAsync` reads the state from the host and gives an error when the virtual machine is not off. It never turns off a virtual machine, unlike `ApplyAsync`. Hyper-V also refuses `ApplySnapshot` for a virtual machine that is on.
+- `SnapshotServiceBase.ReplacingState` and `ReplacedState` tell the monitor that the user goes to a snapshot. That operation turns the virtual machine off, but the monitor must not change the selected state. The monitor ignores the reads until 10 seconds after the operation, because a read can be old.
+- The flag stays until the action is complete. If the application closes before that, the next start asks.
+- After an error, the monitor tries again after 10 seconds, three times in total. Hyper-V can refuse a revert while it merges an automatic checkpoint.
+
+### 5.4 Automatic checkpoints
+
+The snapshot read uses `IsAutomaticSnapshot` of `Msvm_VirtualSystemSettingData` (Windows 10 version 1709 and later). The query gets all the properties, because a query that names this property fails on older hosts.
+
+### 5.5 Speed
+
+One call of `ObserveAsync` for running virtual machines with files on the disk (synthetic load, Release build, one Linux container, outside CI):
+
+| Virtual machines | No setting file | One setting file each |
+|---|---|---|
+| 50 | 0.14 ms | 0.33 ms |
+| 500 | 1.3 ms | 3.2 ms |
+
+## 6. Tests
 
 `tests/HyperVmware.Tests/Snapshots` has tests for the tree and the layout, the WMI text helpers, the demo service and the view model. These tests do not use WMI or a window. They use the demo service and fixed answers to the questions.
 
-`tests/HyperVmware.AutoProtect.Tests` has tests for the AutoProtect rules, the scheduler (with a fake snapshot service and a clock that the tests set) and the store. These tests run on Linux. `tests/HyperVmware.Tests/AutoProtectSettingsTests.cs` has tests for the settings page and the decorator.
+`tests/HyperVmware.AutoProtect.Tests` has tests for the AutoProtect rules, the scheduler (with a fake snapshot service and a clock that the tests set) and the store, and for the rules, the monitor and the stores of the actions at power off. These tests run on Linux. `tests/HyperVmware.Tests/AutoProtectSettingsTests.cs` has tests for the settings page and the decorator.
