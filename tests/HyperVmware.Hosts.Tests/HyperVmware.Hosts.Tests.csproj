@@ -23,7 +23,7 @@
     <Compile Include="$(AppSource)Services\Hosts\*.cs" LinkBase="App\Services\Hosts" />
     <Compile Include="$(AppSource)Services\HostPaths.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Services\HyperVServiceException.cs" LinkBase="App\Services" />
-    <Compile Include="$(AppSource)Services\HostFiles\*.cs" LinkBase="App\Services\HostFiles" />
+    <Compile Include="$(AppSource)Services\HostFiles\*.cs" Exclude="$(AppSource)Services\HostFiles\Wmi*.cs" LinkBase="App\Services\HostFiles" />
     <Compile Include="$(AppSource)ViewModels\CollectionMerger.cs" LinkBase="App\ViewModels" />
     <Compile Include="$(AppSource)ViewModels\ObservableObject.cs" LinkBase="App\ViewModels" />
     <Compile Include="$(AppSource)ViewModels\HostFileDialogViewModel.cs" LinkBase="App\ViewModels" />

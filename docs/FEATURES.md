@@ -44,6 +44,7 @@ This document gives a short description of each feature and a link to its guide.
 - Right-click a virtual machine for all its commands, including Rename (F2), Delete from Disk (Del) and Upgrade Configuration Version. See [MANAGE-VMS.md](MANAGE-VMS.md).
 - The Snapshot Manager (Ctrl+M) shows the snapshot tree. It takes, reverts, branches and deletes snapshots, and shows the settings of a snapshot. See [SNAPSHOTS.md](SNAPSHOTS.md).
 - AutoProtect takes a snapshot each half hour, hour or day while a virtual machine runs, and keeps a maximum number of AutoProtect snapshots. See [SNAPSHOTS.md](SNAPSHOTS.md#210-use-autoprotect).
+- A virtual machine can revert to its snapshot or take a new snapshot each time it powers off. See [SNAPSHOTS.md](SNAPSHOTS.md#211-revert-or-take-a-snapshot-at-power-off).
 - Make full clones and linked clones of a virtual machine, also from a snapshot in the Snapshot Manager. See [CLONE.md](CLONE.md).
 - Template mode protects the parent of linked clones: its snapshots and disks cannot be deleted or moved. See [TEMPLATES.md](TEMPLATES.md).
 - VM > Manage > Migrate moves a virtual machine to a different host while it runs (live migration), to a different folder, or both. See [MIGRATION.md](MIGRATION.md).
@@ -71,4 +72,4 @@ This document gives a short description of each feature and a link to its guide.
 - The Help menu opens the documentation, checks for updates and helps you report a problem.
 - The application uses the light or dark theme of Windows, and changes immediately when the Windows setting changes. See [THEMES.md](THEMES.md).
 - Releases and nightly builds are on the Releases page. See [RELEASES.md](RELEASES.md).
-- `hvrun.exe` controls virtual machines from scripts with the commands of VMware vmrun: start, stop, reset, suspend, pause, list and snapshots. See [HVRUN.md](HVRUN.md).
+- `hvrun.exe` controls virtual machines from scripts with the commands of VMware vmrun: start, stop, reset, suspend, pause, list, snapshots, clone, delete, screen capture, guest IP address, guest programs and file copies. See [HVRUN.md](HVRUN.md).

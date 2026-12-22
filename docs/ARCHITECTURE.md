@@ -65,7 +65,7 @@
 | `src/HyperVmware/ViewModels/Preferences`, `src/HyperVmware/Views/Preferences` | The preferences dialog, the Software Updates dialog, the About box and the Keyboard Shortcuts dialog. `Views/TrayIcon.cs` is the notification area icon. |
 | `src/HyperVmware/Startup` | The start of the process: `StartupOptions` (the command line, without WPF), `StartupTimeline` (the time of each startup step, for `--startup-trace`), `ProcessElevation` (the start as administrator) and `SessionInstance` (one instance in each Windows session). |
 | `tests/HyperVmware.Preferences.Tests` | Unit tests for `Preferences`, `Services/Updates`, `Startup/StartupOptions` and `Startup/StartupTimeline`. They run on Linux and Windows. |
-| `src/HyperVmware.Cli` | `hvrun.exe`, the command line tool with the commands of vmrun. `Core` and `Commands` do not use WMI. The project compiles the WMI power, checkpoint and list services of the application directly, without WPF. See [HVRUN-DETAILS.md](HVRUN-DETAILS.md). |
+| `src/HyperVmware.Cli` | `hvrun.exe`, the command line tool with the commands of vmrun. `Core` and `Commands` do not use WMI. The project compiles the WMI power, checkpoint, list, clone, delete and guest file services of the application directly, without WPF. See [HVRUN-DETAILS.md](HVRUN-DETAILS.md). |
 | `tests/HyperVmware.Cli.Tests` | Unit tests for `hvrun` with a fake host. They run on Linux and Windows. |
 | `tools/Screenshot` | A tool that renders the main window in demo mode to PNG files. Run it on Windows: `dotnet run --project tools/Screenshot -- <folder>`. |
 
@@ -257,6 +257,8 @@ The library `HyperVmware.EasyInstall` has no Windows dependencies. It holds the 
 Snapshots use a separate service, `ISnapshotService`, with a WMI and a demo implementation, and a pure tree and layout class, `SnapshotTree`. The files are in the `Snapshots` subfolders of `Models`, `Services`, `ViewModels` and `Views`. For the design and the WMI calls, see [SNAPSHOTS-DETAILS.md](SNAPSHOTS-DETAILS.md).
 
 AutoProtect adds `AutoProtectRules` (pure rules), `AutoProtectScheduler` (a one-minute timer in `App.AutoProtect`) and `AutoProtectSettingsService`, a decorator of `IVmSettingsService` that keeps the AutoProtect settings on this computer. `AutoProtectStore` and `VmDisplaySettingsStore` derive from `VmJsonFileStore<T>`, which keeps one JSON file for each virtual machine.
+
+`PowerOffMonitor` reverts a virtual machine or takes a snapshot when it powers off. It gets the power states from `MainViewModel.Refreshed`. A revert discards data, so the monitor never turns off a virtual machine and asks the user when it did not see the power off.
 
 Resource metering uses the same service shape: `IVmMeteringService`, `VmMeteringServiceBase`, `WmiVmMeteringService` and `DemoVmMeteringService`. `MeteringReportBuilder` joins the rows of four host-wide queries without WMI types. For the design, see [RESOURCE-METERING-DETAILS.md](RESOURCE-METERING-DETAILS.md).
 

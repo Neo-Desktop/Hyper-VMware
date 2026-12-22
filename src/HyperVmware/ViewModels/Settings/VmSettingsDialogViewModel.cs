@@ -120,7 +120,7 @@ public sealed class VmSettingsDialogViewModel : SettingsDialogViewModelBase<VmHa
 
     /// <inheritdoc />
     protected override bool HasChanges(VmHardwareSettings original, VmHardwareSettings edited) =>
-        original.AutoProtect != edited.AutoProtect || !VmSettingsChangePlan.Create(original, edited).IsEmpty;
+        original.AutoProtect != edited.AutoProtect || original.PowerOff != edited.PowerOff || !VmSettingsChangePlan.Create(original, edited).IsEmpty;
 
     /// <inheritdoc />
     protected override Task WriteAsync(VmHardwareSettings original, VmHardwareSettings edited, CancellationToken cancellationToken) =>

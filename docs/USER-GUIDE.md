@@ -248,6 +248,7 @@ You can share host folders with a virtual machine, drop files on its console or 
 - To go back to the last snapshot, click VM > Snapshot > Revert to Snapshot.
 - To see the snapshot tree, and to go to, branch, delete, rename, clone or export snapshots, push Ctrl+M (VM > Snapshot > Snapshot Manager).
 - To take snapshots automatically at an interval, turn on AutoProtect in VM > Settings > Options > AutoProtect.
+- To revert or take a snapshot each time the virtual machine powers off, use "When powering off" in VM > Settings > Options > Snapshots.
 - To see the processor, memory, disk and network use over time, click VM > Manage > Resource Metering. See [RESOURCE-METERING.md](RESOURCE-METERING.md).
 
 For the procedures and the limits, see [SNAPSHOTS.md](SNAPSHOTS.md).

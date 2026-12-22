@@ -811,6 +811,19 @@
                     <TextBox x:Name="SnapshotBox" Text="{Binding CheckpointPath, UpdateSourceTrigger=PropertyChanged}" />
                 </DockPanel>
             </GroupBox>
+            <GroupBox Header="When powering off" Style="{StaticResource Group}">
+                <StackPanel>
+                    <ComboBox ItemsSource="{x:Static s:CheckpointsPageViewModel.PowerOffChoices}" DisplayMemberPath="Text"
+                              SelectedValuePath="Value" SelectedValue="{Binding PowerOffAction}" />
+                    <TextBlock Style="{StaticResource Note}" TextWrapping="Wrap"
+                               Text="This operates while Hyper-VMware runs, also in the notification area. If the virtual machine powers off while Hyper-VMware is closed, Hyper-VMware asks you before it reverts. This computer keeps the setting, not the host." />
+                    <Border Background="{DynamicResource WarningBackBrush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1"
+                            CornerRadius="2" Padding="8,6" Margin="0,8,0,0"
+                            Visibility="{Binding PowerOffWarning, Converter={StaticResource NullToCollapsed}}">
+                        <TextBlock TextWrapping="Wrap" Text="{Binding PowerOffWarning}" />
+                    </Border>
+                </StackPanel>
+            </GroupBox>
         </StackPanel>
     </DataTemplate>
 

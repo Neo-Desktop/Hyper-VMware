@@ -64,10 +64,9 @@ public sealed class PowerCommand : VmCommandBase
         string keyword = Keyword(parameters, 0, _modes.Select(m => m.Keyword).ToArray());
         VmPowerAction[] steps = _modes.First(m => m.Keyword == keyword).Steps;
 
-        if (_requiredState is { } required && vm.State != required)
+        if (_requiredState is { } required)
         {
-            throw new CliException(
-                $"The command {Name} needs a virtual machine that is {VmStateText.Of(required)}. \"{vm.Name}\" is {VmStateText.Of(vm.State)}.");
+            RequireState(vm, required);
         }
 
         if (!VmPowerRules.IsAllowed(vm.State, steps[0]))
@@ -76,14 +75,13 @@ public sealed class PowerCommand : VmCommandBase
                 $"Cannot {VmPowerRules.Verb(steps[0])} \"{vm.Name}\" because it is {VmStateText.Of(vm.State)}.");
         }
 
-        TimeSpan stepTimeout = context.Timeout > TimeSpan.Zero ? context.Timeout : CliContext.DefaultTimeout;
         for (int i = 0; i < steps.Length; i++)
         {
             VmPowerAction step = steps[i];
             if (i > 0)
             {
                 await VmStateWaiter.WaitAsync(
-                    context, vm.Id, s => VmPowerRules.IsAllowed(s, step), $"can {VmPowerRules.Verb(step)}", stepTimeout);
+                    context, vm.Id, s => VmPowerRules.IsAllowed(s, step), $"can {VmPowerRules.Verb(step)}", context.RequiredWait);
             }
 
             await context.Services.Power.ChangeStateAsync(vm.Id, step, context.CancellationToken);

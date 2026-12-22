@@ -1,6 +1,7 @@
 name: autoprotect-tests
 
-# The unit tests cover AutoProtect: the rules, the scheduler with a fake snapshot service and the settings store.
+# The unit tests cover AutoProtect and the snapshot actions at power off: the rules, the scheduler and the monitor
+# with a fake snapshot service, and the settings stores.
 # A pull request runs them only when that logic or the tests change. A push to main always runs them.
 on:
   # all-tests.yml calls this workflow for nightly builds and releases.
@@ -11,14 +12,18 @@ on:
     paths:
       - src/HyperVmware/Models/Snapshots/**
       - src/HyperVmware/Models/VmThumbnail.cs
+      - src/HyperVmware/Models/VmState.cs
+      - src/HyperVmware/Models/VmPowerAction.cs
       - src/HyperVmware/Services/ServiceGuard.cs
       - src/HyperVmware/Services/HyperVServiceException.cs
       - src/HyperVmware/Services/VmFilePath.cs
       - src/HyperVmware/Services/AtomicFile.cs
       - src/HyperVmware/Services/VmJsonFileStore.cs
+      - src/HyperVmware/Services/IVmStore.cs
       - src/HyperVmware/Services/Snapshots/ISnapshotService.cs
       - src/HyperVmware/Services/Snapshots/SnapshotServiceBase.cs
       - src/HyperVmware/Services/Snapshots/AutoProtect*.cs
+      - src/HyperVmware/Services/Snapshots/PowerOff*.cs
       - tests/HyperVmware.AutoProtect.Tests/**
       - .github/workflows/autoprotect-tests.yml
 

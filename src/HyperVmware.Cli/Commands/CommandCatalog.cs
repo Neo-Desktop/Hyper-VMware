@@ -42,6 +42,13 @@ public static class CommandCatalog
         new TakeSnapshotCommand(),
         new DeleteSnapshotCommand(),
         new RevertToSnapshotCommand(),
+        new CloneCommand(),
+        new DeleteVmCommand(),
+        new CaptureScreenCommand(),
+        new GetGuestIpAddressCommand(),
+        new RunProgramInGuestCommand(),
+        new CopyFileFromHostToGuestCommand(),
+        new CopyFileFromGuestToHostCommand(),
     ];
 
     private static readonly Dictionary<string, CliCommand> ByName =

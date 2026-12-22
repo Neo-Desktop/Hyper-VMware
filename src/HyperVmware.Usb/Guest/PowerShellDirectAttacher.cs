@@ -90,6 +90,14 @@ public sealed class PowerShellDirectAttacher : IGuestUsbAttacher
     /// <returns>The encoded text.</returns>
     public static string Encode(string script) => Convert.ToBase64String(Encoding.Unicode.GetBytes(script));
 
+    /// <summary>
+    /// Makes the PowerShell arguments that run a script without a profile and without prompts.
+    /// </summary>
+    /// <param name="script">The script text.</param>
+    /// <returns>The arguments.</returns>
+    public static string[] Arguments(string script) =>
+        ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Encode(script)];
+
     /// <inheritdoc />
     public async Task AttachAsync(GuestAttachRequest request, CancellationToken cancellationToken = default)
     {
@@ -100,9 +108,8 @@ public sealed class PowerShellDirectAttacher : IGuestUsbAttacher
             throw new UsbPassthroughException("The guest user name must not be empty, and the account data must not have line breaks.");
         }
 
-        string[] arguments = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", Encode(BuildScript(request))];
         string input = credential.UserName + "\n" + credential.Password + "\n";
-        ProcessResult result = await _runner.RunAsync(_powerShell, arguments, input, cancellationToken: cancellationToken).ConfigureAwait(false);
+        ProcessResult result = await _runner.RunAsync(_powerShell, Arguments(BuildScript(request)), input, cancellationToken: cancellationToken).ConfigureAwait(false);
 
         if (result.ExitCode == ClientMissingExitCode)
         {

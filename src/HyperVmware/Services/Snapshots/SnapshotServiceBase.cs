@@ -14,6 +14,14 @@ public abstract class SnapshotServiceBase : ISnapshotService
     /// <summary>The maximum length of a checkpoint name. Hyper-V refuses longer names.</summary>
     public const int MaxNameLength = 100;
 
+    /// <summary>
+    /// Occurs before <see cref="ApplyAsync"/> starts, with the virtual machine GUID. The operation can turn the virtual machine off.
+    /// </summary>
+    public event Action<string>? ReplacingState;
+
+    /// <summary>Occurs after <see cref="ApplyAsync"/> ends, with or without an error.</summary>
+    public event Action<string>? ReplacedState;
+
     /// <inheritdoc />
     public Task<VmSnapshotList> GetSnapshotsAsync(string vmId, CancellationToken cancellationToken = default)
     {
@@ -30,11 +38,27 @@ public abstract class SnapshotServiceBase : ISnapshotService
     }
 
     /// <inheritdoc />
-    public Task ApplyAsync(string vmId, string snapshotId, CancellationToken cancellationToken = default)
+    public async Task ApplyAsync(string vmId, string snapshotId, CancellationToken cancellationToken = default)
     {
         string vm = ServiceGuard.RequireGuid(vmId, "virtual machine");
         string snapshot = ServiceGuard.RequireGuid(snapshotId, "snapshot");
-        return ServiceGuard.RunAsync(() => ApplyCoreAsync(vm, snapshot, cancellationToken), "go to the snapshot");
+        ReplacingState?.Invoke(vm);
+        try
+        {
+            await ServiceGuard.RunAsync(() => ApplyCoreAsync(vm, snapshot, cancellationToken), "go to the snapshot");
+        }
+        finally
+        {
+            ReplacedState?.Invoke(vm);
+        }
+    }
+
+    /// <inheritdoc />
+    public Task ApplyWhenOffAsync(string vmId, string snapshotId, CancellationToken cancellationToken = default)
+    {
+        string vm = ServiceGuard.RequireGuid(vmId, "virtual machine");
+        string snapshot = ServiceGuard.RequireGuid(snapshotId, "snapshot");
+        return ServiceGuard.RunAsync(() => ApplyWhenOffCoreAsync(vm, snapshot, cancellationToken), "revert to the snapshot");
     }
 
     /// <inheritdoc />
@@ -124,6 +148,23 @@ public abstract class SnapshotServiceBase : ISnapshotService
     /// <param name="cancellationToken">Token to stop the operation.</param>
     /// <returns>A task that completes when the operation is done.</returns>
     protected abstract Task ApplyCoreAsync(string vmId, string snapshotId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Goes to a checkpoint only when the virtual machine is off. The arguments are correct.
+    /// The method must read the state from the host and give an error (<see cref="NotOffError"/>) when the virtual machine is not off.
+    /// </summary>
+    /// <param name="vmId">The virtual machine GUID, in upper case.</param>
+    /// <param name="snapshotId">The checkpoint GUID, in upper case.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    /// <returns>A task that completes when the operation is done.</returns>
+    protected abstract Task ApplyWhenOffCoreAsync(string vmId, string snapshotId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Makes the error for a virtual machine that is not off.
+    /// </summary>
+    /// <returns>The error.</returns>
+    protected static HyperVServiceException NotOffError() =>
+        new("The virtual machine is not off, so it did not revert.");
 
     /// <summary>Deletes a checkpoint. The arguments are correct.</summary>
     /// <param name="vmId">The virtual machine GUID, in upper case.</param>

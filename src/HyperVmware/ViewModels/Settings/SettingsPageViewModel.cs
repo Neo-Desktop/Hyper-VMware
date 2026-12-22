@@ -99,6 +99,7 @@ public sealed class VmSettingsBuilder
         Video = original.Video;
         Battery = original.Battery;
         AutoProtect = original.AutoProtect;
+        PowerOff = original.PowerOff;
     }
 
     /// <summary>The display settings. The Display page sets them. Null when the virtual machine has no synthetic display.</summary>
@@ -149,6 +150,9 @@ public sealed class VmSettingsBuilder
     /// <summary>The AutoProtect settings.</summary>
     public Models.Snapshots.AutoProtectSettings AutoProtect { get; set; }
 
+    /// <summary>The snapshot action at power off.</summary>
+    public Models.Snapshots.PowerOffSettings PowerOff { get; set; }
+
     /// <summary>The GPU partition adapters.</summary>
     public List<GpuPartitionSettings> GpuPartitions { get; } = new();
 
@@ -183,6 +187,7 @@ public sealed class VmSettingsBuilder
         GpuPartitions = GpuPartitions.ToList(),
         AssignedDevices = AssignedDevices.ToList(),
         AutoProtect = AutoProtect,
+        PowerOff = PowerOff,
         FibreChannelAdapters = FibreChannelAdapters.ToList(),
     });
 }

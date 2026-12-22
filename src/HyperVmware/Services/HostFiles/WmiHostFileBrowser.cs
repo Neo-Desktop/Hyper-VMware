@@ -1,9 +1,9 @@
 using System.IO;
 using System.Management;
 using System.Runtime.Versioning;
-using HyperVmware.Services.HostFiles;
+using HyperVmware.Services.Wmi;
 
-namespace HyperVmware.Services.Wmi;
+namespace HyperVmware.Services.HostFiles;
 
 /// <summary>
 /// Lists the files of a remote host through WMI, with the credentials of the connection. It does not need a file share.

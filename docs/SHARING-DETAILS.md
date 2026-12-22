@@ -20,7 +20,7 @@ The services use a base class for the shared logic and a subclass for each envir
 
 ### 2.1 Host to guest: Copy-VMFile
 
-`WmiGuestFileCopyService` calls `Msvm_GuestFileService.CopyFilesToGuest` with one `Msvm_CopyFileToGuestSettingData` for each file (`CreateFullPath` = true, `OverwriteExisting` = false). Before the first file, it sets `EnabledState` = 2 on `Msvm_GuestServiceInterfaceComponentSettingData` with `ModifyResourceSettings`, if the service is off.
+`WmiGuestFileCopyService` calls `Msvm_GuestFileService.CopyFilesToGuest` with one `Msvm_CopyFileToGuestSettingData` for each file (`CreateFullPath` = true, `OverwriteExisting` = false, or true for `hvrun`). Before the first file, it sets `EnabledState` = 2 on `Msvm_GuestServiceInterfaceComponentSettingData` with `ModifyResourceSettings`, if the service is off.
 
 - `DropPlanner` changes folders into single files. It does not follow links. It refuses a drop of more than 10 000 files.
 - For a remote host, the service copies each file to `C:\ProgramData\Hyper-VMware\Transfer` through `\\HOST\C$` first, then deletes it.

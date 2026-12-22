@@ -1,9 +1,9 @@
 using System.Management;
 using System.Runtime.Versioning;
 using HyperVmware.EasyInstall.Provisioning;
-using HyperVmware.Services.Settings;
+using HyperVmware.Services.Wmi;
 
-namespace HyperVmware.Services.Wmi;
+namespace HyperVmware.Services.Settings;
 
 /// <summary>
 /// Reads the Windows version and the number of processors of a Hyper-V host. They set the limits of a virtual machine.
