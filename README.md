@@ -36,6 +36,7 @@ Add `-- --demo` to see sample data on a computer without Hyper-V.
 - [Features](docs/FEATURES.md): all features, with a link to each guide.
 - [User guide](docs/USER-GUIDE.md): full instructions.
 - [Architecture](docs/ARCHITECTURE.md): the design of the application.
+- [Guest drivers](docs/DRIVERS.md): our own Hyper-V drivers for MS-DOS, Windows 3.x to 2000 and NT 3.51.
 
 ## License
 
