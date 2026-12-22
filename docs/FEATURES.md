@@ -25,7 +25,7 @@ This document gives a short description of each feature and a link to its guide.
 
 - The New Virtual Machine wizard creates virtual machines. Easy Install (unattended setup) installs Windows, Ubuntu and the Red Hat family. See [NEW-VM-WIZARD.md](NEW-VM-WIZARD.md).
 - File > Import VMware or OVF Virtual Machine imports VMware virtual machines (.vmx), OVF and OVA packages, and VMware disks (.vmdk). It converts the disks to VHDX and maps the hardware. See [VMWARE-IMPORT.md](VMWARE-IMPORT.md).
-- Export a virtual machine to a folder, and import it again on the same host or on a different host. Export one snapshot as a new virtual machine from the Snapshot Manager. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
+- Export a virtual machine to a folder, and import it again on the same host or on a different host. The import keeps the snapshots, and lets you select a different virtual switch when the host does not have the original one. Export one snapshot as a new virtual machine from the Snapshot Manager. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
 - File > Export to OVF exports a virtual machine to an OVF or OVA package for VMware and VirtualBox. It converts the disks to VMDK and maps the hardware. See [OVF-EXPORT.md](OVF-EXPORT.md).
 
 ## Settings
@@ -54,7 +54,7 @@ This document gives a short description of each feature and a link to its guide.
 
 ## Disks and networks
 
-- VM > Manage > Virtual Disk Utilities maps a virtual disk on the host and compacts it. It converts a disk between VHD and VHDX, and between dynamic and fixed size. See [DISK-UTILITIES.md](DISK-UTILITIES.md).
+- VM > Manage > Virtual Disk Utilities maps a virtual disk on the host and compacts it. It converts a disk between VHD and VHDX, and between dynamic and fixed size. It also changes the size of a disk, merges a differencing disk and connects a parent disk again. Edit > Virtual Disk Utilities opens any disk file on the host and makes new disks. See [DISK-UTILITIES.md](DISK-UTILITIES.md).
 - Edit > Hyper-V Settings changes the default folders, NUMA spanning, live migration, storage migration and enhanced session mode of a host. See [HOST-SETTINGS.md](HOST-SETTINGS.md).
 - Hyper-V Replica keeps a copy of a virtual machine on a second server. VM > Manage > Replication enables it and does test failover, planned failover and reverse replication. Edit > Replica Server Settings makes a host a Replica server. See [REPLICATION.md](REPLICATION.md).
 - Edit > Virtual SAN Manager makes virtual SANs from the Fibre Channel ports of the host. The settings dialog adds virtual Fibre Channel adapters. See [VIRTUAL-SAN.md](VIRTUAL-SAN.md).

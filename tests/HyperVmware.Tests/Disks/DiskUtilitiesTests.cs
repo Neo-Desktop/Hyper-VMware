@@ -235,7 +235,7 @@ public sealed class DiskUtilitiesTests
     {
         disks = Service();
         Settings = TestData.Service();
-        return new DiskUtilitiesViewModel(disks, Settings, vm.Id, vm.Name, vm.State);
+        return new DiskUtilitiesViewModel(disks, new DiskEditTests.FakePrompt(true), new DiskOwner(Settings, vm.Id, vm.Name, vm.State));
     }
 
     /// <summary>

@@ -178,7 +178,7 @@ Full and linked clones use a separate service, `IVmCloneService`, with a WMI and
 |---|---|
 | `HostOperationServiceBase` | Path checks, progress start and end, error conversion. |
 | `Services/Wmi/WmiHostSession` | WMI connections, queries and file operations on the host. |
-| `Services/Wmi/WmiPlannedImport` | Planned-system import. `WmiPlannedClone` is a subclass for clones. |
+| `Services/Wmi/WmiPlannedImport` | Planned-system import. `WmiPlannedClone` is a subclass for clones. `CopiesSnapshots` and `ReconnectsSwitches` are on only for an import. |
 | `Services/Wmi/WmiDiskProvisioner` | `FullCopyDiskProvisioner` (import and full clone) and `DifferencingDiskProvisioner` (linked clone). |
 | `OperationDialogViewModelBase` | Runs one long operation with progress, errors and stop. `TransferDialogViewModelBase` and `WizardViewModelBase` are subclasses. |
 
@@ -338,11 +338,13 @@ For the procedures, the WMI sources and the measurements, see [PERFORMANCE.md](P
 
 ## 22. Virtual disk utilities
 
-- `VirtualDiskRules` (in `Models/Disks`) has the pure rules: which disks can be compacted, converted and mounted, the 2040 GB limit of VHD, the first proposed conversion and the name of the new file. Each check gives null or the text for the user. The dialog and the services use the same rules.
-- `IVirtualDiskService` has `GetInfoAsync`, `CompactAsync`, `ConvertAsync`, `MountAsync` and `UnmountAsync`. `VirtualDiskServiceBase` checks the path, reads the disk, applies the rules before each change and changes unexpected errors to `HyperVServiceException` through `ServiceGuard`. A subclass does only the host work.
-- `WmiVirtualDiskService` uses `Msvm_ImageManagementService`: `GetVirtualHardDiskSettingData` and `GetVirtualHardDiskState` (read), `CompactVirtualHardDisk` (mode 0, full; a VHDX disk is mounted read-only during the operation), `ConvertVirtualHardDisk` (the settings come from `WmiDiskProvisioner.DiskSettings`, which the clone and import code also uses) and `AttachVirtualHardDisk`. `Msvm_MountedStorageImage.DetachVirtualHardDisk` removes a mounted disk. On this computer, the service finds the new drive letters.
+- `VirtualDiskRules` (in `Models/Disks`) has the pure rules: which disks can be compacted, converted, mounted, resized and merged, the paths of new and parent disks, the 2040 GB limit of VHD, the first proposed conversion and the name of the new file. Each check gives null or the text for the user. The dialog and the services use the same rules.
+- `IVirtualDiskService` has `GetInfoAsync`, `GetUseAsync`, `CreateAsync`, `ResizeAsync`, `MergeAsync`, `ReconnectAsync`, `CompactAsync`, `ConvertAsync`, `MountAsync` and `UnmountAsync`. `VirtualDiskServiceBase` checks the path, reads the disk, applies the rules before each change and changes unexpected errors to `HyperVServiceException` through `ServiceGuard`. A subclass does only the host work.
+- `WmiVirtualDiskService` uses `Msvm_ImageManagementService`: `GetVirtualHardDiskSettingData` and `GetVirtualHardDiskState` (read), `CompactVirtualHardDisk` (mode 0, full; a VHDX disk is mounted read-only during the operation), `ConvertVirtualHardDisk` (the settings come from `WmiDiskProvisioner.DiskSettings`, which the clone and import code also uses), `CreateVirtualHardDisk`, `ResizeVirtualHardDisk`, `MergeVirtualHardDisk`, `SetParentVirtualHardDisk` and `AttachVirtualHardDisk`. `Msvm_MountedStorageImage.DetachVirtualHardDisk` removes a mounted disk. On this computer, the service finds the new drive letters.
+- `VirtualDiskUse` (in `Manage`) finds the virtual machines that use a disk directly or as a parent. It reads each parent one time. The service uses it before a resize and a merge, because these operations damage the child disks of the disk.
+- `WmiDiskReader` reads the disk files of all the virtual machines and snapshots, and the parent of a disk. Delete from Disk and the import also use it.
 - `DemoVirtualDiskService` keeps sample disk data in memory.
-- `DiskUtilitiesViewModel` reads the hard disks of the virtual machine from `IVmSettingsService`. To let the virtual machine use a converted disk, it changes the media path of the drive through `IVmSettingsService.ApplyAsync`, so no new write code was necessary.
+- `DiskUtilitiesViewModel` works for a virtual machine (`DiskOwner`) or for a host. For a virtual machine, it reads the hard disks from `IVmSettingsService`. `NewDiskViewModel` extends `OperationDialogViewModelBase`. To let the virtual machine use a converted disk, it changes the media path of the drive through `IVmSettingsService.ApplyAsync`, so no new write code was necessary.
 
 For the user procedures, see [DISK-UTILITIES.md](DISK-UTILITIES.md).
 

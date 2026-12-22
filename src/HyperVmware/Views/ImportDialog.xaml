@@ -46,6 +46,23 @@
 
             <Label Content="New _name (optional):" Target="{Binding ElementName=NameBox}" Padding="0,12,0,4" />
             <TextBox x:Name="NameBox" Text="{Binding NewName, UpdateSourceTrigger=PropertyChanged}" Padding="2" />
+
+            <!-- Shows after an import finds a virtual switch that is not on the host. -->
+            <GroupBox Header="Networks" Padding="8,4" Margin="0,12,0,0"
+                      Visibility="{Binding HasMissingSwitches, Converter={StaticResource BoolToVisibility}}">
+                <ItemsControl ItemsSource="{Binding MissingSwitches}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,3">
+                                <TextBlock Text="{Binding Text}" Width="190" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding Text}" Margin="0,0,8,0" />
+                                <ComboBox ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" DisplayMemberPath="Text"
+                                          AutomationProperties.Name="{Binding Text}" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </GroupBox>
         </StackPanel>
 
         <views:TransferFooter />

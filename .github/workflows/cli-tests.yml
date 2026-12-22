@@ -27,6 +27,8 @@ on:
       - src/HyperVmware/Services/Manage/**
       - src/HyperVmware/Services/Power/**
       - src/HyperVmware/Services/Snapshots/**
+      - src/HyperVmware/Services/Wmi/**
+      - src/HyperVmware/Services/MissingSwitchException.cs
       - src/HyperVmware.Usb/**
       - src/HyperVmware.Sharing/**
       - tests/HyperVmware.Cli.Tests/**
