@@ -2,7 +2,8 @@
 
   <!--
     Unit tests for the multi-host parts that do not need WPF or Hyper-V:
-    host names, the saved host list, the credential store, the retry back-off and the list merge.
+    host names, the saved host list, the credential store, the retry back-off, the list merge
+    and the file dialog for a remote host.
     The project compiles those source files directly (it does not reference the WPF project),
     so the tests run on Windows and on Linux.
   -->
@@ -20,7 +21,13 @@
     <Compile Include="$(AppSource)Services\HostConnection.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Services\AtomicFile.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Services\Hosts\*.cs" LinkBase="App\Services\Hosts" />
+    <Compile Include="$(AppSource)Services\HostPaths.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\HyperVServiceException.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\HostFiles\*.cs" LinkBase="App\Services\HostFiles" />
     <Compile Include="$(AppSource)ViewModels\CollectionMerger.cs" LinkBase="App\ViewModels" />
+    <Compile Include="$(AppSource)ViewModels\ObservableObject.cs" LinkBase="App\ViewModels" />
+    <Compile Include="$(AppSource)ViewModels\HostFileDialogViewModel.cs" LinkBase="App\ViewModels" />
+    <Compile Include="$(AppSource)ViewModels\Settings\DelegateCommand.cs" LinkBase="App\ViewModels\Settings" />
   </ItemGroup>
 
   <ItemGroup>

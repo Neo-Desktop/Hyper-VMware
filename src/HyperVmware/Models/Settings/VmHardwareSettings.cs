@@ -43,9 +43,6 @@ public sealed record VmHardwareSettings
     /// <summary>The default folder for new virtual hard disks on the host.</summary>
     public string DefaultDiskFolder { get; init; } = string.Empty;
 
-    /// <summary>True when the host is this computer. Then the dialog can show file dialogs.</summary>
-    public bool HostIsLocal { get; init; }
-
     /// <summary>The names of the virtual switches on the host.</summary>
     public IReadOnlyList<string> AvailableSwitches { get; init; } = Array.Empty<string>();
 

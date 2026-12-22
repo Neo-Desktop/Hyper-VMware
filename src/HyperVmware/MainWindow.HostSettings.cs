@@ -3,6 +3,7 @@ using HyperVmware.Models;
 using HyperVmware.Services;
 using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.HostSettings;
+using HyperVmware.Views;
 using HyperVmware.Views.Settings;
 
 namespace HyperVmware;
@@ -40,11 +41,11 @@ public partial class MainWindow
     private HostHyperVSettings? ShowHostSettings(HostConnection connection, HostSettingsPageKind startPage, bool turnOnLiveMigration)
     {
         var viewModel = new HostSettingsDialogViewModel(
-            App.CreateHostSettingsService(connection), connection.IsLocal, startPage, turnOnLiveMigration);
+            App.CreateHostSettingsService(connection), startPage, turnOnLiveMigration);
 
         // The Migrate dialog can be open. The new dialog must show above it, so its owner is the active window.
         Window owner = Application.Current.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive) ?? this;
-        new HostSettingsDialog(viewModel) { Owner = owner }.ShowDialog();
+        new HostSettingsDialog(viewModel) { Owner = owner }.ForHost(connection).ShowDialog();
         return viewModel.Current;
     }
 

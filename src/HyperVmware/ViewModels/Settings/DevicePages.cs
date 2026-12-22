@@ -264,7 +264,7 @@ public abstract class DrivePageViewModel : DevicePageViewModel, IMediaFilePage
     protected string MediaName => ImageMediaRules.FileName(MediaPath);
 
     /// <inheritdoc />
-    public bool CanBrowse => Original.HostIsLocal && IsEditable;
+    public bool CanBrowse => IsEditable;
 
     /// <inheritdoc />
     public abstract string BrowseFilter { get; }
@@ -629,7 +629,7 @@ public sealed class FloppyDrivePageViewModel : SettingsPageViewModel, IMediaFile
     public string BrowseFilter => CreateNew ? FloppyDriveSettings.NewDiskFilter : FloppyImageFormat.DialogFilter;
 
     /// <inheritdoc />
-    public bool CanBrowse => Original.HostIsLocal;
+    public bool CanBrowse => IsEditable;
 
     /// <inheritdoc />
     public bool BrowsesForNewFile => CreateNew;

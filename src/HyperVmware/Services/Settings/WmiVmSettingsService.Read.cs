@@ -36,7 +36,6 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
 
     private readonly Func<ManagementScope?> _scope;
     private readonly string _hostName;
-    private readonly bool _hostIsLocal;
     private readonly VirtualFloppyDisk _floppyDisks;
     private HostPlatform _platform = HostPlatform.Unknown;
 
@@ -45,13 +44,11 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
     /// </summary>
     /// <param name="scope">Gives the connected WMI scope, or null when there is no connection.</param>
     /// <param name="hostName">The host name, for error messages.</param>
-    /// <param name="hostIsLocal">True when the host is this computer.</param>
     /// <param name="hostFiles">Opens the files on the host. The service uses it to convert floppy disk images to .vfd files.</param>
-    public WmiVmSettingsService(Func<ManagementScope?> scope, string hostName, bool hostIsLocal, HostFileMap hostFiles)
+    public WmiVmSettingsService(Func<ManagementScope?> scope, string hostName, HostFileMap hostFiles)
     {
         _scope = scope;
         _hostName = hostName;
-        _hostIsLocal = hostIsLocal;
         _floppyDisks = new VirtualFloppyDisk(hostFiles);
     }
 
@@ -204,7 +201,6 @@ public sealed partial class WmiVmSettingsService : IVmSettingsService
                 Version = ReadString(vssd, "Version"),
                 ConfigurationPath = ReadString(vssd, "ConfigurationDataRoot"),
                 DefaultDiskFolder = defaults is null ? string.Empty : ReadString(defaults, "DefaultVirtualHardDiskPath"),
-                HostIsLocal = _hostIsLocal,
                 Platform = ReadPlatform(scope),
                 AvailableSwitches = switches.Values.OrderBy(n => n, StringComparer.CurrentCultureIgnoreCase).ToList(),
                 General = new GeneralSettings(

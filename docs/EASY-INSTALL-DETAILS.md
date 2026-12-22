@@ -41,7 +41,7 @@ The writer pads the Joliet label with UCS-2 spaces (`00 20`). Some ISO libraries
 
 | Pass | Settings |
 |---|---|
-| windowsPE | Language and input locale. Disk 0 is erased. UEFI: EFI (100 MB, FAT32), MSR (16 MB), Windows (rest, NTFS). BIOS: System (100 MB, NTFS, active), Windows (rest, NTFS). The image: `/IMAGE/INDEX` when the index is known. The product key: the key of the user, or else the generic key of the edition when the index is not known. Windows 11: `LabConfig` values `BypassTPMCheck`, `BypassSecureBootCheck` and `BypassRAMCheck`. |
+| windowsPE | Language and input locale. Disk 0 is erased. UEFI: EFI (100 MB, FAT32), MSR (16 MB), Windows (rest, NTFS). BIOS: System (100 MB, NTFS, active), Windows (rest, NTFS). The image: `/IMAGE/INDEX` when the index is known. The product key: the key of the user, or else the generic key of the edition when the index is not known. Windows 11: the `LabConfig` value `BypassTPMCheck` when there is no virtual TPM, `BypassSecureBootCheck` when Secure Boot is off, and `BypassRAMCheck` when the memory is less than 4096 MB. |
 | specialize | Computer name and time zone. |
 | oobeSystem | Locale. OOBE pages hidden. A local account in the Administrators group. Windows Server: the same password for Administrator. One automatic logon (optional). |
 
@@ -76,7 +76,8 @@ If the boot command fails, the virtual machine stays. The wizard shows a warning
 | Write the answer disc | File write to the host. Remote host: the administrative share `\\host\X$`. |
 | Define the virtual machine | `Msvm_VirtualSystemManagementService.DefineSystem` with `ElementName`, `VirtualSystemSubType` (`Microsoft:Hyper-V:SubType:1` or `:2`), the data roots, `SecureBootEnabled`, `SecureBootTemplateId` and `Notes`. |
 | Memory and processors | `ModifyResourceSettings` on `Msvm_MemorySettingData` and `Msvm_ProcessorSettingData`. `LimitCPUID` is true when the plan has `CompatibilityForOlderOperatingSystems`. |
-| Virtual hard disk | `Msvm_ImageManagementService.CreateVirtualHardDisk` (type 3 dynamic, format 3 VHDX). |
+| Virtual TPM | `Msvm_SecurityService.SetKeyProtector` with a new local key protector, then `ModifySecuritySettings` with `TpmEnabled`. The class `WmiVmSecurity` does this for the wizard and for the settings dialog. |
+| Virtual hard disk | Not for an existing disk. `Msvm_ImageManagementService.CreateVirtualHardDisk` (type 3 dynamic, format 3 VHDX). |
 | Disk and DVD drives | `AddResourceSettings` with the default settings of the primordial resource pools. Generation 2: a SCSI controller with the disk at location 0, the DVD at 1 and the answer disc at 2. Generation 1: the disk at IDE 0:0, the DVD at IDE 1:0 and the answer disc at IDE 1:1. |
 | Network | `AddResourceSettings`: a synthetic Ethernet port (`Microsoft:Hyper-V:Synthetic Ethernet Port`), or an emulated port (`Microsoft:Hyper-V:Emulated Ethernet Port`) for a legacy adapter, then an Ethernet connection to the `Msvm_VirtualEthernetSwitch`. |
 | Boot order | Generation 2: `BootSourceOrder` sorted by the SCSI location in `FirmwareDevicePath` (disk, DVD, network). Generation 1: `BootOrder` = hard disk, CD, network, floppy. Then `ModifySystemSettings`. |

@@ -17,7 +17,7 @@ All paths are paths on the Hyper-V host, as in the Export and Import dialogs.
 
 1. Shut down the source virtual machine in VMware. Do not import a running or suspended virtual machine.
 2. Click File > Import VMware or OVF Virtual Machine. You can also click the "Import VMware or OVF" tile on the Home tab.
-3. In "Import from", type the path of the file on the host, then click Read. For this computer, you can click Browse.
+3. In "Import from", type the path of the file on the host, then click Read. You can also click Browse and select the file.
 4. Read the summary and the yellow notes. The notes tell which parts the import does not copy.
 5. Make sure that the settings are correct:
 

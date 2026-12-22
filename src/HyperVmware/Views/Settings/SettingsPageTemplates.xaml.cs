@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using HyperVmware.ViewModels;
 using HyperVmware.ViewModels.Settings;
-using Microsoft.Win32;
 
 namespace HyperVmware.Views.Settings;
 
@@ -31,15 +31,15 @@ public partial class SettingsPageTemplates : ResourceDictionary
             return;
         }
 
-        FileDialog dialog = page.BrowsesForNewFile
-            ? new SaveFileDialog { DefaultExt = page.DefaultExtension, OverwritePrompt = true }
-            : new OpenFileDialog { CheckFileExists = true };
-        dialog.Filter = page.BrowseFilter;
-        dialog.FileName = box.Text;
-
-        if (dialog.ShowDialog(Window.GetWindow(button)) == true)
+        var request = new HostFileRequest(page.BrowsesForNewFile ? HostFileMode.SaveFile : HostFileMode.OpenFile, "Browse for a File")
         {
-            box.Text = dialog.FileName;
+            Filter = page.BrowseFilter,
+            InitialPath = box.Text,
+            DefaultExtension = page.DefaultExtension,
+        };
+        if (HostFilePicker.Pick(Window.GetWindow(button), request) is { } path)
+        {
+            box.Text = path;
         }
     }
 
@@ -55,10 +55,10 @@ public partial class SettingsPageTemplates : ResourceDictionary
             return;
         }
 
-        var dialog = new OpenFolderDialog { InitialDirectory = box.Text };
-        if (dialog.ShowDialog(Window.GetWindow(button)) == true)
+        var request = new HostFileRequest(HostFileMode.Folder, "Browse for a Folder") { InitialPath = box.Text };
+        if (HostFilePicker.Pick(Window.GetWindow(button), request) is { } folder)
         {
-            box.Text = dialog.FolderName;
+            box.Text = folder;
         }
     }
 }

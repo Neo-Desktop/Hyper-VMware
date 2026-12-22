@@ -85,7 +85,7 @@ public sealed class HostSettingsFlowTests
     [Fact]
     public async Task Dialog_LoadsPagesAndBuilds()
     {
-        var dialog = new HostSettingsDialogViewModel(NewDemo(), canBrowse: false, HostSettingsPageKind.StorageMigrations);
+        var dialog = new HostSettingsDialogViewModel(NewDemo(), HostSettingsPageKind.StorageMigrations);
 
         Assert.True(await dialog.LoadAsync(cancellationToken: TestContext.Current.CancellationToken));
 
@@ -105,7 +105,7 @@ public sealed class HostSettingsFlowTests
     public async Task Dialog_AppliesPages()
     {
         DemoHostSettingsService service = NewDemo();
-        var dialog = new HostSettingsDialogViewModel(service, canBrowse: false);
+        var dialog = new HostSettingsDialogViewModel(service);
         await dialog.LoadAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         dialog.Page<HostFolderPageViewModel>(HostSettingsPageKind.VirtualHardDisks)!.Path = @"F:\Disks";
@@ -137,7 +137,7 @@ public sealed class HostSettingsFlowTests
     public async Task Dialog_StopsOnPageError()
     {
         DemoHostSettingsService service = NewDemo();
-        var dialog = new HostSettingsDialogViewModel(service, canBrowse: false);
+        var dialog = new HostSettingsDialogViewModel(service);
         await dialog.LoadAsync(cancellationToken: TestContext.Current.CancellationToken);
         LiveMigrationsPageViewModel live = dialog.Page<LiveMigrationsPageViewModel>(HostSettingsPageKind.LiveMigrations)!;
         live.Enabled = true;
@@ -199,7 +199,7 @@ public sealed class HostSettingsFlowTests
     public async Task Dialog_TurnsOnLiveMigrationForMigrate()
     {
         DemoHostSettingsService service = NewDemo();
-        var dialog = new HostSettingsDialogViewModel(service, canBrowse: false, HostSettingsPageKind.LiveMigrations, turnOnLiveMigration: true);
+        var dialog = new HostSettingsDialogViewModel(service, HostSettingsPageKind.LiveMigrations, turnOnLiveMigration: true);
         await dialog.LoadAsync(cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.False(dialog.Current!.LiveMigration.Enabled);

@@ -303,7 +303,6 @@ public sealed class DemoVmSettingsService : IVmSettingsService
             Version = vm.ConfigurationVersion,
             ConfigurationPath = root,
             DefaultDiskFolder = disks,
-            HostIsLocal = true,
             Platform = new HostPlatform(26100, 16),
             AvailableSwitches = Switches,
             General = new GeneralSettings(vm.Name, vm.Notes, root),

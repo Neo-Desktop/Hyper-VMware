@@ -8,8 +8,8 @@ To import a VMware virtual machine or an OVF package, see [VMWARE-IMPORT.md](VMW
 
 All paths in the Export and Import dialogs are paths on the Hyper-V host. They are not paths on the computer that shows the UI.
 
-- When the host is this computer, you can use the Browse buttons.
-- When the host is a remote computer, the Browse buttons are not available. Type the path on the host, for example `D:\Exports`. A network path (`\\server\share\...`) is also possible. The computer account of the host must have write access to the share.
+- The Browse buttons show the files of the host. See [REMOTE-HOSTS.md](REMOTE-HOSTS.md#32-browse-the-files-of-a-remote-host).
+- You can also type the path on the host, for example `D:\Exports`. A network path (`\\server\share\...`) is also possible. The computer account of the host must have write access to the share.
 
 ## 2. Export a virtual machine
 

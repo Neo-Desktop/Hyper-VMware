@@ -25,11 +25,11 @@ The "Virtual Machine Settings" dialog shows and changes the hardware and the opt
 | Item | Settings | Can change while the virtual machine runs |
 |---|---|---|
 | Memory | Startup memory, dynamic memory (minimum, maximum, buffer), memory weight and the maximum memory in a virtual NUMA node. Sizes are multiples of 2 MB. | Static memory size, and the dynamic memory values except "Enable dynamic memory". |
-| Processors | Number of processors (up to 64 for generation 1, 240 for generation 2), hardware threads per core, reserve, limit, relative weight, nested virtualization, processor compatibility for migration, processor compatibility for older operating systems (`LimitCPUID`, for Windows NT 4.0, 9x and MS-DOS), host resource protection, and the virtual NUMA topology (processors in a node, nodes in a socket). | Reserve, limit and weight. |
-| Hard Disk | File path (VHDX, VHD or VHD Set), new disk size and type (dynamic or fixed), expansion to a larger size, device node for a new disk, Quality of Service (minimum and maximum IOPS) and disk sharing. | File, expansion and IOPS for a SCSI disk. |
-| Physical Hard Disk | An offline disk of the host. Device node for a new disk. | Add and remove on a SCSI controller. |
+| Processors | Number of processors (up to 64 for generation 1; for generation 2, [the limit of the host](VM-SETTINGS-ADVANCED.md#21-processor-and-memory-limits)), hardware threads per core, reserve, limit, relative weight, nested virtualization, processor compatibility for migration, processor compatibility for older operating systems (`LimitCPUID`, for Windows NT 4.0, 9x and MS-DOS), host resource protection, and the virtual NUMA topology (processors in a node, nodes in a socket). | Reserve, limit and weight. |
+| Hard Disk | File path (VHDX, VHD or VHD Set), new disk size and type (dynamic or fixed), expansion to a larger size, device node, Quality of Service (minimum and maximum IOPS) and disk sharing. | File, expansion and IOPS for a SCSI disk. |
+| Physical Hard Disk | An offline disk of the host. Device node. | Add and remove on a SCSI controller. |
 | Key Storage Drive | Generation 1 only. No values. The guest keeps its BitLocker keys on it. | No. |
-| CD/DVD | Empty, or an ISO file. Device node for a new drive. | The ISO file. |
+| CD/DVD | Empty, or an ISO file. Device node. | The ISO file. |
 | Floppy | Generation 1 only. Empty, or a floppy disk image (.vfd, .img, .ima, .flp, .dsk, .imd, .imz or .gz file). "Create a new blank floppy image" makes a new 1.44 MB .vfd file. See [FLOPPY-IMAGES.md](FLOPPY-IMAGES.md). | Yes. |
 | Network Adapter | Name, virtual switch, VLAN (access, trunk or private VLAN), minimum and maximum bandwidth, bandwidth weight, dynamic or static MAC address, MAC address spoofing, DHCP guard, router advertisement guard, NIC teaming, VMQ, SR-IOV, port mirroring, device naming and protected network. | All values except the MAC address. |
 | SCSI Controller | No values. You can add up to 4 controllers. You can remove a controller that has no drives. | No. |
@@ -51,6 +51,19 @@ For the procedures and the limits of the IOPS, VLAN, NUMA, display and battery s
 5. Click OK or Apply.
 
 When all the locations of the SCSI controllers are used, the dialog adds a new SCSI controller for the disk.
+
+### 3.1.1 Move a drive to a different controller
+
+1. Shut down the virtual machine.
+2. Select the hard disk, the physical disk or the CD/DVD drive.
+3. In "Virtual device node", select a free location. To use a new controller, first click Add... > SCSI Controller.
+4. Click OK or Apply.
+
+Hyper-V cannot change the location of a drive. The application detaches the drive and attaches it again at the new location. The disk file does not change. If a step fails, the application puts the drive back. If that is not possible, the error message gives the path of the disk, so that you can add it again.
+
+- A generation 1 virtual machine starts only from an IDE disk. Do not move its system disk to a SCSI controller.
+- A disk with snapshots cannot move. Delete the snapshots first.
+- In generation 2, the drive keeps its position in the boot order.
 
 ### 3.2 Expand a hard disk
 
@@ -100,7 +113,7 @@ The dialog also sets the stop action, the cache types and the memory-mapped I/O 
 
 1. The dialog validates all the pages. If a page has an error, the dialog shows the page and does not apply.
 2. The dialog compares the edited settings with the settings that it read. It sends only the changes.
-3. The changes are applied in this order: removed devices, options (with the memory-mapped I/O space), processor and memory, key protector, security, integration services, serial ports, new controllers, new drives, changed drives, new network adapters, changed network adapters, GPU partitions and PCI devices, Fibre Channel adapters.
+3. The changes are applied in this order: removed devices, new controllers, moved drives, options (with the memory-mapped I/O space), processor and memory, key protector, security, integration services, serial ports, new drives, changed drives, new network adapters, changed network adapters, GPU partitions and PCI devices, Fibre Channel adapters.
 4. If a step fails, the steps after it are not applied. The steps before it stay applied. The dialog reads the settings again and shows the error.
 
 ## 6. Troubleshooting
@@ -115,7 +128,5 @@ The dialog also sets the stop action, the cache types and the memory-mapped I/O 
 
 ## 7. Limits
 
-- The Browse buttons work only when the host is this computer. For a remote host, type the path.
 - The dialog does not show Fibre Channel adapters, GPU partitions or pass-through physical disks.
-- You cannot move a drive that exists to a different controller.
 - In demo mode (`--demo`), the changes stay in memory while the application runs. The Home list does not show them.

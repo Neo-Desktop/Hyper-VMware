@@ -1,4 +1,5 @@
 using System.Windows;
+using HyperVmware.Services;
 using HyperVmware.ViewModels;
 
 namespace HyperVmware.Views;
@@ -10,13 +11,16 @@ namespace HyperVmware.Views;
 public partial class MigrateDialog : TransferDialogWindow
 {
     private readonly MigrateDialogViewModel _viewModel;
+    private readonly Func<string, HostConnection?>? _findHost;
 
     /// <summary>
     /// Makes the dialog.
     /// </summary>
     /// <param name="viewModel">The view model of the migration.</param>
-    public MigrateDialog(MigrateDialogViewModel viewModel)
+    /// <param name="findHost">Gives the connection of a host by its display name, for the Browse button. Null for only this computer.</param>
+    public MigrateDialog(MigrateDialogViewModel viewModel, Func<string, HostConnection?>? findHost = null)
     {
+        _findHost = findHost;
         InitializeComponent();
         _viewModel = viewModel;
         Attach(viewModel);
@@ -24,12 +28,13 @@ public partial class MigrateDialog : TransferDialogWindow
     }
 
     /// <summary>
-    /// Lets the user select the destination folder. The view model enables Browse only when the folder is on this computer.
+    /// Lets the user select the destination folder. The dialog shows the files of the host that gets the folder.
     /// </summary>
     /// <param name="sender">The Browse button.</param>
     /// <param name="e">Not used.</param>
     private void OnBrowseClick(object sender, RoutedEventArgs e)
     {
+        this.ForHost(_viewModel.FolderHost is { } host ? _findHost?.Invoke(host) : null);
         if (BrowseFolder("Select the destination folder", _viewModel.DestinationFolder) is { } folder)
         {
             _viewModel.DestinationFolder = folder;

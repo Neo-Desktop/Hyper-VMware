@@ -50,6 +50,25 @@ public static class HostPaths
     }
 
     /// <summary>
+    /// Gives the folder that has a file or a folder.
+    /// </summary>
+    /// <param name="path">The full path.</param>
+    /// <returns>The parent folder. Empty for a drive root and for a network share, because they have no parent folder.</returns>
+    public static string Parent(string path)
+    {
+        string trimmed = Trim(path).Replace('/', '\\');
+        int slash = trimmed.LastIndexOf('\\');
+        if (slash < 0 || slash == trimmed.Length - 1)
+        {
+            return string.Empty;
+        }
+
+        // The parent of "\\server\share" is not a folder: the text before the last separator is only "\\server".
+        bool network = trimmed.StartsWith(@"\\", StringComparison.Ordinal);
+        return network && trimmed.IndexOf('\\', 2) is var share && (share < 0 || share == slash) ? string.Empty : Trim(trimmed[..slash]);
+    }
+
+    /// <summary>
     /// Gives the file name part of a Windows path: the text after the last "\" or "/".
     /// </summary>
     /// <param name="path">The path.</param>

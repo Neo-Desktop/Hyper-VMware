@@ -33,7 +33,7 @@ public static class VmSettingsServiceFactory
             DemoHyperVService => Demo.Value,
             WmiHyperVService wmi when OperatingSystem.IsWindows() =>
                 new WmiVmSettingsService(
-                    () => wmi.Scope, wmi.HostDisplayName, wmi.Connection.IsLocal,
+                    () => wmi.Scope, wmi.HostDisplayName,
                     new HostFileMap(wmi.Connection.IsLocal ? null : wmi.Connection.Host.Trim())),
             _ => null,
         };

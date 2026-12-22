@@ -177,7 +177,7 @@ public class SnapshotManagerViewModelTests
     }
 
     /// <summary>
-    /// Makes sure that Clone and Export give the selected checkpoint with its InstanceID, and that they need a checkpoint.
+    /// Makes sure that Clone, Export and Settings give the selected checkpoint with its InstanceID, and that they need a checkpoint.
     /// </summary>
     /// <returns>A task that completes when the test is done.</returns>
     [Fact]
@@ -198,8 +198,10 @@ public class SnapshotManagerViewModelTests
         vm.SelectedNode = second;
         vm.CloneCommand.Execute(null);
         vm.ExportCommand.Execute(null);
+        vm.SettingsCommand.Execute(null);
 
-        Assert.Equal(2, transfers.Calls.Count);
+        Assert.Equal(3, transfers.Calls.Count);
+        Assert.Equal(("Settings", "Snapshot 2"), (transfers.Calls[2].Operation, transfers.Calls[2].Snapshot.Name));
         Assert.Equal(("Clone", "Snapshot 2"), (transfers.Calls[0].Operation, transfers.Calls[0].Snapshot.Name));
         Assert.Equal("Export", transfers.Calls[1].Operation);
         Assert.Equal("Microsoft:" + second.Id, transfers.Calls[0].Snapshot.Id);
