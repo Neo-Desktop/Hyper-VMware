@@ -113,6 +113,7 @@
             <MenuItem Header="_Connect" Click="OnHostConnectClick" />
             <MenuItem Header="Connect _As..." Click="OnConnectAsClick" />
             <MenuItem Header="_Disconnect" Click="OnHostDisconnectClick" />
+            <MenuItem Header="Virtual Disk _Utilities..." Click="OnHostDiskUtilitiesClick" />
             <MenuItem Header="Hyper-V _Settings..." Click="OnHostSettingsClick" />
             <Separator />
             <MenuItem Header="_Remove from Library..." Click="OnHostRemoveClick" />
@@ -742,6 +743,8 @@
             </MenuItem>
             <MenuItem Header="_Edit">
                 <MenuItem Header="Virtual _Network Editor..." Click="OnNetworkEditorClick" IsEnabled="{Binding IsConnected}" />
+                <MenuItem Header="Virtual _Disk Utilities..." Click="OnHostDiskUtilitiesClick" IsEnabled="{Binding IsConnected}"
+                          ToolTip="Open, make, resize, merge or reconnect a disk file on the host" />
                 <MenuItem Header="Virtual _SAN Manager..." Click="OnVirtualSanManagerClick" IsEnabled="{Binding IsConnected}" />
                 <MenuItem Header="_Hyper-V Settings..." Click="OnHostSettingsClick" IsEnabled="{Binding IsConnected}" />
                 <MenuItem Header="Re_plica Server Settings..." Click="OnReplicaServerSettingsClick" IsEnabled="{Binding IsConnected}" />

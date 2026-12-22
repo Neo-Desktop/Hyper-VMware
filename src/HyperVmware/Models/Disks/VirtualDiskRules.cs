@@ -1,3 +1,5 @@
+using HyperVmware.Manage;
+
 namespace HyperVmware.Models.Disks;
 
 /// <summary>
@@ -9,6 +11,12 @@ public static class VirtualDiskRules
 {
     /// <summary>The maximum virtual size of a VHD file: 2040 GiB.</summary>
     public const long MaxVhdBytes = 2040L << 30;
+
+    /// <summary>The maximum virtual size of a VHDX file: 64 TiB.</summary>
+    public const long MaxVhdxBytes = 64L << 40;
+
+    /// <summary>The minimum virtual size of a new disk: 3 MiB.</summary>
+    public const long MinBytes = 3L << 20;
 
     /// <summary>The path separators of Windows and of other systems.</summary>
     private static readonly char[] Separators = { '\\', '/' };
@@ -159,6 +167,158 @@ public static class VirtualDiskRules
 
         return null;
     }
+
+    /// <summary>
+    /// Checks a request for a new disk.
+    /// </summary>
+    /// <param name="creation">The request.</param>
+    /// <returns>Null when the request is permitted, or the problem text.</returns>
+    public static string? CreateProblem(VirtualDiskCreation creation)
+    {
+        string path = creation.Path.Trim();
+        if (path.Length == 0)
+        {
+            return "Type the path of the new disk file.";
+        }
+
+        // The checkpoint extensions are for the disks that Hyper-V makes.
+        VirtualDiskFormat format = FormatOf(path);
+        if (format is not (VirtualDiskFormat.Vhd or VirtualDiskFormat.Vhdx) || SettingsRules.VirtualDiskRules.IsCheckpointDisk(path))
+        {
+            return "The new disk file must have the .vhdx or .vhd extension.";
+        }
+
+        if (creation.Type == VirtualDiskType.Differencing)
+        {
+            return ParentPathProblem(path, creation.ParentPath);
+        }
+
+        return creation.Type is VirtualDiskType.Fixed or VirtualDiskType.Dynamic
+            ? SizeProblem(creation.SizeBytes, format)
+            : "Select the type of the disk.";
+    }
+
+    /// <summary>
+    /// Checks a new virtual size. Hyper-V expands VHDX disks of all types, and VHD disks that are not differencing.
+    /// It shrinks only VHDX disks.
+    /// </summary>
+    /// <param name="disk">The disk.</param>
+    /// <param name="newBytes">The new virtual size in bytes.</param>
+    /// <returns>Null when the size can change, or the problem text.</returns>
+    public static string? ResizeProblem(VirtualDiskInfo disk, long newBytes)
+    {
+        if (disk.IsMounted)
+        {
+            return "Disconnect the disk from the host before you change its size.";
+        }
+
+        if (SettingsRules.VirtualDiskRules.IsCheckpointDisk(disk.Path))
+        {
+            return "This is a snapshot disk. Delete the snapshots before you change the size.";
+        }
+
+        if (disk.Format is not (VirtualDiskFormat.Vhd or VirtualDiskFormat.Vhdx) || disk.Type == VirtualDiskType.Unknown)
+        {
+            return "The size of this disk cannot change here.";
+        }
+
+        if (SizeProblem(newBytes, disk.Format) is { } size)
+        {
+            return size;
+        }
+
+        if (newBytes == disk.MaxInternalSize)
+        {
+            return "Type a size that is different from the size of the disk.";
+        }
+
+        if (newBytes > disk.MaxInternalSize)
+        {
+            return disk is { Format: VirtualDiskFormat.Vhd, Type: VirtualDiskType.Differencing }
+                ? "A differencing VHD disk cannot expand. Convert it to a VHDX disk."
+                : null;
+        }
+
+        if (disk.Format == VirtualDiskFormat.Vhd)
+        {
+            return "A VHD disk cannot shrink. Convert it to a VHDX disk.";
+        }
+
+        return newBytes < disk.MinInternalSize
+            ? $"The disk can shrink to {Math.Ceiling(disk.MinInternalSize * 100.0 / (1L << 30)) / 100:0.##} GB. To shrink it more, make its last partition smaller in the guest first."
+            : null;
+    }
+
+    /// <summary>
+    /// Checks if a disk can be merged into its parent.
+    /// </summary>
+    /// <param name="disk">The child disk.</param>
+    /// <returns>Null when the disk can be merged, or the problem text.</returns>
+    public static string? MergeProblem(VirtualDiskInfo disk) =>
+        disk.Type != VirtualDiskType.Differencing || disk.ParentPath is null ? "Only a differencing disk can merge into its parent."
+        : disk.IsMounted ? "Disconnect the disk from the host before you merge it."
+        : null;
+
+    /// <summary>
+    /// Checks the new parent of a differencing disk by the paths only, because the host can fail to read the disk without its parent.
+    /// </summary>
+    /// <param name="path">The differencing disk.</param>
+    /// <param name="parentPath">The new parent.</param>
+    /// <returns>Null when the paths are correct, or the problem text.</returns>
+    public static string? ParentPathProblem(string path, string? parentPath)
+    {
+        string parent = parentPath?.Trim() ?? string.Empty;
+        if (parent.Length == 0)
+        {
+            return "Type the path of the parent disk.";
+        }
+
+        if (string.Equals(parent, path.Trim(), StringComparison.OrdinalIgnoreCase))
+        {
+            return "The parent disk must be a different file.";
+        }
+
+        return FormatOf(parent) == FormatOf(path)
+            ? null
+            : "The parent disk must have the same format as the differencing disk: VHD with VHD, VHDX with VHDX.";
+    }
+
+    /// <summary>
+    /// Checks that no child disk depends on the data or the size of a disk.
+    /// </summary>
+    /// <param name="use">The virtual machines that use the disk.</param>
+    /// <returns>Null when no virtual machine uses the disk as a parent, or the problem text.</returns>
+    public static string? ParentUseProblem(VirtualDiskUse use) =>
+        use.AsParent.Count == 0
+            ? null
+            : $"A snapshot or a linked clone needs this disk as its parent ({VirtualDiskUse.Names(use.AsParent)}). A change to it would damage the child disks.";
+
+    /// <summary>
+    /// Checks that no virtual machine uses the two disks of a merge. After a merge the child file is not valid,
+    /// and all the other children of the parent are damaged.
+    /// </summary>
+    /// <param name="child">The virtual machines that use the child disk.</param>
+    /// <param name="parent">The virtual machines that use the parent disk.</param>
+    /// <returns>Null when the merge is safe, or the problem text.</returns>
+    public static string? MergeUseProblem(VirtualDiskUse child, VirtualDiskUse parent)
+    {
+        List<DiskUser> users = child.Direct.Concat(child.AsParent).Concat(parent.Direct).Concat(parent.AsParent).DistinctBy(u => u.Id).ToList();
+        return users.Count == 0
+            ? null
+            : $"A virtual machine uses the disk or its parent ({VirtualDiskUse.Names(users)}). For a snapshot, delete it in the Snapshot Manager. For a linked clone, convert the disk to a new file.";
+    }
+
+    /// <summary>
+    /// Checks a virtual size against the limits of a format.
+    /// </summary>
+    /// <param name="bytes">The size in bytes.</param>
+    /// <param name="format">The format.</param>
+    /// <returns>Null when the size is correct, or the problem text.</returns>
+    private static string? SizeProblem(long bytes, VirtualDiskFormat format) =>
+        bytes < MinBytes ? "Type a disk size in GB."
+        : format == VirtualDiskFormat.Vhd && bytes > MaxVhdBytes ? "The maximum size of a VHD file is 2040 GB. Use the VHDX format."
+        : bytes > MaxVhdxBytes ? "The maximum size of a VHDX file is 64 TB."
+        : null;
 
     /// <summary>
     /// Checks if the virtual machine can use the converted disk in place of the source disk.

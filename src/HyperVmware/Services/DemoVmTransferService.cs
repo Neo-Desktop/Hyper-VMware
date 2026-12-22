@@ -1,4 +1,5 @@
 using System.IO;
+using HyperVmware.Manage;
 using HyperVmware.Models;
 
 namespace HyperVmware.Services;
@@ -9,14 +10,24 @@ namespace HyperVmware.Services;
 /// </summary>
 public sealed class DemoVmTransferService : VmTransferServiceBase
 {
+    /// <summary>The sample switches of the host. The user can select one for a missing switch.</summary>
+    private static readonly HostSwitch[] HostSwitches =
+    {
+        new("c08cb7b8-9b3c-408e-8e30-5e16a3aeb444", "Default Switch"),
+        new("5f0b1c52-6f0c-4d0e-9f5d-2f5d6f1b7a10", "External Switch"),
+    };
+
     private readonly TimeSpan _stepDelay;
+    private readonly string? _exportSwitch;
 
     /// <summary>
     /// Makes the demo service.
     /// </summary>
     /// <param name="stepDelay">The time of each sample step. Null gives 1.2 seconds. The unit tests use zero.</param>
-    public DemoVmTransferService(TimeSpan? stepDelay = null)
+    /// <param name="exportSwitch">The switch that the sample exports use. Null for a switch that the host has.</param>
+    public DemoVmTransferService(TimeSpan? stepDelay = null, string? exportSwitch = null)
     {
+        _exportSwitch = exportSwitch;
         _stepDelay = stepDelay ?? TimeSpan.FromMilliseconds(1200);
     }
 
@@ -34,6 +45,16 @@ public sealed class DemoVmTransferService : VmTransferServiceBase
     protected override async Task<string> ImportCoreAsync(
         VmImportOptions options, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken)
     {
+        if (_exportSwitch is not null)
+        {
+            var connection = new AdapterConnection("adapter", $"demo-{_exportSwitch}", _exportSwitch);
+            SwitchConnectionPlan plan = SwitchConnectionPlan.Create(new[] { connection }, HostSwitches, options.SwitchSelection);
+            if (plan.Missing.Count > 0)
+            {
+                throw new MissingSwitchException(plan.Missing, HostSwitches.Select(s => s.Name).ToList());
+            }
+        }
+
         string[] steps = options.CopiesFiles
             ? new[] { "Reading the configuration", "Copying disk 1 of 1", "Checking the virtual machine", "Registering the virtual machine" }
             : new[] { "Reading the configuration", "Checking the virtual machine", "Registering the virtual machine" };

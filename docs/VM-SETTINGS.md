@@ -116,6 +116,5 @@ The dialog also sets the stop action, the cache types and the memory-mapped I/O 
 ## 7. Limits
 
 - The Browse buttons work only when the host is this computer. For a remote host, type the path.
-- The dialog does not show Fibre Channel adapters, GPU partitions or pass-through physical disks.
 - You cannot move a drive that exists to a different controller.
 - In demo mode (`--demo`), the changes stay in memory while the application runs. The Home list does not show them.

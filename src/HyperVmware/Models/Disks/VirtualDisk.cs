@@ -61,6 +61,24 @@ public sealed record VirtualDiskInfo(
 
     /// <summary>The fragmentation of the file, in percent. Null when the host does not give it.</summary>
     public int? FragmentationPercent { get; init; }
+
+    /// <summary>The block size in bytes. 0 for a fixed VHD disk, or when not known.</summary>
+    public long BlockSize { get; init; }
+
+    /// <summary>The sector size that the guest sees, in bytes. 0 when not known.</summary>
+    public int LogicalSectorSize { get; init; }
+
+    /// <summary>The physical sector size that the disk reports, in bytes. 0 when not known.</summary>
+    public int PhysicalSectorSize { get; init; }
+
+    /// <summary>The smallest virtual size that the disk can shrink to, in bytes. 0 when not known.</summary>
+    public long MinInternalSize { get; init; }
+
+    /// <summary>
+    /// The text that tells why the host can read only a part of the data, for example because the parent disk is missing.
+    /// Null for a good read.
+    /// </summary>
+    public string? ReadProblem { get; init; }
 }
 
 /// <summary>
@@ -71,6 +89,15 @@ public sealed record VirtualDiskInfo(
 /// <param name="Format">The format of the new file: VHD or VHDX.</param>
 /// <param name="Type">The type of the new file: fixed or dynamic.</param>
 public sealed record VirtualDiskConversion(string SourcePath, string TargetPath, VirtualDiskFormat Format, VirtualDiskType Type);
+
+/// <summary>
+/// A request to make a new virtual hard disk that no virtual machine uses.
+/// </summary>
+/// <param name="Path">The path of the new file, on the host. The file must not exist.</param>
+/// <param name="Type">The type: fixed, dynamic or differencing. The extension of the path selects the format.</param>
+/// <param name="SizeBytes">The virtual size in bytes. Not used for a differencing disk, which has the size of its parent.</param>
+/// <param name="ParentPath">The parent of a differencing disk. Null for other types.</param>
+public sealed record VirtualDiskCreation(string Path, VirtualDiskType Type, long SizeBytes, string? ParentPath = null);
 
 /// <summary>
 /// The result of a mount operation.

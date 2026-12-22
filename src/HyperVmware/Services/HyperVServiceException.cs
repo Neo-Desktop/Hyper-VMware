@@ -3,7 +3,7 @@ namespace HyperVmware.Services;
 /// <summary>
 /// An error that a <see cref="IHyperVService"/> gives when it cannot do an operation.
 /// </summary>
-public sealed class HyperVServiceException : Exception
+public class HyperVServiceException : Exception
 {
     /// <summary>
     /// Makes a new exception with a message and an optional cause.

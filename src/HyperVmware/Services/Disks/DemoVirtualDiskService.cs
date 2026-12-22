@@ -1,3 +1,4 @@
+using HyperVmware.Manage;
 using HyperVmware.Models;
 using HyperVmware.Models.Disks;
 
@@ -15,13 +16,16 @@ public sealed class DemoVirtualDiskService : VirtualDiskServiceBase
     private readonly object _lock = new();
     private readonly Dictionary<string, VirtualDiskInfo> _disks = new(StringComparer.OrdinalIgnoreCase);
     private readonly TimeSpan _delay;
+    private readonly IReadOnlyList<VmDiskReference> _references;
 
     /// <summary>
     /// Makes the demo service.
     /// </summary>
     /// <param name="delay">The time that a compact or convert operation takes. Null for one second.</param>
-    public DemoVirtualDiskService(TimeSpan? delay = null)
+    /// <param name="references">The disks that the sample virtual machines use. Null for none.</param>
+    public DemoVirtualDiskService(TimeSpan? delay = null, IReadOnlyList<VmDiskReference>? references = null)
     {
+        _references = references ?? Array.Empty<VmDiskReference>();
         _delay = delay ?? TimeSpan.FromSeconds(1);
     }
 
@@ -66,6 +70,58 @@ public sealed class DemoVirtualDiskService : VirtualDiskServiceBase
         await RunStepsAsync("Converting the disk", progress, cancellationToken);
         long size = conversion.Type == VirtualDiskType.Fixed ? disk.MaxInternalSize : disk.FileSize;
         Store(new VirtualDiskInfo(conversion.TargetPath, conversion.Format, conversion.Type, disk.MaxInternalSize, size, null) { FragmentationPercent = 0 });
+    }
+
+    /// <inheritdoc />
+    protected override Task<VirtualDiskUse> GetUseCoreAsync(string path, CancellationToken cancellationToken)
+    {
+        lock (_lock)
+        {
+            return Task.FromResult(VirtualDiskUse.Find(path, _references, p => (_disks.GetValueOrDefault(p) ?? Sample(p)).ParentPath));
+        }
+    }
+
+    /// <inheritdoc />
+    protected override async Task CreateCoreAsync(VirtualDiskCreation creation, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken)
+    {
+        await RunStepsAsync("Making the disk", progress, cancellationToken);
+        long size = creation.ParentPath is { } parent ? (await GetInfoCoreAsync(parent, cancellationToken)).MaxInternalSize : creation.SizeBytes;
+        Store(Sample(creation.Path) with
+        {
+            Type = creation.Type,
+            MaxInternalSize = size,
+            MinInternalSize = VirtualDiskRules.MinBytes,
+            FileSize = creation.Type == VirtualDiskType.Fixed ? size : 4L << 20,
+            ParentPath = creation.ParentPath,
+            FragmentationPercent = 0,
+        });
+    }
+
+    /// <inheritdoc />
+    protected override async Task ResizeCoreAsync(
+        VirtualDiskInfo disk, long sizeBytes, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken)
+    {
+        await RunStepsAsync("Changing the size of the disk", progress, cancellationToken);
+        Store(disk with { MaxInternalSize = sizeBytes, FileSize = disk.Type == VirtualDiskType.Fixed ? sizeBytes : disk.FileSize });
+    }
+
+    /// <inheritdoc />
+    protected override async Task MergeCoreAsync(
+        VirtualDiskInfo child, VirtualDiskInfo parent, IProgress<VmTransferProgress>? progress, CancellationToken cancellationToken)
+    {
+        await RunStepsAsync("Merging the disk into its parent", progress, cancellationToken);
+        Store(parent with { FileSize = Math.Min(parent.FileSize + child.FileSize, parent.MaxInternalSize), MaxInternalSize = child.MaxInternalSize });
+        lock (_lock)
+        {
+            _disks.Remove(child.Path);
+        }
+    }
+
+    /// <inheritdoc />
+    protected override async Task ReconnectCoreAsync(string path, string parentPath, bool ignoreMismatch, CancellationToken cancellationToken)
+    {
+        VirtualDiskInfo disk = await GetInfoCoreAsync(path, cancellationToken);
+        Store(disk with { Type = VirtualDiskType.Differencing, ParentPath = parentPath, ReadProblem = null });
     }
 
     /// <inheritdoc />
@@ -116,6 +172,10 @@ public sealed class DemoVirtualDiskService : VirtualDiskServiceBase
             snapshot ? ParentOf(path, format) : null)
         {
             FragmentationPercent = 12,
+            BlockSize = format == VirtualDiskFormat.Vhd ? 2L << 20 : 32L << 20,
+            LogicalSectorSize = 512,
+            PhysicalSectorSize = format == VirtualDiskFormat.Vhd ? 512 : 4096,
+            MinInternalSize = max / 4,
         };
     }
 

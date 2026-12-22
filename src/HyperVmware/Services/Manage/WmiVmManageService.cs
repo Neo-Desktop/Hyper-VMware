@@ -136,7 +136,7 @@ public sealed class WmiVmManageService : VmManageServiceBase
                 {
                     using (disk)
                     {
-                        if (DiskPath(disk) is { } path)
+                        if (WmiDiskReader.DiskPath(disk) is { } path)
                         {
                             ownIds.Add((string)disk["InstanceID"]);
                             ownDisks.Add(path);
@@ -152,7 +152,7 @@ public sealed class WmiVmManageService : VmManageServiceBase
         {
             using (disk)
             {
-                if (!ownIds.Contains((string)disk["InstanceID"]) && DiskPath(disk) is { } path)
+                if (!ownIds.Contains((string)disk["InstanceID"]) && WmiDiskReader.DiskPath(disk) is { } path)
                 {
                     otherDisks.Add(path);
                 }
@@ -165,55 +165,7 @@ public sealed class WmiVmManageService : VmManageServiceBase
         }
 
         using ManagementObject images = session.GetSingleton("Msvm_ImageManagementService");
-        return VmDiskCleanupPlan.Create(ownDisks, otherDisks, path => ReadParent(images, path));
-    }
-
-    /// <summary>
-    /// Gives the file path of a virtual hard disk setting, or null for a setting that is not a disk file
-    /// (for example a DVD image or a physical disk).
-    /// </summary>
-    /// <param name="disk">The Msvm_StorageAllocationSettingData.</param>
-    /// <returns>The file path, or null.</returns>
-    private static string? DiskPath(ManagementBaseObject disk)
-    {
-        if (WmiSession.ToUInt16(disk["ResourceType"]) != WmiHostSession.LogicalDiskResourceType
-            || disk["HostResource"] is not string[] { Length: > 0 } paths)
-        {
-            return null;
-        }
-
-        string path = paths[0];
-        bool isFile = path.Length > 2 && (path[1] == ':' || path.StartsWith(@"\\", StringComparison.Ordinal));
-        return isFile ? path : null;
-    }
-
-    /// <summary>
-    /// Reads the parent of a differencing disk with Msvm_ImageManagementService.GetVirtualHardDiskSettingData.
-    /// </summary>
-    /// <param name="images">The Msvm_ImageManagementService.</param>
-    /// <param name="path">The disk path on the host.</param>
-    /// <returns>The parent path, or null for a disk without a parent or a disk that the host cannot read.</returns>
-    private static string? ReadParent(ManagementObject images, string path)
-    {
-        try
-        {
-            using ManagementBaseObject output = WmiMethodRunner.Invoke(
-                images,
-                "GetVirtualHardDiskSettingData",
-                new Dictionary<string, object?> { ["Path"] = path },
-                "Read the disk",
-                null,
-                0,
-                0,
-                CancellationToken.None);
-            string? parent = output["SettingData"] is string text ? WmiText.ReadProperty(new[] { text }, "ParentPath").FirstOrDefault() : null;
-            return string.IsNullOrWhiteSpace(parent) ? null : parent;
-        }
-        catch (Exception ex) when (ex is HyperVServiceException or ManagementException or System.Runtime.InteropServices.COMException)
-        {
-            // A disk that is not there has no parent to keep.
-            return null;
-        }
+        return VmDiskCleanupPlan.Create(ownDisks, otherDisks, path => WmiDiskReader.TryReadParent(images, path));
     }
 
     /// <summary>
