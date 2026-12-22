@@ -109,8 +109,8 @@ public sealed class ImportTests
             SwitchMap = new Dictionary<string, string?> { ["NAT"] = "Default Switch" },
         });
 
-        var reports = new List<ImportProgress>();
-        ForeignImportResult result = await importer.ImportAsync(plan, new SyncProgress<ImportProgress>(reports.Add), cancellationToken: TestContext.Current.CancellationToken);
+        var reports = new List<ConversionProgress>();
+        ForeignImportResult result = await importer.ImportAsync(plan, new SyncProgress<ConversionProgress>(reports.Add), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Equal("vm-1", result.VmId);
         Assert.Equal("App", result.Name);
@@ -178,8 +178,8 @@ public sealed class ImportTests
         var importer = new ForeignVmImporter(new RecordingProvisioner(), host);
         ForeignImportPlan plan = ForeignImportPlan.Create(await importer.LoadAsync(@"D:\ova\app.ova", cancellationToken: TestContext.Current.CancellationToken), new ForeignImportSettings { Name = "App", Location = @"D:\Hyper-V" });
 
-        var reports = new List<ImportProgress>();
-        await importer.ImportAsync(plan, new SyncProgress<ImportProgress>(reports.Add), cancellationToken: TestContext.Current.CancellationToken);
+        var reports = new List<ConversionProgress>();
+        await importer.ImportAsync(plan, new SyncProgress<ConversionProgress>(reports.Add), cancellationToken: TestContext.Current.CancellationToken);
 
         Assert.Contains(reports, r => r.Step.Contains("manifest", StringComparison.Ordinal));
         using DiscUtils.Vhdx.Disk vhdx = host.OpenVhdx(@"D:\Hyper-V\App\Virtual Hard Disks\App.vhdx");

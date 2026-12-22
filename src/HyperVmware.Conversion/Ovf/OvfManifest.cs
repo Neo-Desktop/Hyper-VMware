@@ -65,6 +65,14 @@ public sealed partial class OvfManifest
     }
 
     /// <summary>
+    /// Makes the text of a manifest.
+    /// </summary>
+    /// <param name="entries">The lines.</param>
+    /// <returns>The text.</returns>
+    public static string Format(IEnumerable<ManifestEntry> entries) =>
+        string.Concat(entries.Select(e => $"{e.Algorithm.Name}({e.FileName})= {e.Hash}\n"));
+
+    /// <summary>
     /// Calculates the hash of each file of the manifest and compares it with the manifest.
     /// </summary>
     /// <param name="package">The package.</param>

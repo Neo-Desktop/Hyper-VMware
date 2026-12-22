@@ -291,10 +291,9 @@ public sealed class ForeignImportDialogViewModel : OperationDialogViewModelBase
     {
         ForeignVm source = Source ?? throw new HyperVServiceException("Read the source first.");
         ForeignImportPlan plan = ForeignImportPlan.Create(source, Settings);
-        var importProgress = new SyncProgress(p => progress.Report(new VmTransferProgress(p.Percent, p.Step)));
         try
         {
-            ForeignImportResult result = await _importer.ImportAsync(plan, importProgress, cancellationToken);
+            ForeignImportResult result = await _importer.ImportAsync(plan, new ConversionProgressAdapter(progress), cancellationToken);
             return result.Warning is null ? $"Imported \"{result.Name}\"." : $"Imported \"{result.Name}\". {result.Warning}";
         }
         catch (ConversionException ex)
@@ -360,14 +359,4 @@ public sealed class ForeignImportDialogViewModel : OperationDialogViewModelBase
         bytes >= 1L << 30
             ? (bytes / (double)(1L << 30)).ToString("0.0", CultureInfo.InvariantCulture) + " GB"
             : (bytes >> 20).ToString(CultureInfo.InvariantCulture) + " MB";
-
-    /// <summary>
-    /// A progress that calls its action on the thread of the report. The progress of the base class moves the values to the UI thread.
-    /// </summary>
-    /// <param name="action">The action.</param>
-    private sealed class SyncProgress(Action<ImportProgress> action) : IProgress<ImportProgress>
-    {
-        /// <inheritdoc />
-        public void Report(ImportProgress value) => action(value);
-    }
 }

@@ -737,6 +737,7 @@
                 <MenuItem Header="_Import Virtual Machine..." Click="OnImportClick" />
                 <MenuItem Header="Import V_Mware or OVF Virtual Machine..." Click="OnImportForeignClick" />
                 <MenuItem Header="_Export Virtual Machine..." Click="OnExportClick" />
+                <MenuItem Header="Export to _OVF..." Click="OnExportOvfClick" />
                 <Separator />
                 <MenuItem Header="E_xit" Click="OnExitClick" />
             </MenuItem>

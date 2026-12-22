@@ -5,13 +5,6 @@ using HyperVmware.EasyInstall.Provisioning;
 namespace HyperVmware.Conversion.Import;
 
 /// <summary>
-/// The progress of an import.
-/// </summary>
-/// <param name="Percent">The percent complete, from 0 to 100.</param>
-/// <param name="Step">The text of the step that runs, for example "Converting disk 1 of 2 (web01.vmdk)".</param>
-public readonly record struct ImportProgress(int Percent, string Step);
-
-/// <summary>
 /// The result of an import.
 /// </summary>
 /// <param name="VmId">The GUID of the new virtual machine.</param>
@@ -34,7 +27,7 @@ public sealed record ForeignImportResult(string VmId, string Name, string? Warni
 /// The provisioner removes the virtual machine. The source files do not change.</para>
 /// <para>Demo mode uses a subclass that replaces the file operations.</para>
 /// </remarks>
-public class ForeignVmImporter
+public class ForeignVmImporter : HostConversion
 {
     /// <summary>The percent where the disk conversion starts and ends, and the virtual machine creation starts.</summary>
     private const int VerifyEnd = 10;
@@ -50,13 +43,10 @@ public class ForeignVmImporter
     /// <param name="provisioner">Makes the virtual machine on the host.</param>
     /// <param name="files">Opens the files on the host.</param>
     public ForeignVmImporter(IVmProvisioner provisioner, HostFileMap files)
+        : base(files)
     {
         _provisioner = provisioner;
-        Files = files;
     }
-
-    /// <summary>Opens the files on the host.</summary>
-    protected HostFileMap Files { get; }
 
     /// <summary>
     /// Reads the host defaults: the virtual machine folder and the switches.
@@ -84,7 +74,7 @@ public class ForeignVmImporter
     /// <returns>The new virtual machine.</returns>
     /// <exception cref="ConversionException">The plan is not valid, or a step failed. The message tells which step.</exception>
     /// <exception cref="OperationCanceledException">The user stopped the import.</exception>
-    public async Task<ForeignImportResult> ImportAsync(ForeignImportPlan plan, IProgress<ImportProgress>? progress = null, CancellationToken cancellationToken = default)
+    public async Task<ForeignImportResult> ImportAsync(ForeignImportPlan plan, IProgress<ConversionProgress>? progress = null, CancellationToken cancellationToken = default)
     {
         IReadOnlyList<string> errors = plan.Validate();
         if (errors.Count > 0)
@@ -105,14 +95,14 @@ public class ForeignVmImporter
         {
             if (plan.Settings.VerifyManifest && plan.Source.Manifest is { } manifest)
             {
-                progress?.Report(new ImportProgress(1, "Checking the files against the manifest"));
+                progress?.Report(new ConversionProgress(1, "Checking the files against the manifest"));
                 await VerifyAsync(manifest, Scale(progress, 1, VerifyEnd, "Checking the files against the manifest"), cancellationToken).ConfigureAwait(false);
             }
 
             await ConvertDisksAsync(plan, made, progress, cancellationToken).ConfigureAwait(false);
 
             var provisionProgress = progress is null ? null : new SyncProgress<ProvisioningProgress>(p =>
-                progress.Report(new ImportProgress(ConvertEnd + (int)(p.Percent * (100 - ConvertEnd) / 100), p.Text)));
+                progress.Report(new ConversionProgress(ConvertEnd + (int)(p.Percent * (100 - ConvertEnd) / 100), p.Text)));
             ProvisioningResult result = await _provisioner.CreateAsync(plan.VmPlan, provisionProgress, cancellationToken).ConfigureAwait(false);
             return new ForeignImportResult(result.VmId, plan.VmPlan.Name, result.Warning);
         }
@@ -141,21 +131,16 @@ public class ForeignVmImporter
     /// <param name="progress">Gets the progress. Can be null.</param>
     /// <param name="cancellationToken">Token to stop the conversion.</param>
     /// <returns>A task that completes when all disks are converted.</returns>
-    private async Task ConvertDisksAsync(ForeignImportPlan plan, List<string> made, IProgress<ImportProgress>? progress, CancellationToken cancellationToken)
+    private async Task ConvertDisksAsync(ForeignImportPlan plan, List<string> made, IProgress<ConversionProgress>? progress, CancellationToken cancellationToken)
     {
-        // Small disks also get a share, so that the bar moves for each disk.
-        long[] weights = plan.Disks.Select(d => Math.Max(d.Disk.CapacityBytes, 1L << 30)).ToArray();
-        double total = weights.Sum();
-        double start = VerifyEnd;
+        IReadOnlyList<(int From, int To)> shares = ShareByCapacity(plan.Disks.Select(d => d.Disk.CapacityBytes), VerifyEnd, ConvertEnd);
         for (int i = 0; i < plan.Disks.Count; i++)
         {
             DiskConversionJob job = plan.Disks[i];
-            double end = start + ((ConvertEnd - VerifyEnd) * weights[i] / total);
             string step = $"Converting disk {i + 1} of {plan.Disks.Count} ({job.Disk.Source.DisplayName})";
-            progress?.Report(new ImportProgress((int)start, step));
+            progress?.Report(new ConversionProgress(shares[i].From, step));
             made.Add(job.TargetPath);
-            await ConvertDiskAsync(job, plan.BlockSize, Scale(progress, (int)start, (int)end, step), cancellationToken).ConfigureAwait(false);
-            start = end;
+            await ConvertDiskAsync(job, plan.BlockSize, Scale(progress, shares[i].From, shares[i].To, step), cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -195,51 +180,4 @@ public class ForeignVmImporter
     /// <exception cref="ConversionException">A file is damaged or missing.</exception>
     protected virtual Task VerifyAsync(Ovf.ManifestCheck manifest, IProgress<double>? progress, CancellationToken cancellationToken) =>
         Task.Run(() => manifest.Verify(progress, cancellationToken), cancellationToken);
-
-    /// <summary>
-    /// Deletes a file that the import made. The clean-up after an error uses this method.
-    /// </summary>
-    /// <param name="hostPath">The path on the host.</param>
-    protected virtual void DeleteFile(string hostPath) => Files.Delete(hostPath);
-
-    /// <summary>
-    /// Deletes the files of a failed import. Errors are ignored, so that the user sees the first error.
-    /// </summary>
-    /// <param name="paths">The files.</param>
-    private void DeleteFiles(IEnumerable<string> paths)
-    {
-        foreach (string path in paths)
-        {
-            try
-            {
-                DeleteFile(path);
-            }
-            catch (Exception)
-            {
-                // The clean-up is best effort.
-            }
-        }
-    }
-
-    /// <summary>
-    /// Changes a fraction (0 to 1) of one step to the overall percent.
-    /// </summary>
-    /// <param name="progress">The overall progress. Can be null.</param>
-    /// <param name="from">The percent at the start of the step.</param>
-    /// <param name="to">The percent at the end of the step.</param>
-    /// <param name="step">The step text.</param>
-    /// <returns>The progress of the step, or null.</returns>
-    private static IProgress<double>? Scale(IProgress<ImportProgress>? progress, int from, int to, string step) =>
-        progress is null ? null : new SyncProgress<double>(f => progress.Report(new ImportProgress(from + (int)Math.Round((to - from) * Math.Clamp(f, 0, 1)), step)));
-
-    /// <summary>
-    /// A progress that calls its action on the thread of the report. The outer <see cref="Progress{T}"/> of the UI
-    /// moves the reports to the UI thread, so a second change of thread is not necessary.
-    /// </summary>
-    /// <typeparam name="T">The value type.</typeparam>
-    private sealed class SyncProgress<T>(Action<T> action) : IProgress<T>
-    {
-        /// <inheritdoc />
-        public void Report(T value) => action(value);
-    }
 }

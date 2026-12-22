@@ -5,6 +5,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using HyperVmware;
+using HyperVmware.Conversion.Import;
 using HyperVmware.Displays;
 using HyperVmware.Library;
 using HyperVmware.Models;
@@ -17,6 +18,7 @@ using HyperVmware.Services;
 using HyperVmware.Services.Disks;
 using HyperVmware.Services.HostSettings;
 using HyperVmware.Services.Migration;
+using HyperVmware.Services.OvfExport;
 using HyperVmware.Services.Performance;
 using HyperVmware.Services.Power;
 using HyperVmware.Services.Provisioning;
@@ -184,6 +186,15 @@ public static class Program
         Pump();
         Render(importDialog, Path.Combine(outDir, "import-vmware.png"));
         importDialog.Close();
+
+        // The Export to OVF dialog of a demo virtual machine that is off.
+        VmItemViewModel exportVm = local.VirtualMachines.First(v => v.State == VmState.Off);
+        IVmSettingsService exportSettings = VmSettingsServiceFactory.Create(new DemoHyperVService())!;
+        var export = new OvfExportDialogViewModel(
+            new DemoOvfExporter(TimeSpan.Zero),
+            async token => ExportMachineMapper.Map(await exportSettings.GetSettingsAsync(exportVm.Id, token), new HostFileMap()),
+            exportVm.Name) { CanBrowse = true };
+        RenderDialog(new OvfExportDialog(export), export.ReadAsync, Path.Combine(outDir, "export-ovf.png"));
 
         RenderDiskUtilities(local, outDir, string.Empty);
         RenderPassthroughSettings(outDir, string.Empty);

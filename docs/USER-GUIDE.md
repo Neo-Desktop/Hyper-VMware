@@ -181,6 +181,8 @@ For the procedures, the import types and the limits, see [EXPORT-IMPORT.md](EXPO
 
 To import a VMware virtual machine (.vmx), an OVF or OVA package, or a VMware disk (.vmdk), click File > Import VMware or OVF Virtual Machine, or the "Import VMware or OVF" tile on the Home tab. See [VMWARE-IMPORT.md](VMWARE-IMPORT.md).
 
+To export a virtual machine for VMware or VirtualBox, shut it down, then click File > Export to OVF. See [OVF-EXPORT.md](OVF-EXPORT.md).
+
 ### 4.12 Install the Guest Additions
 
 1. Select the virtual machine, or open its tab.

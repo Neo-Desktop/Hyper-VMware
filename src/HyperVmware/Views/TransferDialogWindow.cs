@@ -98,4 +98,32 @@ public abstract class TransferDialogWindow : Window
 
         return dialog.ShowDialog(this) == true ? dialog.FileName : null;
     }
+
+    /// <summary>
+    /// Shows the save file dialog. The dialog does not ask to replace a file, because the operations never replace files.
+    /// </summary>
+    /// <param name="title">The dialog title.</param>
+    /// <param name="filter">The file type filter, for example "Text (*.txt)|*.txt".</param>
+    /// <param name="initial">The first path. Its folder and its extension select the first folder and the first file type.</param>
+    /// <returns>The file, or null when the user cancels.</returns>
+    protected string? BrowseSaveFile(string title, string filter, string initial)
+    {
+        string extension = Path.GetExtension(initial);
+        string[] patterns = filter.Split('|').Where((_, i) => i % 2 == 1).ToArray();
+        var dialog = new SaveFileDialog
+        {
+            Title = title,
+            Filter = filter,
+            FilterIndex = Math.Max(0, Array.FindIndex(patterns, p => p.EndsWith(extension, StringComparison.OrdinalIgnoreCase))) + 1,
+            FileName = Path.GetFileNameWithoutExtension(initial),
+            AddExtension = true,
+            OverwritePrompt = false,
+        };
+        if (Path.GetDirectoryName(initial) is { } folder && Directory.Exists(folder))
+        {
+            dialog.InitialDirectory = folder;
+        }
+
+        return dialog.ShowDialog(this) == true ? dialog.FileName : null;
+    }
 }

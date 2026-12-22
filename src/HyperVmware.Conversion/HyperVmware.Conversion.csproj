@@ -2,7 +2,7 @@
 
   <!--
     The conversion library. It reads VMware virtual machines (.vmx), VMware disks (.vmdk) and OVF packages (.ovf, .ova),
-    converts the disks to VHDX and maps the hardware to a Hyper-V plan. It has no Windows dependencies,
+    converts the disks to VHDX and maps the hardware to a Hyper-V plan. It also writes OVF packages from Hyper-V disks. It has no Windows dependencies,
     so that the tests run on Linux.
   -->
   <PropertyGroup>
@@ -16,8 +16,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Read: all VMDK types (sparse, flat, split, stream-optimized, snapshot chains). Write: dynamic VHDX. -->
+    <!-- Read: all VMDK types (sparse, flat, split, stream-optimized, snapshot chains), VHD and VHDX. Write: dynamic VHDX. -->
     <PackageReference Include="LTRData.DiscUtils.Vmdk" Version="1.0.93" />
+    <PackageReference Include="LTRData.DiscUtils.Vhd" Version="1.0.93" />
     <PackageReference Include="LTRData.DiscUtils.Vhdx" Version="1.0.93" />
   </ItemGroup>
 

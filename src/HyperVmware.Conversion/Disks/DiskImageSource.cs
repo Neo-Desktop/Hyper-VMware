@@ -81,12 +81,12 @@ public abstract class DiskImageSource
     /// </summary>
     /// <param name="layers">The layers, newest first.</param>
     /// <returns>The disk. It disposes the layers.</returns>
-    protected static DiskImage Stack(IReadOnlyList<DiscUtils.Vmdk.DiskImageFile> layers)
+    protected static DiskImage Stack(IReadOnlyList<VirtualDiskLayer> layers)
     {
         SparseStream? content = null;
         for (int i = layers.Count - 1; i >= 0; i--)
         {
-            content = layers[i].OpenContent(content, Ownership.Dispose);
+            content = layers[i].OpenContent(content!, Ownership.Dispose);
         }
 
         return new DiskImage(content!, layers[0].Capacity, layers);
@@ -94,28 +94,23 @@ public abstract class DiskImageSource
 }
 
 /// <summary>
-/// A VMDK disk in a file. The descriptor can point to more extent files (split disks, "-flat" files)
-/// and to a parent disk (a snapshot chain). The class follows the parent links, so the result is the current state.
+/// A disk in a file on the host that can have a chain of parent disks (a snapshot chain). The class opens each layer and
+/// follows the parent links, so the result is the current state. A subclass opens one layer of its format and finds its parent.
 /// </summary>
-/// <remarks>
-/// DiscUtils.Vmdk.Disk cannot open a chain (version 1.0.93 gives a NullReferenceException), so this class opens each layer.
-/// </remarks>
-public sealed class VmdkFileSource : DiskImageSource
+public abstract class ChainedFileSource : DiskImageSource
 {
     /// <summary>The maximum number of layers. A larger chain is a loop or a damaged file.</summary>
     public const int MaxChainLength = 255;
-
-    private readonly Func<string, string> _toLocal;
 
     /// <summary>
     /// Makes the source.
     /// </summary>
     /// <param name="hostPath">The path on the host.</param>
     /// <param name="toLocal">Changes a host path to a path that this computer can open, see <see cref="Import.HostFileMap.ToLocal"/>.</param>
-    public VmdkFileSource(string hostPath, Func<string, string> toLocal)
+    protected ChainedFileSource(string hostPath, Func<string, string> toLocal)
     {
         HostPath = hostPath;
-        _toLocal = toLocal;
+        ToLocal = toLocal;
     }
 
     /// <summary>The path on the host.</summary>
@@ -124,10 +119,13 @@ public sealed class VmdkFileSource : DiskImageSource
     /// <inheritdoc />
     public override string DisplayName => EasyInstall.Provisioning.HostPath.GetFileName(HostPath);
 
+    /// <summary>Changes a host path to a path that this computer can open.</summary>
+    protected Func<string, string> ToLocal { get; }
+
     /// <inheritdoc />
     protected override DiskImage OpenCore()
     {
-        var layers = new List<DiscUtils.Vmdk.DiskImageFile>();
+        var layers = new List<VirtualDiskLayer>();
         var paths = new List<string>();
         try
         {
@@ -139,24 +137,27 @@ public sealed class VmdkFileSource : DiskImageSource
                     throw new InvalidDataException("The snapshot chain of the disk is a loop or is too long.");
                 }
 
-                var layer = new DiscUtils.Vmdk.DiskImageFile(_toLocal(path), FileAccess.Read, false);
+                VirtualDiskLayer layer = OpenLayer(path);
                 layers.Add(layer);
                 paths.Add(path);
+                if (layers.Count > 1)
+                {
+                    CheckLink(layers[^2], layer, path);
+                }
+
                 if (!layer.NeedsParent)
                 {
                     break;
                 }
 
-                string hint = layer.GetParentLocations().FirstOrDefault()
-                    ?? throw new InvalidDataException($"The snapshot disk \"{EasyInstall.Provisioning.HostPath.GetFileName(path)}\" does not name its parent disk.");
-                path = ResolveParent(path, hint);
+                path = FindParent(path, layer);
             }
 
             return Stack(layers);
         }
         catch
         {
-            foreach (DiscUtils.Vmdk.DiskImageFile layer in layers)
+            foreach (VirtualDiskLayer layer in layers)
             {
                 layer.Dispose();
             }
@@ -164,6 +165,68 @@ public sealed class VmdkFileSource : DiskImageSource
             throw;
         }
     }
+
+    /// <summary>
+    /// Opens one file of the chain for reading.
+    /// </summary>
+    /// <param name="hostPath">The path on the host.</param>
+    /// <returns>The layer.</returns>
+    protected abstract VirtualDiskLayer OpenLayer(string hostPath);
+
+    /// <summary>
+    /// Gives the host path of the parent of a layer.
+    /// </summary>
+    /// <param name="childPath">The host path of the layer.</param>
+    /// <param name="child">The layer. It needs a parent.</param>
+    /// <returns>The host path of the parent.</returns>
+    /// <exception cref="InvalidDataException">The layer does not name a parent that is on the host.</exception>
+    protected abstract string FindParent(string childPath, VirtualDiskLayer child);
+
+    /// <summary>
+    /// Makes sure that a parent is the disk that its child was made from. The base method accepts each parent.
+    /// </summary>
+    /// <param name="child">The child layer.</param>
+    /// <param name="parent">The parent layer.</param>
+    /// <param name="parentPath">The host path of the parent, for the error text.</param>
+    /// <exception cref="InvalidDataException">The parent is not the correct disk.</exception>
+    protected virtual void CheckLink(VirtualDiskLayer child, VirtualDiskLayer parent, string parentPath)
+    {
+    }
+
+    /// <summary>
+    /// Makes the error for a layer that does not name its parent.
+    /// </summary>
+    /// <param name="childPath">The host path of the layer.</param>
+    /// <returns>The exception.</returns>
+    protected static InvalidDataException NoParent(string childPath) =>
+        new($"The snapshot disk \"{EasyInstall.Provisioning.HostPath.GetFileName(childPath)}\" does not name its parent disk.");
+}
+
+/// <summary>
+/// A VMDK disk in a file. The descriptor can point to more extent files (split disks, "-flat" files)
+/// and to a parent disk (a snapshot chain).
+/// </summary>
+/// <remarks>
+/// DiscUtils.Vmdk.Disk cannot open a chain (version 1.0.93 gives a NullReferenceException), so the base class opens each layer.
+/// </remarks>
+public sealed class VmdkFileSource : ChainedFileSource
+{
+    /// <summary>
+    /// Makes the source.
+    /// </summary>
+    /// <param name="hostPath">The path on the host.</param>
+    /// <param name="toLocal">Changes a host path to a path that this computer can open, see <see cref="Import.HostFileMap.ToLocal"/>.</param>
+    public VmdkFileSource(string hostPath, Func<string, string> toLocal)
+        : base(hostPath, toLocal)
+    {
+    }
+
+    /// <inheritdoc />
+    protected override VirtualDiskLayer OpenLayer(string hostPath) => new DiscUtils.Vmdk.DiskImageFile(ToLocal(hostPath), FileAccess.Read, false);
+
+    /// <inheritdoc />
+    protected override string FindParent(string childPath, VirtualDiskLayer child) =>
+        ResolveParent(childPath, child.GetParentLocations().FirstOrDefault() ?? throw NoParent(childPath));
 
     /// <summary>
     /// Gives the host path of a parent disk. A relative hint is in the folder of the child. An ESXi path (/vmfs/volumes/...)

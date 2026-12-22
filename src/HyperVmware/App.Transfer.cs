@@ -1,6 +1,10 @@
+using HyperVmware.Conversion.Export;
 using HyperVmware.Conversion.Import;
 using HyperVmware.Services;
+using HyperVmware.Services.OvfExport;
 using HyperVmware.Services.Provisioning;
+using HyperVmware.Services.Settings;
+using HyperVmware.ViewModels;
 
 namespace HyperVmware;
 
@@ -28,7 +32,34 @@ public partial class App
     public static ForeignVmImporter CreateForeignImporter(HostConnection connection) =>
         IsDemo || !OperatingSystem.IsWindows()
             ? new DemoForeignVmImporter()
-            : new ForeignVmImporter(VmProvisionerFactory.Create(connection), new HostFileMap(connection.IsLocal ? null : connection.Host));
+            : new ForeignVmImporter(VmProvisionerFactory.Create(connection), FilesOf(connection));
+
+    /// <summary>
+    /// Makes the view model of the Export to OVF dialog. For a remote host the exporter reads and writes the files through
+    /// the administrative shares. With --demo, the exporter is <see cref="DemoOvfExporter"/>, which does not write files.
+    /// </summary>
+    /// <param name="connection">The host of the virtual machine.</param>
+    /// <param name="settings">Reads the settings of the virtual machine.</param>
+    /// <param name="vm">The virtual machine.</param>
+    /// <returns>The view model.</returns>
+    public static OvfExportDialogViewModel CreateOvfExportDialog(HostConnection connection, IVmSettingsService settings, VmItemViewModel vm)
+    {
+        HostFileMap files = FilesOf(connection);
+        return new OvfExportDialogViewModel(
+            IsDemo ? new DemoOvfExporter() : new OvfExporter(files),
+            async token => ExportMachineMapper.Map(await settings.GetSettingsAsync(vm.Id, token), files),
+            vm.Name)
+        {
+            CanBrowse = connection.IsLocal,
+        };
+    }
+
+    /// <summary>
+    /// Gives the access to the files of a host: directly for this computer, or through the administrative shares.
+    /// </summary>
+    /// <param name="connection">The host.</param>
+    /// <returns>The file access.</returns>
+    private static HostFileMap FilesOf(HostConnection connection) => new(connection.IsLocal ? null : connection.Host);
 
     /// <summary>True when the application started with --demo.</summary>
     private static bool IsDemo =>
