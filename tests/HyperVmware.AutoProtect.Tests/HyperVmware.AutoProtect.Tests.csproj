@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Unit tests for AutoProtect: the rules, the scheduler with a fake snapshot service and the settings store.
+    Unit tests for AutoProtect and for the snapshot actions at power off: the rules, the scheduler and the monitor
+    with a fake snapshot service, and the settings stores.
     The project compiles those source files directly (it does not reference the WPF project),
     so the tests run on Windows and on Linux.
   -->
@@ -18,16 +19,22 @@
   <ItemGroup>
     <Compile Include="$(AppSource)Models\Snapshots\VmSnapshot.cs" LinkBase="App\Models\Snapshots" />
     <Compile Include="$(AppSource)Models\Snapshots\AutoProtect.cs" LinkBase="App\Models\Snapshots" />
+    <Compile Include="$(AppSource)Models\Snapshots\PowerOff.cs" LinkBase="App\Models\Snapshots" />
+    <Compile Include="$(AppSource)Models\VmState.cs" LinkBase="App\Models" />
+    <Compile Include="$(AppSource)Models\VmPowerAction.cs" LinkBase="App\Models" />
     <Compile Include="$(AppSource)Models\VmThumbnail.cs" LinkBase="App\Models" />
     <Compile Include="$(AppSource)Services\ServiceGuard.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Services\HyperVServiceException.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Services\VmFilePath.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Services\AtomicFile.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Services\VmJsonFileStore.cs" LinkBase="App\Services" />
+    <Compile Include="$(AppSource)Services\IVmStore.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Services\Snapshots\ISnapshotService.cs" LinkBase="App\Services\Snapshots" />
     <Compile Include="$(AppSource)Services\Snapshots\SnapshotServiceBase.cs" LinkBase="App\Services\Snapshots" />
     <Compile Include="$(AppSource)Services\Snapshots\AutoProtectStore.cs" LinkBase="App\Services\Snapshots" />
     <Compile Include="$(AppSource)Services\Snapshots\AutoProtectScheduler.cs" LinkBase="App\Services\Snapshots" />
+    <Compile Include="$(AppSource)Services\Snapshots\PowerOffStores.cs" LinkBase="App\Services\Snapshots" />
+    <Compile Include="$(AppSource)Services\Snapshots\PowerOffMonitor.cs" LinkBase="App\Services\Snapshots" />
   </ItemGroup>
 
   <ItemGroup>

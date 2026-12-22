@@ -1,6 +1,6 @@
 # Snapshots
 
-This document gives the procedures for snapshots and AutoProtect. Hyper-V calls a snapshot a "checkpoint". This application uses the VMware word "snapshot". For the design, see [SNAPSHOTS-DETAILS.md](SNAPSHOTS-DETAILS.md).
+This document gives the procedures for snapshots, AutoProtect and the snapshot actions at power off. Hyper-V calls a snapshot a "checkpoint". This application uses the VMware word "snapshot". For the design, see [SNAPSHOTS-DETAILS.md](SNAPSHOTS-DETAILS.md).
 
 ## 1. Snapshot Manager
 
@@ -122,9 +122,50 @@ AutoProtect operates only in these conditions:
 
 If an AutoProtect operation fails, the status bar shows the error. AutoProtect tries again after 10 minutes.
 
+### 2.11 Revert or take a snapshot at power off
+
+CAUTION: "REVERT TO SNAPSHOT" DISCARDS ALL THE CHANGES AFTER THE LAST SNAPSHOT, EACH TIME THE VIRTUAL MACHINE POWERS OFF.
+
+1. Open the settings of the virtual machine (VM > Settings or Ctrl+D).
+2. On the Options tab, click Snapshots.
+3. In "When powering off", select one of these actions:
+
+| Action | Result |
+|---|---|
+| Just power off | The virtual machine keeps its state. This is the default. |
+| Revert to snapshot | The virtual machine goes back to its last snapshot. |
+| Take a new snapshot | Hyper-VMware takes a snapshot of the virtual machine after it is off. The name is "Power off" and the date and time. |
+| Ask me | A window asks you each time. The default button keeps the state. |
+
+4. Click OK.
+
+These events are a power off:
+
+- Power Off or Shut Down in Hyper-VMware, in `hvrun` or in a different program.
+- A shut down that starts in the guest operating system.
+- A stop because of an error or because the host stops.
+
+A restart of the guest, a suspend and a pause are not a power off. Go To, Revert and Branch in Hyper-VMware are also not a power off.
+
+The action starts some seconds after the power off. Until it is complete, you cannot start the virtual machine in Hyper-VMware. If a different program starts the virtual machine first, Hyper-VMware does not revert it and shows a message in the status bar.
+
+**When Hyper-VMware does not see the power off.** This occurs when Hyper-VMware is closed, the computer sleeps or the host is not connected. When Hyper-VMware sees the virtual machine again and it is off:
+
+- "Revert to snapshot" does not start automatically. A window asks you first, because the virtual machine can have data that you want to keep.
+- "Take a new snapshot" takes the snapshot, because a snapshot discards nothing.
+
+If the virtual machine is on again at that time, nothing occurs until its next power off. To prevent missed events, let Hyper-VMware run in the notification area. See [PREFERENCES.md](PREFERENCES.md).
+
+**Which snapshot the revert uses.** The revert goes to the nearest snapshot above "You Are Here" that you made. It does not use AutoProtect snapshots or automatic snapshots (one at each start). If the virtual machine has no such snapshot, the status bar shows an error and the virtual machine keeps its state.
+
+When Hyper-V Replica is on, the revert always asks first, because the power off can be a part of a planned failover. When template mode is on, no action occurs.
+
 ## 3. Limits
 
 - Hyper-V does not have AutoProtect. Hyper-VMware keeps the AutoProtect settings on this computer, and takes the snapshots only while it runs. A different computer or Hyper-V Manager does not take AutoProtect snapshots.
 - When the virtual machine has 50 snapshots (the Hyper-V maximum) and no AutoProtect snapshot to delete, AutoProtect does not take a snapshot. Delete a snapshot to start AutoProtect again.
+- Hyper-V does not have an action at power off. Hyper-VMware keeps the setting on this computer, and does the action only while it runs. If more than one computer has the setting for the same virtual machine, each computer does the action.
+- "Take a new snapshot" does not delete old snapshots. At 50 snapshots (the Hyper-V maximum), the status bar shows an error. Delete a snapshot.
+- If you go to a snapshot in Hyper-V Manager while the virtual machine is on, Hyper-VMware sees a power off and does the action.
 - Hyper-V automatic checkpoints (one checkpoint at each start) are different from AutoProtect. They show in the tree as usual snapshots.
 - The tree does not show recovery checkpoints that backup software makes. The children of a recovery checkpoint show below its nearest shown ancestor.

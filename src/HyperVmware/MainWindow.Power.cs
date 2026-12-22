@@ -80,7 +80,7 @@ public partial class MainWindow
     /// <param name="action">The power operation.</param>
     /// <returns>True when the operation can run.</returns>
     private bool CanChangePower(VmItemViewModel vm, VmPowerAction action) =>
-        _viewModel.ConnectionFor(vm) is not null && !_vmBusy.Contains(vm.Id) && VmPowerRules.IsAllowed(vm.State, action);
+        _viewModel.ConnectionFor(vm) is not null && !IsVmBusy(vm) && VmPowerRules.IsAllowed(vm.State, action);
 
     /// <summary>
     /// Does a power operation on the selected virtual machines, some at the same time (see <see cref="GroupOperation"/>).

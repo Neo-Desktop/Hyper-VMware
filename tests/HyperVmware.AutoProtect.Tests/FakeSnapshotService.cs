@@ -88,6 +88,29 @@ internal sealed class FakeSnapshotService : SnapshotServiceBase
     /// <inheritdoc />
     protected override Task ApplyCoreAsync(string vmId, string snapshotId, CancellationToken cancellationToken) => Task.CompletedTask;
 
+    /// <summary>The power state that <see cref="SnapshotServiceBase.ApplyWhenOffAsync"/> reads.</summary>
+    public VmState LiveState { get; set; } = VmState.Off;
+
+    /// <summary>When set, a revert at power off fails with this message.</summary>
+    public string? ApplyError { get; set; }
+
+    /// <inheritdoc />
+    protected override Task ApplyWhenOffCoreAsync(string vmId, string snapshotId, CancellationToken cancellationToken)
+    {
+        if (LiveState != VmState.Off)
+        {
+            throw NotOffError();
+        }
+
+        if (ApplyError is not null)
+        {
+            throw new HyperVServiceException(ApplyError);
+        }
+
+        Log.Add("apply:" + snapshotId);
+        return Task.CompletedTask;
+    }
+
     /// <inheritdoc />
     protected override Task UpdateCoreAsync(string vmId, string snapshotId, string name, string notes, CancellationToken cancellationToken) =>
         Task.CompletedTask;

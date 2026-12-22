@@ -231,6 +231,9 @@ public sealed class VmItemViewModel : ObservableObject, ILibrarySearchable
     /// <summary>The Hyper-V Replica role, state and health as text, for example "Primary, Replicating (Normal)".</summary>
     public string ReplicationText => VmReplicationText.Summary(_model.Replication);
 
+    /// <summary>True when Hyper-V Replica is on for the virtual machine, as primary or as replica.</summary>
+    public bool IsReplicated => _model.Replication.Mode != VmReplicationMode.None;
+
     /// <summary>True when the virtual machine is encrypted or shielded. The library shows a lock on its icon.</summary>
     public bool IsProtected => _model.Protection != VmProtection.None;
 

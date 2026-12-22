@@ -113,6 +113,12 @@ public sealed record VmHardwareSettings
     /// on this computer, and the host settings services ignore them.
     /// </summary>
     public AutoProtectSettings AutoProtect { get; init; } = AutoProtectSettings.Off;
+
+    /// <summary>
+    /// The snapshot action at power off. Hyper-V does not keep it: <c>PowerOffSettingsService</c> reads and writes it
+    /// on this computer, and the host settings services ignore it.
+    /// </summary>
+    public PowerOffSettings PowerOff { get; init; } = PowerOffSettings.Default;
 }
 
 /// <summary>

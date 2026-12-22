@@ -40,6 +40,18 @@ public interface ISnapshotService
     Task ApplyAsync(string vmId, string snapshotId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Goes to a checkpoint only when the virtual machine is off. The current state is lost.
+    /// Unlike <see cref="ApplyAsync"/>, this method never turns off a virtual machine.
+    /// The automatic revert at power off uses it, so that a virtual machine that started again keeps its state.
+    /// </summary>
+    /// <param name="vmId">The virtual machine GUID.</param>
+    /// <param name="snapshotId">The checkpoint GUID.</param>
+    /// <param name="cancellationToken">Token to stop the operation.</param>
+    /// <returns>A task that completes when the operation is done.</returns>
+    /// <exception cref="HyperVServiceException">The virtual machine is not off, or the operation failed.</exception>
+    Task ApplyWhenOffAsync(string vmId, string snapshotId, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Goes to a checkpoint and makes a new checkpoint there. The new checkpoint starts a new branch of the tree.
     /// </summary>
     /// <param name="vmId">The virtual machine GUID.</param>
