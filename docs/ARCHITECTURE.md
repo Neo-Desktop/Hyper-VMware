@@ -49,7 +49,7 @@
 | `src/HyperVmware/Services/Provisioning` | `WmiVmProvisioner` and `DemoVmProvisioner`: the Hyper-V operations of the creation steps. |
 | `src/HyperVmware/ViewModels/NewVm`, `src/HyperVmware/Views/NewVm` | The New Virtual Machine wizard. |
 | `tests/HyperVmware.EasyInstall.Tests` | Tests for the Easy Install library. They run on Linux. |
-| `src/HyperVmware.Conversion` | The VMware and OVF import without Windows dependencies: the readers, the VMDK to VHDX conversion, the hardware mapping and the import steps. See [VMWARE-IMPORT-DETAILS.md](VMWARE-IMPORT-DETAILS.md). |
+| `src/HyperVmware.Conversion` | The VMware and OVF import and the OVF export without Windows dependencies: the readers and writers, the disk conversions, the hardware mapping and the steps. See [VMWARE-IMPORT-DETAILS.md](VMWARE-IMPORT-DETAILS.md) and [OVF-EXPORT-DETAILS.md](OVF-EXPORT-DETAILS.md). |
 | `tests/HyperVmware.Conversion.Tests` | Tests for the conversion library. They run on Linux and Windows. |
 | `tests/HyperVmware.Display.Tests` | Unit tests for `src/HyperVmware/Displays`. They run on Linux and Windows. |
 | `docs` | Documentation. |
@@ -168,6 +168,8 @@ The service changes WMI errors to `HyperVServiceException`. The message tells th
 Export and import use a separate service, `IVmTransferService`, with a WMI and a demo implementation. For the design and the WMI calls, see [EXPORT-IMPORT.md](EXPORT-IMPORT.md#5-design).
 
 The VMware and OVF import uses the conversion library and the provisioner of the New Virtual Machine wizard. For the design, see [VMWARE-IMPORT-DETAILS.md](VMWARE-IMPORT-DETAILS.md).
+
+The OVF export uses the conversion library and `IVmSettingsService`. For the design, see [OVF-EXPORT-DETAILS.md](OVF-EXPORT-DETAILS.md).
 
 ## 8.1 Clone
 

@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text;
 
 namespace HyperVmware.Conversion.Ovf;
@@ -11,13 +12,13 @@ namespace HyperVmware.Conversion.Ovf;
 public readonly record struct TarEntry(string Name, long Offset, long Size);
 
 /// <summary>
-/// Reads the list of files of a tar archive (ustar, GNU and pax formats) without a copy of the data.
-/// An OVA package is a tar archive. The method reads only the 512-byte headers, so a large package is fast to list.
+/// Reads the list of files of a tar archive (ustar, GNU and pax formats) without a copy of the data, and makes headers for a new archive.
+/// An OVA package is a tar archive. The reader reads only the 512-byte headers, so a large package is fast to list.
 /// </summary>
 public static class TarArchive
 {
     /// <summary>The size of a tar block.</summary>
-    private const int BlockSize = 512;
+    internal const int BlockSize = 512;
 
     /// <summary>
     /// Reads the regular files of an archive.
@@ -78,6 +79,63 @@ public static class TarArchive
     }
 
     /// <summary>
+    /// Makes the ustar header of a regular file. A size of 8 GiB or more is a base-256 number (a GNU extension),
+    /// because the ustar field has space for only 11 octal digits.
+    /// </summary>
+    /// <param name="name">The file name. At most 100 ASCII characters.</param>
+    /// <param name="size">The size of the file data.</param>
+    /// <param name="modified">The time of the file.</param>
+    /// <returns>The header block.</returns>
+    /// <exception cref="ArgumentException">The name is too long.</exception>
+    public static byte[] CreateHeader(string name, long size, DateTimeOffset modified)
+    {
+        if (name.Length > 100)
+        {
+            throw new ArgumentException("The name is too long for a tar header.", nameof(name));
+        }
+
+        byte[] header = new byte[BlockSize];
+        Encoding.ASCII.GetBytes(name, header);
+        WriteOctal(header.AsSpan(100, 8), 0x1A4); // Mode 0644.
+        WriteOctal(header.AsSpan(108, 8), 0);
+        WriteOctal(header.AsSpan(116, 8), 0);
+        if (size < 1L << 33)
+        {
+            WriteOctal(header.AsSpan(124, 12), size);
+        }
+        else
+        {
+            BinaryPrimitives.WriteInt64BigEndian(header.AsSpan(128, 8), size);
+            header[124] = 0x80;
+        }
+
+        WriteOctal(header.AsSpan(136, 12), modified.ToUnixTimeSeconds());
+        header[156] = (byte)'0';
+        "ustar\0"u8.CopyTo(header.AsSpan(257));
+        "00"u8.CopyTo(header.AsSpan(263));
+
+        // The checksum field has six digits, a zero byte and a space.
+        WriteOctal(header.AsSpan(148, 7), Checksum(header));
+        header[155] = (byte)' ';
+        return header;
+    }
+
+    /// <summary>
+    /// Writes a number as octal digits with a zero byte at the end.
+    /// </summary>
+    /// <param name="field">The field.</param>
+    /// <param name="value">The number.</param>
+    private static void WriteOctal(Span<byte> field, long value)
+    {
+        field[^1] = 0;
+        for (int i = field.Length - 2; i >= 0; i--)
+        {
+            field[i] = (byte)('0' + (value & 7));
+            value >>= 3;
+        }
+    }
+
+    /// <summary>
     /// Gives the name of a header: the ustar prefix, "/" and the name.
     /// </summary>
     /// <param name="header">The header block.</param>
@@ -130,16 +188,22 @@ public static class TarArchive
     /// </summary>
     /// <param name="header">The header block.</param>
     /// <returns>True when the checksum is correct.</returns>
-    private static bool IsValidChecksum(byte[] header)
+    private static bool IsValidChecksum(byte[] header) => Checksum(header) == ReadNumber(header.AsSpan(148, 8));
+
+    /// <summary>
+    /// Calculates the checksum of a header.
+    /// </summary>
+    /// <param name="header">The header block.</param>
+    /// <returns>The checksum.</returns>
+    private static long Checksum(byte[] header)
     {
-        long expected = ReadNumber(header.AsSpan(148, 8));
         long sum = 0;
         for (int i = 0; i < BlockSize; i++)
         {
             sum += i is >= 148 and < 156 ? (byte)' ' : header[i];
         }
 
-        return sum == expected;
+        return sum;
     }
 
     /// <summary>

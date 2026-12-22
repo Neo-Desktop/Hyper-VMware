@@ -1,0 +1,39 @@
+<views:TransferDialogWindow x:Class="HyperVmware.Views.OvfExportDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:HyperVmware.Views"
+        Title="{Binding Title}" Width="560"
+        Background="{DynamicResource FrameBrush}" FontFamily="Segoe UI" FontSize="12"
+        FocusManager.FocusedElement="{Binding ElementName=TargetBox}">
+    <StackPanel Margin="18">
+        <StackPanel Orientation="Horizontal" Margin="0,0,0,14">
+            <TextBlock Style="{StaticResource Icon}" Text="&#xEDE1;" FontSize="28" Foreground="{DynamicResource AccentBrush}" Margin="0,0,12,0" />
+            <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" Width="460"
+                       Text="Export the virtual machine to an OVF package for VMware or other products. The export converts the disks to VMDK and does not change the virtual machine." />
+        </StackPanel>
+
+        <TextBlock Text="Reading the virtual machine..." Foreground="{DynamicResource SubtleTextBrush}"
+                   Visibility="{Binding IsReading, Converter={StaticResource BoolToVisibility}}" />
+
+        <StackPanel IsEnabled="{Binding IsEditable}" Visibility="{Binding HasSource, Converter={StaticResource BoolToVisibility}}">
+            <views:SourceSummaryPanel />
+
+            <Label Content="Export _to this file on the host:" Target="{Binding ElementName=TargetBox}" Padding="0,0,0,4" Margin="0,14,0,0" />
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="_Browse..." Width="84" Margin="8,0,0,0" Click="OnBrowseClick"
+                        IsEnabled="{Binding CanBrowse}" />
+                <TextBox x:Name="TargetBox" Text="{Binding TargetPath, UpdateSourceTrigger=PropertyChanged}" Padding="2" />
+            </DockPanel>
+            <RadioButton Content="One file (.o_va)" IsChecked="{Binding IsOva}" GroupName="Format" Margin="0,8,0,2" />
+            <RadioButton Content="A descriptor (.ov_f) with the disk files in the same folder" IsChecked="{Binding IsOvf}" GroupName="Format" Margin="0,2" />
+
+            <Label Content="_Guest operating system in VMware:" Target="{Binding ElementName=GuestBox}" Padding="0,0,0,4" Margin="0,12,0,0" />
+            <ComboBox x:Name="GuestBox" ItemsSource="{Binding Guests}" SelectedItem="{Binding Guest}" DisplayMemberPath="DisplayName"
+                      ToolTip="Hyper-V does not know the guest operating system. VMware uses this type to select devices and VMware Tools." />
+
+            <CheckBox Content="Write a _manifest, so that the import can find damaged files (SHA-256)" IsChecked="{Binding WriteManifest}" Margin="0,12,0,0" />
+        </StackPanel>
+
+        <views:TransferFooter />
+    </StackPanel>
+</views:TransferDialogWindow>

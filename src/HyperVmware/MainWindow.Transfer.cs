@@ -1,13 +1,14 @@
 using System.Windows;
 using HyperVmware.Models;
 using HyperVmware.Services;
+using HyperVmware.Services.Settings;
 using HyperVmware.ViewModels;
 using HyperVmware.Views;
 
 namespace HyperVmware;
 
 /// <summary>
-/// The part of <see cref="MainWindow"/> that opens the Export and Import dialogs, and the Import VMware or OVF dialog.
+/// The part of <see cref="MainWindow"/> that opens the Export and Import dialogs, the Export to OVF dialog, and the Import VMware or OVF dialog.
 /// </summary>
 public partial class MainWindow
 {
@@ -44,6 +45,26 @@ public partial class MainWindow
     {
         var viewModel = new ExportDialogViewModel(App.CreateTransferService(connection), vm, snapshot);
         new ExportDialog(viewModel) { Owner = owner }.ForHost(connection).ShowDialog();
+    }
+
+    /// <summary>
+    /// Opens the Export to OVF dialog for the virtual machine of the open tab, or else for the selected virtual machine.
+    /// The dialog uses the services of the host of the virtual machine.
+    /// </summary>
+    /// <param name="sender">The menu item.</param>
+    /// <param name="e">Not used.</param>
+    private void OnExportOvfClick(object sender, RoutedEventArgs e)
+    {
+        VmItemViewModel? vm = _viewModel.SelectedTab as VmItemViewModel ?? _viewModel.SelectedVm;
+        HostConnection? connection = _viewModel.ConnectionFor(vm);
+        IVmSettingsService? settings = VmSettingsServiceFactory.Create(vm?.Host?.Service ?? _viewModel.Service);
+        if (vm is null || connection is null || settings is null)
+        {
+            MessageBox.Show(this, "Connect to a host and select a virtual machine first.", "Export to OVF", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        new OvfExportDialog(App.CreateOvfExportDialog(connection, settings, vm)) { Owner = this }.ForHost(connection).ShowDialog();
     }
 
     /// <summary>

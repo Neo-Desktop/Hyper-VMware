@@ -142,15 +142,36 @@ public abstract class OperationDialogViewModelBase : ObservableObject
         Percent = 0;
         IsBusy = true;
 
+        // A report can arrive after the end of the operation. It must not replace the result.
+        var gate = new object();
+        bool ended = false;
         var progress = new Progress<VmTransferProgress>(p =>
         {
-            Percent = p.Percent;
-            StepText = p.Step;
+            lock (gate)
+            {
+                if (!ended)
+                {
+                    Percent = p.Percent;
+                    StepText = p.Step;
+                }
+            }
         });
 
         try
         {
-            string result = await RunCoreAsync(progress, cancellation.Token);
+            string result;
+            try
+            {
+                result = await RunCoreAsync(progress, cancellation.Token);
+            }
+            finally
+            {
+                lock (gate)
+                {
+                    ended = true;
+                }
+            }
+
             Percent = 100;
             StepText = result;
             IsDone = true;

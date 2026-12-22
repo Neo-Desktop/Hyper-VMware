@@ -1,0 +1,41 @@
+<UserControl x:Class="HyperVmware.Views.SourceSummaryPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!--
+      The source of an import or an export: one summary line, the disks and the notes about the parts that are not copied.
+      DataContext: ForeignImportDialogViewModel or OvfExportDialogViewModel (SourceSummary, DiskLines, Warnings, HasWarnings).
+    -->
+    <StackPanel>
+        <!-- The hardware and the disks. -->
+        <Border Background="{DynamicResource PaneBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="10,8">
+            <StackPanel>
+                <TextBlock Text="{Binding SourceSummary}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                <ItemsControl ItemsSource="{Binding DiskLines}" Margin="0,6,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <DockPanel Margin="0,1">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xEDA2;" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,6,0" />
+                                <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" />
+                            </DockPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <!-- The parts that are not copied. -->
+        <Border Background="{DynamicResource WarningBackBrush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" Padding="10,6" Margin="0,8,0,0"
+                Visibility="{Binding HasWarnings, Converter={StaticResource BoolToVisibility}}">
+            <ItemsControl ItemsSource="{Binding Warnings}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <DockPanel Margin="0,1">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="{DynamicResource WarningBrush}" Margin="0,1,8,0" VerticalAlignment="Top" />
+                            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                        </DockPanel>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+    </StackPanel>
+</UserControl>

@@ -26,37 +26,7 @@
                        Visibility="{Binding IsReading, Converter={StaticResource BoolToVisibility}}" />
 
             <StackPanel Visibility="{Binding HasSource, Converter={StaticResource BoolToVisibility}}" Margin="0,12,0,0">
-                <!-- What the source has. -->
-                <Border Background="{DynamicResource PaneBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1" Padding="10,8">
-                    <StackPanel>
-                        <TextBlock Text="{Binding SourceSummary}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                        <ItemsControl ItemsSource="{Binding DiskLines}" Margin="0,6,0,0">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <DockPanel Margin="0,1">
-                                        <TextBlock Style="{StaticResource Icon}" Text="&#xEDA2;" Foreground="{DynamicResource SubtleTextBrush}" Margin="0,0,6,0" />
-                                        <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" />
-                                    </DockPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                </Border>
-
-                <!-- The parts that the import does not copy. -->
-                <Border Background="{DynamicResource WarningBackBrush}" BorderBrush="{DynamicResource WarningBrush}" BorderThickness="1" Padding="10,6" Margin="0,8,0,0"
-                        Visibility="{Binding HasWarnings, Converter={StaticResource BoolToVisibility}}">
-                    <ItemsControl ItemsSource="{Binding Warnings}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <DockPanel Margin="0,1">
-                                    <TextBlock Style="{StaticResource Icon}" Text="&#xE7BA;" Foreground="{DynamicResource WarningBrush}" Margin="0,1,8,0" VerticalAlignment="Top" />
-                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" />
-                                </DockPanel>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </Border>
+                <views:SourceSummaryPanel />
 
                 <!-- The settings of the new virtual machine. -->
                 <TextBlock Text="New virtual machine" Style="{StaticResource SectionHeader}" Margin="0,14,0,6" />

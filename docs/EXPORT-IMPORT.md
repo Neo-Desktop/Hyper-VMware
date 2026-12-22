@@ -2,7 +2,7 @@
 
 This document gives the procedures to export and import virtual machines, and the design of the function.
 
-To import a VMware virtual machine or an OVF package, see [VMWARE-IMPORT.md](VMWARE-IMPORT.md).
+To import a VMware virtual machine or an OVF package, see [VMWARE-IMPORT.md](VMWARE-IMPORT.md). To export a virtual machine for VMware, see [OVF-EXPORT.md](OVF-EXPORT.md).
 
 ## 1. Paths are on the host
 

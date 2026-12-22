@@ -109,7 +109,10 @@ public static class HostFilePicker
             : new OpenFileDialog { CheckFileExists = true };
         dialog.Title = request.Title;
         dialog.Filter = request.Filter;
-        dialog.FileName = request.InitialPath;
+
+        // A path in a folder that does not exist would stop the dialog with an error, so only the name shows then.
+        string? folder = Path.GetDirectoryName(request.InitialPath);
+        dialog.FileName = string.IsNullOrEmpty(folder) || Directory.Exists(folder) ? request.InitialPath : Path.GetFileName(request.InitialPath);
         return dialog.ShowDialog(owner) == true ? dialog.FileName : null;
     }
 }

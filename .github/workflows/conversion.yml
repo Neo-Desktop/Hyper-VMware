@@ -1,6 +1,6 @@
 name: conversion
 
-# The unit tests of the VMware and OVF import: the readers, the VMDK to VHDX conversion, the mapping and the import steps.
+# The unit tests of the VMware and OVF import and the OVF export: the readers and writers, the disk conversions, the mapping and the steps.
 # A pull request runs them only when the conversion library, the provisioning library that it uses, or the tests change.
 # A push to main always runs them. The library has no Windows dependencies. The tests run on Linux and on Windows,
 # because the application opens the disk files on Windows.

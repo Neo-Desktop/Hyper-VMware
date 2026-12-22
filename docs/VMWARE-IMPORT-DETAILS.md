@@ -18,10 +18,10 @@ The library `src/HyperVmware.Conversion` has no Windows dependencies, so the tes
 | `Ovf/OvfPackage` | The files of a package. `OvfDirectoryPackage` reads a folder. `OvaPackage` reads a tar file in place. Both refuse file names outside the package (`..`, full paths). |
 | `Ovf/TarArchive` | Lists the files of a tar file (ustar, GNU long names, pax, base-256 sizes). It reads only the headers. |
 | `Ovf/OvfManifest` | Parses a `.mf` file (SHA1, SHA256, SHA512) and checks the files with `IncrementalHash`. |
-| `Disks/DiskImageSource` | Opens a source disk. `VmdkFileSource` follows the snapshot chain (`parentFileNameHint`). `VmdkStreamSource` opens a disk in an OVA file through `StreamWindow`. |
+| `Disks/DiskImageSource` | Opens a source disk. `VmdkFileSource` follows the snapshot chain (`parentFileNameHint`) through its base class `ChainedFileSource`. `VmdkStreamSource` opens a disk in an OVA file through `StreamWindow`. |
 | `Disks/VhdxDiskConverter` | Writes a dynamic VHDX file from a source disk (section 4). |
 | `Import/ForeignImportPlan` | Maps a `ForeignVm` and the choices of the user (`ForeignImportSettings`) to a `NewVmPlan` and a list of disk conversions (section 3). |
-| `Import/ForeignVmImporter` | Runs the import (section 2). Demo mode uses the subclass `DemoForeignVmImporter`. |
+| `Import/ForeignVmImporter` | Runs the import (section 2). Its base class `HostConversion` has the clean-up and the progress. Demo mode uses the subclass `DemoForeignVmImporter`. |
 | `Import/HostFileMap` | Changes a host path to a path that this computer can open: the same path, or the administrative share of a remote host. |
 
 The application uses these parts:
@@ -59,14 +59,14 @@ When a step fails or the user stops the import, the importer deletes the VHDX fi
 | Source | Hyper-V |
 |---|---|
 | `firmware = "efi"` (VMX), `vmw:Config firmware=efi` (OVF) | Generation 2. Otherwise generation 1. |
-| `uefi.secureBoot.enabled` | Secure Boot on: the Windows template for Windows guests, the UEFI certificate authority template for other guests. Off when the source has it off. |
+| `uefi.secureBoot.enabled` (VMX), `bootOptions.efiSecureBootEnabled` (OVF) | Secure Boot on: the Windows template for Windows guests, the UEFI certificate authority template for other guests. Off when the source has it off. |
 | `memsize` (VMX), resource type 4 with `AllocationUnits` (OVF) | Static memory, rounded up to an even number of megabytes. |
 | `numvcpus` (VMX), resource type 3 (OVF) | Virtual processors. The dialog limits the value to the processors of the host. |
 | `ide`, `sata`, `scsi`, `nvme` disks (VMX), resource type 17 (OVF) | VHDX disks. The boot disk is first: `bios.hddOrder` (VMX), the first disk (OVF), else the first disk in the order IDE, SATA, SCSI, NVMe. The user can select a different boot disk. |
 | `ethernetN` (VMX), resource type 10 (OVF) | Synthetic network adapters. The network name is the ESXi port group, the Workstation network (`NAT`, `Host-only`, `Bridged`, `VMnetN`) or the OVF connection. |
 | MAC address | Kept only with "Keep the MAC addresses". |
 | `annotation` (VMX), `AnnotationSection` (OVF) | Notes, with a line that tells the source file. |
-| `vhv.enable` | A note: turn on nested virtualization with `Set-VMProcessor -ExposeVirtualizationExtensions`. |
+| `vhv.enable` (VMX), `nestedHVEnabled` (OVF) | A note: turn on nested virtualization with `Set-VMProcessor -ExposeVirtualizationExtensions`. |
 | CD/DVD, USB, sound, serial, parallel, floppy, TPM, shared folders | Not copied. The reader adds a note for each one. |
 
 ## 4. Disk conversion
@@ -79,7 +79,7 @@ When a step fails or the user stops the import, the importer deletes the VHDX fi
 
 The VHDX block size is 32 MiB (the Hyper-V default) for most guests, and 1 MiB for Linux guests, as Microsoft recommends for ext4.
 
-DiscUtils.Vmdk.Disk version 1.0.93 cannot open a snapshot chain (it gives a `NullReferenceException`). Thus `VmdkFileSource` opens each `DiskImageFile` and stacks the layers with `OpenContent(parent)`. A relative parent hint is in the folder of the child. An ESXi path or a path of a different computer becomes the file name in the folder of the child.
+DiscUtils.Vmdk.Disk version 1.0.93 cannot open a snapshot chain (it gives a `NullReferenceException`). Thus `ChainedFileSource` opens each `DiskImageFile` and stacks the layers with `OpenContent(parent)`. A relative parent hint is in the folder of the child. An ESXi path or a path of a different computer becomes the file name in the folder of the child.
 
 ### 4.1 Benchmark
 

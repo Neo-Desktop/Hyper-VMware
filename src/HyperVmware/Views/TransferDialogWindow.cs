@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.IO;
 using System.Windows;
 using System.Windows.Input;
 using HyperVmware.ViewModels;
@@ -79,4 +80,20 @@ public abstract class TransferDialogWindow : Window
     /// <returns>The file, or null when the user cancels.</returns>
     protected string? BrowseFile(string title, string filter) =>
         HostFilePicker.Pick(this, new HostFileRequest(HostFileMode.OpenFile, title) { Filter = filter });
+
+    /// <summary>
+    /// Shows the save file dialog. The dialog does not ask to replace a file, because the operations never replace files.
+    /// </summary>
+    /// <param name="title">The dialog title.</param>
+    /// <param name="filter">The file type filter, for example "Text (*.txt)|*.txt". The first type is selected.</param>
+    /// <param name="initial">The first path. A new name without an extension gets the extension of this path.</param>
+    /// <returns>The file, or null when the user cancels.</returns>
+    protected string? BrowseSaveFile(string title, string filter, string initial) =>
+        HostFilePicker.Pick(this, new HostFileRequest(HostFileMode.SaveFile, title)
+        {
+            Filter = filter,
+            InitialPath = initial,
+            DefaultExtension = Path.GetExtension(initial),
+            OverwritePrompt = false,
+        });
 }

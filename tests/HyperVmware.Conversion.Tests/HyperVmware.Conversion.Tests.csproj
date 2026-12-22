@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Unit tests for the VMware and OVF import: the readers, the disk conversion, the mapping and the import steps.
+    Unit tests for the VMware and OVF import and the OVF export: the readers and writers, the disk conversions, the mapping and the steps.
     The library has no Windows dependencies, so the tests run on Linux and Windows.
   -->
   <PropertyGroup>

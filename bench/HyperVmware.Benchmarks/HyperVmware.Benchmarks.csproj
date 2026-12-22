@@ -1,10 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!--
-    Synthetic benchmarks for the multi-host list merge, the disk choice of Delete from Disk, the VMDK to VHDX conversion,
+    Synthetic benchmarks for the multi-host list merge, the disk choice of Delete from Disk, the VMDK to VHDX conversion, the OVF export,
     the resource metering join, the VLAN list read of the network adapter page, the DHCP service and the floppy image conversion.
     They are not in the solution, so CI does not build or run them.
-    Run them with the commands in docs/REMOTE-HOSTS.md, docs/VMWARE-IMPORT-DETAILS.md, docs/RESOURCE-METERING-DETAILS.md
+    Run them with the commands in docs/REMOTE-HOSTS.md, docs/VMWARE-IMPORT-DETAILS.md, docs/OVF-EXPORT-DETAILS.md, docs/RESOURCE-METERING-DETAILS.md
     docs/NETWORK-EDITOR-DETAILS.md and docs/FLOPPY-IMAGES.md.
   -->
   <PropertyGroup>

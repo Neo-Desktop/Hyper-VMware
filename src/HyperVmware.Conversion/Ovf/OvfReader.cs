@@ -106,7 +106,7 @@ public sealed partial class OvfReader : ForeignVmReader
             SourcePath = hostPath,
             Kind = hostPath.EndsWith(".ova", StringComparison.OrdinalIgnoreCase) ? ForeignSourceKind.Ova : ForeignSourceKind.Ovf,
             Uefi = config.TryGetValue("firmware", out string? firmware) && firmware.Equals("efi", StringComparison.OrdinalIgnoreCase),
-            SecureBoot = config.TryGetValue("uefi.secureBoot.enabled", out string? secure) && secure.Equals("true", StringComparison.OrdinalIgnoreCase),
+            SecureBoot = IsOn(config, "bootOptions.efiSecureBootEnabled") || IsOn(config, "uefi.secureBoot.enabled"),
             GuestOsId = guestOs,
             GuestOsFamily = VmwareGuestOs.Family(guestOs),
             MemoryMB = ReadMemoryMB(items),
@@ -137,13 +137,22 @@ public sealed partial class OvfReader : ForeignVmReader
             warnings.Add("A CD/DVD drive of the package has a disc image. The new virtual machine has an empty DVD drive.");
         }
 
-        if (config.TryGetValue("vhv.enable", out string? nested) && nested.Equals("true", StringComparison.OrdinalIgnoreCase))
+        if (IsOn(config, "nestedHVEnabled") || IsOn(config, "vhv.enable"))
         {
             warnings.Add("Nested virtualization is on in the package. To turn it on in Hyper-V, run Set-VMProcessor -ExposeVirtualizationExtensions $true when the virtual machine is off.");
         }
 
         return vm with { Warnings = warnings };
     }
+
+    /// <summary>
+    /// Tells if a VMware setting is "true".
+    /// </summary>
+    /// <param name="config">The settings (vmw:Config and vmw:ExtraConfig) by key.</param>
+    /// <param name="key">The key.</param>
+    /// <returns>True when the setting is there and is on.</returns>
+    private static bool IsOn(Dictionary<string, string> config, string key) =>
+        config.TryGetValue(key, out string? value) && value.Equals("true", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Reads the memory size from the memory item, with its allocation units.

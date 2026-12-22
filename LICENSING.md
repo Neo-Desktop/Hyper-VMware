@@ -47,7 +47,7 @@ These components have their own licenses. Their licenses are compatible with the
 | Component | License | Use |
 |---|---|---|
 | .NET runtime and `System.*` packages | MIT | The release files contain them. |
-| LTRData.DiscUtils | MIT | Reads and writes ISO, UDF, VMDK and VHDX files. |
+| LTRData.DiscUtils | MIT | Reads and writes ISO, UDF, VMDK, VHD and VHDX files. |
 | usbipd-win | GPL-3.0 | A separate program. The user installs it. Hyper-VMware does not contain it. See [USB-PASSTHROUGH-DESIGN.md](docs/USB-PASSTHROUGH-DESIGN.md). |
 | usbip-win2 | BSD-2-Clause | A separate program in the guest. Hyper-VMware does not contain it. |
 

@@ -26,6 +26,7 @@ This document gives a short description of each feature and a link to its guide.
 - The New Virtual Machine wizard creates virtual machines. Easy Install (unattended setup) installs Windows, Ubuntu and the Red Hat family. The wizard can use an existing disk and add a virtual TPM. See [NEW-VM-WIZARD.md](NEW-VM-WIZARD.md).
 - File > Import VMware or OVF Virtual Machine imports VMware virtual machines (.vmx), OVF and OVA packages, and VMware disks (.vmdk). It converts the disks to VHDX and maps the hardware. See [VMWARE-IMPORT.md](VMWARE-IMPORT.md).
 - Export a virtual machine to a folder, and import it again on the same host or on a different host. The import keeps the snapshots, and lets you select a different virtual switch when the host does not have the original one. Export one snapshot as a new virtual machine from the Snapshot Manager. See [EXPORT-IMPORT.md](EXPORT-IMPORT.md).
+- File > Export to OVF exports a virtual machine to an OVF or OVA package for VMware and VirtualBox. It converts the disks to VMDK and maps the hardware. See [OVF-EXPORT.md](OVF-EXPORT.md).
 
 ## Settings
 
