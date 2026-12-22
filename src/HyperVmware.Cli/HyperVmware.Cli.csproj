@@ -68,6 +68,10 @@
     <Compile Include="$(AppSource)Services\WmiVmContext.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Services\WmiGuestFileCopyService.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Manage\VmDiskCleanupPlan.cs" LinkBase="App\Manage" />
+    <Compile Include="$(AppSource)Manage\VirtualDiskUse.cs" LinkBase="App\Manage" />
+    <Compile Include="$(AppSource)Manage\SwitchConnectionPlan.cs" LinkBase="App\Manage" />
+    <Compile Include="$(AppSource)Manage\DiskChainCopyPlan.cs" LinkBase="App\Manage" />
+    <Compile Include="$(AppSource)Services\MissingSwitchException.cs" LinkBase="App\Services" />
     <Compile Include="$(AppSource)Services\Manage\WmiVmManageService.cs" LinkBase="App\Services\Manage" />
     <Compile Include="$(AppSource)Services\Wmi\*.cs" LinkBase="App\Services\Wmi" />
     <Compile Include="$(AppSource)Usb\GuestAddressSource.cs" LinkBase="App\Usb" />
