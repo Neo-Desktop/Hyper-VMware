@@ -1,0 +1,7 @@
+REGEDIT4
+
+; The service key for hvbus.sys (phase 0). Demand start: run "net start hvbus" to load it.
+[HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\hvbus]
+"Type"=dword:00000001
+"Start"=dword:00000003
+"ErrorControl"=dword:00000001

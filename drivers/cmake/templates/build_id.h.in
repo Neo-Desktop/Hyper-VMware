@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// Made by CMake from cmake/templates/build_id.h.in. The C++ sources and the version resources include it.
+#pragma once
+
+#define HV_VERSION_MAJOR @HV_VERSION_MAJOR@
+#define HV_VERSION_MINOR @HV_VERSION_MINOR@
+#define HV_BUILD_NUMBER @HV_BUILD_NUMBER@
+#define HV_BUILD_ID "@HV_BUILD_ID@"

@@ -1,0 +1,4 @@
+# INF, REG and disc text files are for Windows: keep CR LF line endings.
+*.inf text eol=crlf
+*.reg text eol=crlf
+*.TXT text eol=crlf

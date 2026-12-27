@@ -1,0 +1,8 @@
+; SPDX-License-Identifier: AGPL-3.0-only
+; Exports of ntoskrnl.exe that hvbus.sys imports. llvm-dlltool makes the import library from this file.
+LIBRARY ntoskrnl.exe
+EXPORTS
+DbgPrint
+MmAllocateContiguousMemory@12
+MmFreeContiguousMemory@4
+MmGetPhysicalAddress@4

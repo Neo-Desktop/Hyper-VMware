@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// The version resource of hvbus.sys. The build ID comes from hv/build_id.h, which CMake makes.
+
+#include "hv/build_id.h"
+
+1 VERSIONINFO
+FILEVERSION HV_VERSION_MAJOR, HV_VERSION_MINOR, HV_BUILD_NUMBER, 0
+PRODUCTVERSION HV_VERSION_MAJOR, HV_VERSION_MINOR, HV_BUILD_NUMBER, 0
+FILEFLAGSMASK 0x3F
+FILEFLAGS 0x2
+FILEOS 0x40004
+FILETYPE 0x3
+FILESUBTYPE 0x7
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Hyper-VMware"
+            VALUE "FileDescription", "Hyper-VMware VMBus probe driver"
+            VALUE "FileVersion", HV_BUILD_ID
+            VALUE "InternalName", "hvbus.sys"
+            VALUE "LegalCopyright", "AGPL-3.0-only"
+            VALUE "OriginalFilename", "hvbus.sys"
+            VALUE "ProductName", "Hyper-VMware guest drivers"
+            VALUE "ProductVersion", HV_BUILD_ID
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

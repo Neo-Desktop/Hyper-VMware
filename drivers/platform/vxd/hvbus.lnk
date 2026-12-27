@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# JWlink directives for HVBUS.VXD. CMake adds the object files in objects.lnk.
+# "dynamic" makes a Windows 9x VxD (LE module type 0x38000) that loads from SYSTEM.INI or through VXDLDR.
+format windows vxd dynamic
+name hvbus.vxd
+option quiet, nodefaultlibs, modname=HVBUS, map=hvbus.map
+# The VMM finds the Device Descriptor Block through export ordinal 1.
+export HVBUS_DDB.1=_HVBUS_DDB
+# Phase 0 keeps all code and data locked in memory. Pageable and init-only segments come later.
+segment type code preload nondiscardable, type data preload nondiscardable
