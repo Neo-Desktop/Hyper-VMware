@@ -27,7 +27,7 @@ public enum ConsoleState
 public abstract class VmConsoleBase : ObservableObject, IDisposable
 {
     private ConsoleState _state;
-    private bool _stretch = true;
+    private DisplayScaleMode _lastStretch = DisplayScaleMode.KeepAspectRatio;
     private string? _errorText;
     private MonitorLayout? _monitorLayout;
     private VmDisplaySettings _sessionSettings = new();
@@ -46,7 +46,8 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
         CtrlAltDelCommand = new RelayCommand(_ => SendCtrlAltDel(), _ => State == ConsoleState.Connected && SupportsCtrlAltDel);
         FullScreenCommand = new RelayCommand(_ => EnterFullScreen(), _ => State == ConsoleState.Connected);
         ReconnectCommand = new RelayCommand(_ => Connect(), _ => State == ConsoleState.Disconnected);
-        ToggleStretchCommand = new RelayCommand(_ => Stretch = !Stretch);
+        ToggleStretchCommand = new RelayCommand(_ => ScaleMode = IsStretched ? DisplayScaleMode.RealSize : _lastStretch);
+        ScaleModeCommand = new RelayCommand(mode => ScaleMode = (DisplayScaleMode)mode!, mode => mode is DisplayScaleMode);
         MultiMonitorCommand = new RelayCommand(_ => EnterLayoutFullScreen(), _ => State == ConsoleState.Connected);
         CycleMonitorsCommand = new RelayCommand(_ => CycleMonitors(), _ => State == ConsoleState.Connected);
         ToggleEnhancedSessionCommand = new RelayCommand(
@@ -166,18 +167,23 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
         _ => _errorText is null ? "Disconnected" : $"Disconnected: {_errorText}",
     };
 
-    /// <summary>True when the display scales to fit the console area. False shows it at its real size.</summary>
-    public bool Stretch
+    /// <summary>
+    /// How the console scales the guest display. It is a part of <see cref="SessionSettings"/>, and a change keeps it for the virtual machine.
+    /// </summary>
+    public DisplayScaleMode ScaleMode
     {
-        get => _stretch;
+        get => _sessionSettings.ScaleMode;
         set
         {
-            if (SetProperty(ref _stretch, value))
+            if (value != ScaleMode)
             {
-                ApplyStretch(value);
+                ChangeSessionSettings(_sessionSettings with { ScaleMode = value });
             }
         }
     }
+
+    /// <summary>True when the display scales to fit the console area. False shows it at its real size.</summary>
+    public bool IsStretched => ScaleMode != DisplayScaleMode.RealSize;
 
     /// <summary>Sends Ctrl+Alt+Del to the guest.</summary>
     public RelayCommand CtrlAltDelCommand { get; }
@@ -205,8 +211,11 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
     /// <summary>Connects again after a disconnect.</summary>
     public RelayCommand ReconnectCommand { get; }
 
-    /// <summary>Switches between "fit to the area" and "real size".</summary>
+    /// <summary>Switches between the last stretch mode and the real size.</summary>
     public RelayCommand ToggleStretchCommand { get; }
+
+    /// <summary>Selects a scale mode. The command parameter is the <see cref="DisplayScaleMode"/>.</summary>
+    public RelayCommand ScaleModeCommand { get; }
 
     /// <summary>
     /// Starts the connection. The method returns at once. <see cref="State"/> tells the progress.
@@ -238,6 +247,18 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
         if (previous.EnhancedSession != settings.EnhancedSession)
         {
             OnPropertyChanged(nameof(WantsEnhancedSession));
+        }
+
+        if (previous.ScaleMode != settings.ScaleMode)
+        {
+            if (IsStretched)
+            {
+                _lastStretch = settings.ScaleMode;
+            }
+
+            OnPropertyChanged(nameof(ScaleMode));
+            OnPropertyChanged(nameof(IsStretched));
+            ApplyScaleMode(settings.ScaleMode);
         }
 
         OnPropertyChanged(nameof(SessionSettings));
@@ -352,10 +373,10 @@ public abstract class VmConsoleBase : ObservableObject, IDisposable
     }
 
     /// <summary>
-    /// Changes the scale mode of the view.
+    /// Changes the scale mode of the view. A new view must start with the default mode of <see cref="VmDisplaySettings"/>.
     /// </summary>
-    /// <param name="stretch">True to fit the area, false for the real size.</param>
-    protected abstract void ApplyStretch(bool stretch);
+    /// <param name="mode">The new mode.</param>
+    protected abstract void ApplyScaleMode(DisplayScaleMode mode);
 
     /// <summary>
     /// Releases the resources of the console. Subclasses release their own resources.

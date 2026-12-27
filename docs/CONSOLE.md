@@ -47,6 +47,22 @@ Only the Windows key setting applies to a basic session. The other settings appl
 
 Autofit Guest needs Windows 8.1, Windows Server 2012 R2 or a later guest.
 
+## Stretch the guest display
+
+A guest with a low resolution can fill the console, in the tab and in full screen. The guest resolution does not change.
+
+Click View > Stretch Guest, then select a mode:
+
+| Mode | Result |
+|---|---|
+| Keep Aspect Ratio Stretch (default) | The largest picture that keeps the shape of the guest display. Black bars fill the remaining area. |
+| Free Stretch | The picture fills the full area. Its shape can change. |
+| Real Size | One guest pixel uses one pixel of the monitor. |
+
+The "Real size" or "Fit to window" button on the console bar changes between the real size and the last stretch mode. The application keeps the mode for each virtual machine.
+
+Full screen on more than one monitor does not make the picture larger, because the guest uses the resolution of the monitors.
+
 ## Correct the mouse of an older guest
 
 A guest with no integration services, for example Windows 2000, uses the emulated PS/2 mouse. In a basic session, the pointer of such a guest moves up when you move the mouse down. To correct it:

@@ -111,8 +111,8 @@ The service connects the settings to a virtual machine with the `InstanceID` val
 
 | Class | Function |
 |---|---|
-| `VmConsoleBase` | Abstract base class. It holds the state, the status text and the toolbar commands (Ctrl+Alt+Del, full screen, fit or real size, reconnect). The default full-screen mode opens `FullScreenWindow`. |
-| `RdpVmConsole` | Hosts the Remote Desktop ActiveX control (`MsRdpClient9NotSafeForScripting`, mstscax.dll) in a `WindowsFormsHost`. It uses the VMConnect protocol: Remote Desktop to port 2179 of the host, PCB = virtual machine GUID, authentication service class "Microsoft Virtual Console Service", CredSSP on, security layer negotiation off. It uses the control's own full-screen mode. |
+| `VmConsoleBase` | Abstract base class. It holds the state, the status text and the toolbar commands (Ctrl+Alt+Del, full screen, scale mode, reconnect). The default full-screen mode opens `FullScreenWindow`. |
+| `RdpVmConsole` | Hosts the Remote Desktop ActiveX control (`MsRdpClient9NotSafeForScripting`, mstscax.dll) in a `WindowsFormsHost`. It uses the VMConnect protocol: Remote Desktop to port 2179 of the host, PCB = virtual machine GUID, authentication service class "Microsoft Virtual Console Service", CredSSP on, security layer negotiation off. `RdpConsoleSurface` applies the scale mode. Full screen on one monitor uses `RdpFullScreenForm`, and full screen on more than one monitor uses the window of the control. |
 | `ThumbnailVmConsole` | Shows one picture each second from `GetVirtualSystemThumbnailImage`. It is read-only. Demo mode uses it, and `RdpConsoleFactory` uses it when the ActiveX control is not registered. |
 | `ConsoleViewHost` | Attaches the single view element of a console when the tab content loads, and detaches it when the content unloads. The tab control makes new content each time the user changes tabs. |
 

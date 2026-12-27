@@ -10,7 +10,7 @@ namespace HyperVmware.Consoles;
 /// <summary>
 /// The settings of one Remote Desktop connection that can change from one connection to the next.
 /// </summary>
-/// <param name="SmartSizing">True to scale the remote display to the size of the control.</param>
+/// <param name="SmartSizing">True to scale the remote display, up or down, to the size of the control.</param>
 /// <param name="Monitors">
 /// The client monitors for a full-screen session with more than one monitor, or null for one monitor.
 /// The endpoint must support Remote Desktop features (see <see cref="RdpEndpoint.SupportsRemoteDesktopFeatures"/>).
@@ -68,6 +68,8 @@ internal sealed class RdpClientDriver : IDisposable
         _connection = connection;
         Endpoint = endpoint;
         Control = new RdpAxHost { Dock = System.Windows.Forms.DockStyle.Fill };
+        Control.RemoteSizeChanged += size => RemoteSizeChanged?.Invoke(size);
+        Control.FullScreenRequested += enter => FullScreenRequested?.Invoke(enter);
         Control.HandleCreated += (_, _) => Control.BeginInvoke((Action)TryConnectPending);
         _poll = new DispatcherTimer { Interval = PollInterval };
         _poll.Tick += (_, _) => Poll();
@@ -81,6 +83,15 @@ internal sealed class RdpClientDriver : IDisposable
 
     /// <summary>Occurs when the control leaves its own full-screen mode.</summary>
     public event EventHandler? FullScreenExited;
+
+    /// <summary>
+    /// Occurs when a session on one monitor asks for full screen (true) or asks to leave it (false).
+    /// The owner shows the full-screen window. A session on more than one monitor uses the window of the control.
+    /// </summary>
+    public event Action<bool>? FullScreenRequested;
+
+    /// <summary>Occurs when the resolution of the remote display changes, and once for each new connection.</summary>
+    public event Action<System.Drawing.Size>? RemoteSizeChanged;
 
     /// <summary>The Windows Forms control that hosts the ActiveX control.</summary>
     public RdpAxHost Control { get; }
@@ -219,21 +230,16 @@ internal sealed class RdpClientDriver : IDisposable
     }
 
     /// <summary>
-    /// Puts a connected session in the full-screen mode of the control, on the monitor of the window.
-    /// The connection bar has a restore button. Ctrl+Alt+Break also goes back.
+    /// Changes the full-screen state of a connected session on one monitor. The control then raises <see cref="FullScreenRequested"/>
+    /// when the state changes. In this state, the control also gives the Windows key combinations to the guest.
     /// </summary>
-    /// <param name="title">The title of the full-screen window.</param>
-    public void EnterFullScreen(string title)
+    /// <param name="fullScreen">True for full screen.</param>
+    public void SetFullScreen(bool fullScreen)
     {
-        if (Control.Ocx is not { } ocx)
+        if (_state == ConsoleState.Connected && Control.Ocx is { } ocx && (bool)((dynamic)ocx).FullScreen != fullScreen)
         {
-            return;
+            ((dynamic)ocx).FullScreen = fullScreen;
         }
-
-        dynamic client = ocx;
-        client.FullScreenTitle = title;
-        client.FullScreen = true;
-        _wasFullScreen = true;
     }
 
     /// <summary>
@@ -307,8 +313,12 @@ internal sealed class RdpClientDriver : IDisposable
         advanced.SmartSizing = options.SmartSizing && !options.RemoteProgramMode;
         advanced.RelativeMouseMode = endpoint.Kind == RdpSessionKind.Basic && !options.HostMouseInput;
         advanced.EnableAutoReconnect = true;
-        advanced.ContainerHandledFullScreen = 0;
-        advanced.DisplayConnectionBar = true;
+
+        // The window of the control always stretches the picture to the full monitor. Thus the console shows a session on one
+        // monitor in its own window. Only the window of the control can use more than one monitor.
+        bool multimon = UsesMultimon(endpoint, options);
+        advanced.ContainerHandledFullScreen = multimon || options.RemoteProgramMode ? 0 : 1;
+        advanced.DisplayConnectionBar = multimon;
         advanced.ConnectionBarShowRestoreButton = true;
 
         ConfigureResources(client, advanced, endpoint, options);
@@ -326,7 +336,14 @@ internal sealed class RdpClientDriver : IDisposable
         object disableDelegation = endpoint.UsesHostCredentials;
         extended.SetProperty("DisableCredentialsDelegation", ref disableDelegation);
 
-        ConfigureMonitors(client, nonScriptable, extended, endpoint, options);
+        // SmartSizing makes a picture only smaller. EnableZoom lets it also make the picture larger than the guest resolution.
+        TrySet(() =>
+        {
+            object enableZoom = !multimon && !options.RemoteProgramMode;
+            extended.SetProperty("EnableZoom", ref enableZoom);
+        });
+
+        ConfigureMonitors(client, nonScriptable, extended, multimon, options);
         ((dynamic)client.RemoteProgram).RemoteProgramMode = options.RemoteProgramMode;
         ConfigureCredentials(client, nonScriptable, endpoint);
     }
@@ -372,21 +389,29 @@ internal sealed class RdpClientDriver : IDisposable
     }
 
     /// <summary>
+    /// Gives true when a session uses more than one client monitor.
+    /// </summary>
+    /// <param name="endpoint">The endpoint.</param>
+    /// <param name="options">The session settings.</param>
+    /// <returns>True for more than one monitor.</returns>
+    private static bool UsesMultimon(RdpEndpoint endpoint, RdpSessionOptions options)
+        => options.Monitors is { IsMultiMonitor: true } && endpoint.SupportsRemoteDesktopFeatures;
+
+    /// <summary>
     /// Sets the monitors and the full-screen mode of the next connection.
     /// </summary>
     /// <param name="client">The control, through IDispatch.</param>
     /// <param name="nonScriptable">The non-scriptable interface of the control.</param>
     /// <param name="extended">The extended settings of the control.</param>
-    /// <param name="endpoint">The endpoint.</param>
+    /// <param name="multimon">True to use more than one monitor.</param>
     /// <param name="options">The session settings.</param>
     private static void ConfigureMonitors(
         dynamic client,
         IMsRdpClientNonScriptable5 nonScriptable,
         IMsRdpExtendedSettings extended,
-        RdpEndpoint endpoint,
+        bool multimon,
         RdpSessionOptions options)
     {
-        bool multimon = options.Monitors is { IsMultiMonitor: true } && endpoint.SupportsRemoteDesktopFeatures;
         nonScriptable.SetUseMultimon(multimon);
         if (multimon)
         {

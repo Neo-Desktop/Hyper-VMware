@@ -51,6 +51,23 @@ The same resources apply to full screen on more than one monitor, to Unity mode 
 
 A basic session cannot change the guest resolution: the guest sets it.
 
+## Scale modes
+
+`VmDisplaySettings.ScaleMode` keeps the `DisplayScaleMode` of each virtual machine. `DisplayScaling.Place` calculates the rectangle of the picture in the console area. It has no user interface code, so its tests run on each platform.
+
+The Remote Desktop control has these limits, which were measured with version 10.0.26100:
+
+| Behavior of the control | Solution |
+|---|---|
+| `SmartSizing` makes a picture smaller, but not larger than the guest resolution. | `RdpClientDriver.Configure` sets the extended property `EnableZoom` before the connection starts. |
+| The picture always stretches to the full window of the control, and its shape changes. | `RdpConsoleSurface` gives the control a smaller window and shows black bars around it. |
+| After a change of the guest resolution, the picture does not scale until the window of the control changes size. | On the event `OnRemoteDesktopSizeChange`, the console surface changes the height of the control by one pixel and then does its layout. |
+| The full-screen window of the control has no option for the aspect ratio. | `ContainerHandledFullScreen` is on, and the console shows its own window, `RdpFullScreenForm`. |
+
+`RdpFullScreenForm` moves the console surface from the tab to a window on the same monitor, and moves it back when it closes. The session stays connected. The control raises `OnRequestGoFullScreen` and `OnRequestLeaveFullScreen` for the commands of the application and for Ctrl+Alt+Break. The bar shows for 4 seconds, and then only when the pointer is at the top edge. Because the surface has the size of the monitor in full screen, Autofit Guest also applies there.
+
+Full screen on more than one monitor continues to use the window of the control, because only that window can use the monitors of the session.
+
 ## PS/2 mouse input
 
 A basic session sets `RelativeMouseMode` on the control. For a guest with only the emulated PS/2 mouse, the host gives the relative movements to the guest with the vertical direction reversed. Absolute mode does not help: such a guest then gets no mouse input.
@@ -65,7 +82,7 @@ When `VmDisplaySettings.HostMouseInput` is true, `HostMouseCapture` sends the mo
 - `SetRelativePosition` takes signed bytes, and a positive vertical value moves the guest pointer up. The service divides a movement into steps of at most 127 pixels and negates the vertical value.
 - Ctrl+Alt releases the capture. The capture also stops when another window comes to the front, when the session disconnects or changes to an enhanced session, and when the setting is cleared.
 
-The control's own full-screen mode is not supported by the capture.
+When the console enters or leaves full screen on one monitor, the capture stops and must start again with a click, because the console is then in another window.
 
 ## Keyboard input
 
@@ -86,6 +103,6 @@ Type Clipboard Text and Send Key use the Hyper-V keyboard device (`Msvm_Keyboard
 
 | Item | Reason |
 |---|---|
-| Zoom levels (25% to 200%) of VMConnect | The console is a Windows Forms control in WPF. WPF cannot scale or clip it in a scroll area. "Fit to window" and "Real size" cover the usual cases. |
+| Zoom levels (25% to 200%) of VMConnect | The scale modes cover the usual cases. The `ZoomLevel` property of the control cannot be used together with `SmartSizing`. |
 | Resize the guest in a basic session | The basic session has no display control channel. A later version can set the resolution of a generation 2 guest with `Msvm_SyntheticDisplayControllerSettingData`, but that needs a restart of the guest. |
 | Selected drives and Plug and Play devices | The control needs the non-scriptable drive and device collections. USB devices use VM > Removable Devices > USB Devices. |

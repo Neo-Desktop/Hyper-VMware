@@ -4,6 +4,7 @@ using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using HyperVmware.Displays;
 using HyperVmware.Services;
 
 namespace HyperVmware.Consoles;
@@ -74,17 +75,10 @@ public sealed class ThumbnailVmConsole : VmConsoleBase
 
     /// <inheritdoc />
     protected override FrameworkElement CreateFullScreenView()
-    {
-        Image image = CreateImage();
-        image.Stretch = System.Windows.Media.Stretch.Uniform;
-        return image;
-    }
+        => CreateImage();
 
     /// <inheritdoc />
-    protected override void ApplyStretch(bool stretch)
-    {
-        _image.Stretch = stretch ? System.Windows.Media.Stretch.Uniform : System.Windows.Media.Stretch.None;
-    }
+    protected override void ApplyScaleMode(DisplayScaleMode mode) => _image.Stretch = ToStretch(mode);
 
     /// <inheritdoc />
     protected override void Dispose(bool disposing)
@@ -93,12 +87,24 @@ public sealed class ThumbnailVmConsole : VmConsoleBase
     }
 
     /// <summary>
+    /// Gives the WPF stretch value for a scale mode.
+    /// </summary>
+    /// <param name="mode">The scale mode.</param>
+    /// <returns>The stretch value.</returns>
+    private static Stretch ToStretch(DisplayScaleMode mode) => mode switch
+    {
+        DisplayScaleMode.RealSize => Stretch.None,
+        DisplayScaleMode.FreeStretch => Stretch.Fill,
+        _ => Stretch.Uniform,
+    };
+
+    /// <summary>
     /// Makes an image element that shows <see cref="Frame"/>.
     /// </summary>
     /// <returns>The image element.</returns>
     private Image CreateImage()
     {
-        var image = new Image { Stretch = System.Windows.Media.Stretch.Uniform };
+        var image = new Image { Stretch = ToStretch(ScaleMode) };
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
         image.SetBinding(Image.SourceProperty, new Binding(nameof(Frame)) { Source = this });
         return image;
