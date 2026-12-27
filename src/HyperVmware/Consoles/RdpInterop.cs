@@ -229,6 +229,30 @@ internal interface IMsRdpExtendedSettings
 }
 
 /// <summary>
+/// The events of the Remote Desktop ActiveX control that the application uses. The control ignores the events that are not here.
+/// </summary>
+[ComImport]
+[Guid("336D5562-EFA8-482E-8CB3-C5C0FC7A7DB6")]
+[InterfaceType(ComInterfaceType.InterfaceIsIDispatch)]
+[SupportedOSPlatform("windows")]
+internal interface IMsTscAxEvents
+{
+    /// <summary>The user or the application asked for full screen, and the container must show it.</summary>
+    [DispId(8)]
+    void OnRequestGoFullScreen();
+
+    /// <summary>The user or the application asked to leave full screen, and the container must do it.</summary>
+    [DispId(9)]
+    void OnRequestLeaveFullScreen();
+
+    /// <summary>The resolution of the remote display changed.</summary>
+    /// <param name="width">The new width in pixels.</param>
+    /// <param name="height">The new height in pixels.</param>
+    [DispId(12)]
+    void OnRemoteDesktopSizeChange(int width, int height);
+}
+
+/// <summary>
 /// A Windows Forms host for the Remote Desktop ActiveX control, version 9 (MsRdpClient9NotSafeForScripting).
 /// Version 9 is on Windows 8.1, Windows Server 2012 R2 and later.
 /// </summary>
@@ -236,6 +260,8 @@ internal interface IMsRdpExtendedSettings
 internal sealed class RdpAxHost : System.Windows.Forms.AxHost
 {
     private const string MsRdpClient9NotSafeForScriptingClsid = "8b918b82-7985-4c24-89df-c33ad2bbfbcd";
+
+    private ConnectionPointCookie? _events;
 
     /// <summary>
     /// Makes the host. The ActiveX control is made when the host gets a window handle.
@@ -247,4 +273,54 @@ internal sealed class RdpAxHost : System.Windows.Forms.AxHost
 
     /// <summary>The ActiveX control object, or null before the host has a window handle.</summary>
     public object? Ocx => GetOcx();
+
+    /// <summary>
+    /// Occurs when the control asks its container to enter (true) or leave (false) full screen.
+    /// It occurs only when the property ContainerHandledFullScreen is on.
+    /// </summary>
+    public event Action<bool>? FullScreenRequested;
+
+    /// <summary>Occurs when the resolution of the remote display changes, and once for each new connection.</summary>
+    public event Action<System.Drawing.Size>? RemoteSizeChanged;
+
+    /// <inheritdoc />
+    protected override void CreateSink() => _events = new ConnectionPointCookie(GetOcx(), new EventSink(this), typeof(IMsTscAxEvents));
+
+    /// <inheritdoc />
+    protected override void DetachSink()
+    {
+        _events?.Disconnect();
+        _events = null;
+    }
+
+    /// <summary>
+    /// Gets the events of the control and raises the events of the host. The host raises them after the call of the control
+    /// returns, because a handler can change the window of the control.
+    /// </summary>
+    /// <param name="owner">The host.</param>
+    [ClassInterface(ClassInterfaceType.None)]
+    private sealed class EventSink(RdpAxHost owner) : IMsTscAxEvents
+    {
+        /// <inheritdoc />
+        public void OnRequestGoFullScreen() => Post(() => owner.FullScreenRequested?.Invoke(true));
+
+        /// <inheritdoc />
+        public void OnRequestLeaveFullScreen() => Post(() => owner.FullScreenRequested?.Invoke(false));
+
+        /// <inheritdoc />
+        public void OnRemoteDesktopSizeChange(int width, int height)
+            => Post(() => owner.RemoteSizeChanged?.Invoke(new System.Drawing.Size(width, height)));
+
+        /// <summary>
+        /// Runs an action later on the thread of the host.
+        /// </summary>
+        /// <param name="action">The action.</param>
+        private void Post(Action action)
+        {
+            if (owner.IsHandleCreated)
+            {
+                owner.BeginInvoke(action);
+            }
+        }
+    }
 }

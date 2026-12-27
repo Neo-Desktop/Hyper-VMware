@@ -9,6 +9,7 @@
         xmlns:perf="clr-namespace:HyperVmware.Performance"
         xmlns:services="clr-namespace:HyperVmware.Services"
         xmlns:consoles="clr-namespace:HyperVmware.Consoles"
+        xmlns:displays="clr-namespace:HyperVmware.Displays"
         Title="{Binding HostName, StringFormat={}{0} - Hyper-VMware}"
         Width="1280" Height="800" MinWidth="900" MinHeight="560"
         Background="{DynamicResource FrameBrush}"
@@ -380,7 +381,7 @@
                                     </TextBlock>
                                 </StackPanel>
                             </Button>
-                            <Button Style="{StaticResource ToolButton}" Command="{Binding Console.ToggleStretchCommand}" ToolTip="Fit the display to the window, or show it at its real size">
+                            <Button Style="{StaticResource ToolButton}" Command="{Binding Console.ToggleStretchCommand}" ToolTip="Stretch the display to the window, or show it at its real size. To select the stretch mode, use View &gt; Stretch Guest.">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Style="{StaticResource Icon}" Text="&#xE9A6;" FontSize="13" Margin="0,0,5,0" />
                                     <TextBlock Visibility="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=DockPanel}, Converter={StaticResource WidthAtLeast}, ConverterParameter=1150}">
@@ -388,7 +389,7 @@
                                             <Style TargetType="TextBlock">
                                                 <Setter Property="Text" Value="Real size" />
                                                 <Style.Triggers>
-                                                    <DataTrigger Binding="{Binding Console.Stretch}" Value="False">
+                                                    <DataTrigger Binding="{Binding Console.IsStretched}" Value="False">
                                                         <Setter Property="Text" Value="Fit to window" />
                                                     </DataTrigger>
                                                 </Style.Triggers>
@@ -757,6 +758,19 @@
                 <MenuItem Header="_Thumbnail Bar" IsCheckable="True" IsChecked="{Binding ThumbnailBar.IsEnabled}"
                           ToolTip="Show a live picture of each powered-on virtual machine at the bottom of the window. Click a picture to open its tab." />
                 <MenuItem Header="_Home" Command="{Binding GoHomeCommand}" />
+                <Separator />
+                <!-- The same modes as View > Stretch Guest in VMware Workstation, and the real size. -->
+                <MenuItem Header="_Stretch Guest" IsEnabled="{Binding SelectedVm.Console, Converter={StaticResource NotNull}, FallbackValue=False}">
+                    <MenuItem Header="_Keep Aspect Ratio Stretch" Command="{Binding SelectedVm.Console.ScaleModeCommand}"
+                              CommandParameter="{x:Static displays:DisplayScaleMode.KeepAspectRatio}"
+                              IsChecked="{Binding SelectedVm.Console.ScaleMode, Mode=OneWay, Converter={StaticResource EqualsParameter}, ConverterParameter={x:Static displays:DisplayScaleMode.KeepAspectRatio}}" />
+                    <MenuItem Header="_Free Stretch" Command="{Binding SelectedVm.Console.ScaleModeCommand}"
+                              CommandParameter="{x:Static displays:DisplayScaleMode.FreeStretch}"
+                              IsChecked="{Binding SelectedVm.Console.ScaleMode, Mode=OneWay, Converter={StaticResource EqualsParameter}, ConverterParameter={x:Static displays:DisplayScaleMode.FreeStretch}}" />
+                    <MenuItem Header="_Real Size" Command="{Binding SelectedVm.Console.ScaleModeCommand}"
+                              CommandParameter="{x:Static displays:DisplayScaleMode.RealSize}"
+                              IsChecked="{Binding SelectedVm.Console.ScaleMode, Mode=OneWay, Converter={StaticResource EqualsParameter}, ConverterParameter={x:Static displays:DisplayScaleMode.RealSize}}" />
+                </MenuItem>
                 <Separator />
                 <MenuItem Header="_Refresh" Command="{Binding RefreshCommand}" InputGestureText="F5" />
             </MenuItem>

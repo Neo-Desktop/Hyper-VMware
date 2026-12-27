@@ -36,6 +36,9 @@ public sealed record VmDisplaySettings
     /// </summary>
     public bool AutofitGuest { get; init; } = true;
 
+    /// <summary>How the console scales a guest display that does not have the size of the console area (VMware: Stretch Guest).</summary>
+    public DisplayScaleMode ScaleMode { get; init; }
+
     /// <summary>
     /// True to send the mouse of a basic session through the emulated PS/2 mouse of the host, not through Remote Desktop.
     /// Use it for a guest with no Hyper-V mouse driver (no integration services), for example Windows 2000: Remote Desktop

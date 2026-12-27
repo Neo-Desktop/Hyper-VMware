@@ -429,8 +429,8 @@ public sealed class HostViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Gives settings with the session values of other settings: basic or enhanced session, resources, resolution, Autofit Guest
-    /// and the PS/2 mouse input. A new session value of <see cref="VmDisplaySettings"/> must also be copied here.
+    /// Gives settings with the session values of other settings: basic or enhanced session, resources, resolution, Autofit Guest,
+    /// the PS/2 mouse input and the scale mode. A new session value of <see cref="VmDisplaySettings"/> must also be copied here.
     /// </summary>
     /// <param name="target">The settings to change.</param>
     /// <param name="source">The settings with the session values.</param>
@@ -442,6 +442,7 @@ public sealed class HostViewModel : ObservableObject
         Resolution = source.Resolution,
         AutofitGuest = source.AutofitGuest,
         HostMouseInput = source.HostMouseInput,
+        ScaleMode = source.ScaleMode,
     };
 
     /// <summary>

@@ -57,3 +57,20 @@ public sealed class NotNullConverter : OneWayConverter
     public override object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         => value is not null;
 }
+
+/// <summary>
+/// Gives true when a value is equal to the converter parameter. Use it to mark the selected item of a group of menu items.
+/// </summary>
+public sealed class EqualsParameterConverter : OneWayConverter
+{
+    /// <summary>
+    /// Compares the value with the parameter.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="targetType">Not used.</param>
+    /// <param name="parameter">The value to compare with.</param>
+    /// <param name="culture">Not used.</param>
+    /// <returns>True or false, boxed.</returns>
+    public override object Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+        => Equals(value, parameter);
+}

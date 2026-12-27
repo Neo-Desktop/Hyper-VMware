@@ -108,8 +108,8 @@ The console bar has these controls:
 | Ctrl+Alt+Del | Sends Ctrl+Alt+Del to the virtual machine. |
 | Type clipboard | Types the text of the clipboard in the virtual machine, as keystrokes. |
 | Basic session / Enhanced session | Switches the tab between a basic session and an enhanced session. |
-| Real size / Fit to window | Shows the display at its real size, or scales it to fit the tab. |
-| Full screen | Shows the console on the full screen. To go back, click the restore button on the bar at the top of the screen, or push Ctrl+Alt+Break. |
+| Real size / Fit to window | Shows the display at its real size, or stretches it to the tab. To select how it stretches, see [Stretch the guest display](CONSOLE.md#stretch-the-guest-display). |
+| Full screen | Shows the console on the full screen. To go back, move the pointer to the center of the top edge and click "Exit full screen", or push Ctrl+Alt+Break. |
 | Reconnect | Connects the console again. This control shows only when the console is disconnected. |
 | State (right side) | Shows Connected, Connecting or Disconnected, with a colored dot. Hold the mouse on it to see the full status. |
 

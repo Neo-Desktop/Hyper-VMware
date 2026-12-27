@@ -63,6 +63,31 @@ public sealed class ConsoleStatusTests
     }
 
     /// <summary>
+    /// The toolbar button goes between the real size and the last stretch mode, and the console tells its owner to keep each change.
+    /// Settings that come from the owner change the view, but do not go back to the owner.
+    /// </summary>
+    [Fact]
+    public void ScaleModeChangesViewAndSettings()
+    {
+        var console = new TestConsole();
+        int saves = 0;
+        console.SessionSettingsChanged += (_, _) => saves++;
+        Assert.Equal(DisplayScaleMode.KeepAspectRatio, console.ScaleMode);
+
+        console.ScaleModeCommand.Execute(DisplayScaleMode.FreeStretch);
+        console.ToggleStretchCommand.Execute(null);
+        Assert.False(console.IsStretched);
+        console.ToggleStretchCommand.Execute(null);
+        Assert.Equal(DisplayScaleMode.FreeStretch, console.SessionSettings.ScaleMode);
+        Assert.Equal([DisplayScaleMode.FreeStretch, DisplayScaleMode.RealSize, DisplayScaleMode.FreeStretch], console.AppliedModes);
+        Assert.Equal(3, saves);
+
+        console.UseSessionSettings(new VmDisplaySettings());
+        Assert.Equal(DisplayScaleMode.KeepAspectRatio, console.AppliedModes[^1]);
+        Assert.Equal(3, saves);
+    }
+
+    /// <summary>
     /// The toolbar labels hide below their width, and show before the first layout.
     /// </summary>
     /// <param name="width">The toolbar width.</param>
@@ -98,6 +123,9 @@ public sealed class ConsoleStatusTests
         /// <inheritdoc />
         public override string KindText => "test";
 
+        /// <summary>The scale modes that the console applied, in order.</summary>
+        public List<DisplayScaleMode> AppliedModes { get; } = [];
+
         /// <summary>
         /// Changes the state, as a connection does.
         /// </summary>
@@ -128,8 +156,6 @@ public sealed class ConsoleStatusTests
         }
 
         /// <inheritdoc />
-        protected override void ApplyStretch(bool stretch)
-        {
-        }
+        protected override void ApplyScaleMode(DisplayScaleMode mode) => AppliedModes.Add(mode);
     }
 }

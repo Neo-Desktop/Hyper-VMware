@@ -17,6 +17,7 @@ This document gives a short description of each feature and a link to its guide.
 
 - When a virtual machine is on, its tab shows the live console. When it is suspended, the tab shows a screenshot of its desktop.
 - Use full screen, multiple monitors and Unity mode (guest windows on the host desktop). See [UNITY-AND-MONITORS.md](UNITY-AND-MONITORS.md).
+- Stretch a low-resolution guest to fill the console or the full screen, with or without its aspect ratio (View > Stretch Guest). See [CONSOLE.md](CONSOLE.md#stretch-the-guest-display).
 - Get remote access through Remote Desktop or VNC. See [VNC.md](VNC.md).
 - The console can use a basic or an enhanced session, with drives, printers, sound and smart cards of this computer in the guest. It has Send Key, Type Clipboard Text and Removable Devices commands. See [CONSOLE.md](CONSOLE.md).
 - VM > Capture Screen saves a picture of the guest screen to a PNG file.

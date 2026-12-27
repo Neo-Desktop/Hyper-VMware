@@ -38,6 +38,9 @@ public sealed class RdpVmConsole : VmConsoleBase
     private readonly HostConnection _connection;
     private readonly RdpClientDriver _driver;
     private readonly RdpConsoleSurface _surface;
+
+    /// <summary>The place of the surface in the tab. The surface moves to <see cref="_fullScreen"/> and back.</summary>
+    private readonly System.Windows.Forms.Panel _tabFrame;
     private readonly WindowsFormsHost _host;
     private readonly WmiVmInputService _input;
     private readonly HostMouseCapture _hostMouse;
@@ -48,6 +51,7 @@ public sealed class RdpVmConsole : VmConsoleBase
     private bool _disconnecting;
     private bool _multiMonitor;
     private SessionResolution? _lastAutofit;
+    private RdpFullScreenForm? _fullScreen;
 
     /// <summary>
     /// Makes a Remote Desktop console. The ActiveX control is made at once, so this
@@ -63,6 +67,7 @@ public sealed class RdpVmConsole : VmConsoleBase
         _driver = new RdpClientDriver(connection, RdpEndpoint.VmConnect(connection, vmId, enhanced: false));
         _driver.StateChanged += (_, _) => OnDriverStateChanged();
         _driver.FullScreenExited += (_, _) => OnFullScreenExited();
+        _driver.FullScreenRequested += OnFullScreenRequested;
 
         // AxHost throws NotSupportedException when a handler is added to its drag-and-drop events.
         // Thus a panel holds the ActiveX host and gets the drag-and-drop events and the size changes.
@@ -72,7 +77,10 @@ public sealed class RdpVmConsole : VmConsoleBase
         _surface.SizeChanged += (_, _) => ScheduleAutofit();
         _autofit = new DispatcherTimer { Interval = AutofitDelay };
         _autofit.Tick += (_, _) => Autofit();
-        _host = new WindowsFormsHost { Child = _surface };
+        _driver.RemoteSizeChanged += size => _surface.GuestSize = size;
+        _tabFrame = new System.Windows.Forms.Panel { BackColor = System.Drawing.Color.Black };
+        _tabFrame.Controls.Add(_surface);
+        _host = new WindowsFormsHost { Child = _tabFrame };
         _host.Loaded += (_, _) => _driver.TryConnectPending();
 
         // The service connects to the host only when the capture sends the first input.
@@ -134,6 +142,7 @@ public sealed class RdpVmConsole : VmConsoleBase
         try
         {
             _autofit.Stop();
+            CloseFullScreen();
             _driver.Disconnect();
         }
         finally
@@ -144,10 +153,10 @@ public sealed class RdpVmConsole : VmConsoleBase
 
     /// <inheritdoc />
     /// <remarks>
-    /// The Remote Desktop control has its own full-screen mode with a connection bar.
-    /// Use the restore button on the bar, or push Ctrl+Alt+Break, to go back.
+    /// The console surface moves to a <see cref="RdpFullScreenForm"/>, so that the scale mode also applies in full screen.
+    /// Use the button on the bar, or push Ctrl+Alt+Break, to go back.
     /// </remarks>
-    protected override void EnterFullScreen() => _driver.EnterFullScreen(FullScreenTitle);
+    protected override void EnterFullScreen() => _driver.SetFullScreen(true);
 
     /// <inheritdoc />
     /// <remarks>
@@ -166,7 +175,7 @@ public sealed class RdpVmConsole : VmConsoleBase
 
         Reconnect(
             RdpEndpoint.VmConnect(_connection, VmId, enhanced: true),
-            new RdpSessionOptions(Stretch, layout, StartFullScreen: true, Resources: SessionSettings.GetResources()));
+            new RdpSessionOptions(IsStretched, layout, StartFullScreen: true, Resources: SessionSettings.GetResources()));
     }
 
     /// <inheritdoc />
@@ -204,19 +213,24 @@ public sealed class RdpVmConsole : VmConsoleBase
     protected override void SendCtrlAltDel() => _driver.SendCtrlAltDel();
 
     /// <inheritdoc />
-    protected override void ApplyStretch(bool stretch) => _driver.SetSmartSizing(stretch);
+    protected override void ApplyScaleMode(DisplayScaleMode mode)
+    {
+        _driver.SetSmartSizing(mode != DisplayScaleMode.RealSize);
+        _surface.ScaleMode = mode;
+    }
 
     /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
         if (disposing)
         {
+            CloseFullScreen();
             _autofit.Stop();
             _hostMouse.Dispose();
             _input.Dispose();
             _host.Child = null;
             _driver.Dispose();
-            _surface.Dispose();
+            _tabFrame.Dispose();
             _host.Dispose();
         }
         else
@@ -279,7 +293,7 @@ public sealed class RdpVmConsole : VmConsoleBase
         _multiMonitor = false;
         Reconnect(
             RdpEndpoint.VmConnect(_connection, VmId, enhanced: false),
-            new RdpSessionOptions(Stretch, Resources: SessionSettings.GetResources(), HostMouseInput: SessionSettings.HostMouseInput));
+            new RdpSessionOptions(IsStretched, Resources: SessionSettings.GetResources(), HostMouseInput: SessionSettings.HostMouseInput));
     }
 
     /// <summary>
@@ -293,7 +307,7 @@ public sealed class RdpVmConsole : VmConsoleBase
         _lastAutofit = size;
         Reconnect(
             RdpEndpoint.VmConnect(_connection, VmId, enhanced: true),
-            new RdpSessionOptions(Stretch, Resources: SessionSettings.GetResources(), DesktopSize: size));
+            new RdpSessionOptions(IsStretched, Resources: SessionSettings.GetResources(), DesktopSize: size));
     }
 
     /// <summary>
@@ -301,7 +315,7 @@ public sealed class RdpVmConsole : VmConsoleBase
     /// </summary>
     /// <returns>The resolution, or null when the area is too small or not shown yet.</returns>
     private SessionResolution? ControlResolution()
-        => SessionResolution.Fit(_driver.Control.ClientSize.Width, _driver.Control.ClientSize.Height);
+        => SessionResolution.Fit(_surface.ClientSize.Width, _surface.ClientSize.Height);
 
     /// <summary>
     /// Starts the wait before Autofit Guest changes the guest resolution. Each size change starts the wait again,
@@ -347,6 +361,7 @@ public sealed class RdpVmConsole : VmConsoleBase
     private void Reconnect(RdpEndpoint endpoint, RdpSessionOptions options)
     {
         _switching = true;
+        CloseFullScreen();
         try
         {
             _driver.Disconnect();
@@ -399,10 +414,17 @@ public sealed class RdpVmConsole : VmConsoleBase
             }
         }
 
+        bool newConnection = State != ConsoleState.Connected && _driver.State == ConsoleState.Connected;
         State = _driver.State;
         ErrorText = _driver.ErrorText ?? _notice;
         UpdateHostMouse();
-        if (State == ConsoleState.Connected)
+        if (State == ConsoleState.Disconnected)
+        {
+            CloseFullScreen();
+        }
+
+        // The driver reports its state two times each second. A new wait for each report would never end.
+        if (newConnection)
         {
             ScheduleAutofit();
         }
@@ -419,6 +441,55 @@ public sealed class RdpVmConsole : VmConsoleBase
             _hostMouse.Enabled = enabled;
             OnPropertyChanged(nameof(KindText));
             OnPropertyChanged(nameof(StatusText));
+        }
+    }
+
+    /// <summary>
+    /// Opens or closes the full-screen window when the session asks for it: from <see cref="EnterFullScreen"/>, or when the user
+    /// pushes Ctrl+Alt+Break.
+    /// </summary>
+    /// <param name="enter">True to enter full screen, false to leave it.</param>
+    private void OnFullScreenRequested(bool enter)
+    {
+        if (!enter)
+        {
+            CloseFullScreen();
+        }
+        else if (_fullScreen is null && State == ConsoleState.Connected)
+        {
+            _fullScreen = new RdpFullScreenForm(_surface, FullScreenTitle);
+            _fullScreen.FormClosed += (_, _) => OnFullScreenClosed();
+            _fullScreen.Show();
+            OnSurfaceMoved();
+        }
+    }
+
+    /// <summary>
+    /// Closes the full-screen window, if it is open. The surface goes back to the tab.
+    /// </summary>
+    private void CloseFullScreen() => _fullScreen?.Close();
+
+    /// <summary>
+    /// Sets the session back to the tab after the full-screen window closes, also when the user closes it with its button.
+    /// </summary>
+    private void OnFullScreenClosed()
+    {
+        _fullScreen = null;
+        _driver.SetFullScreen(false);
+        OnSurfaceMoved();
+    }
+
+    /// <summary>
+    /// Gives the keyboard to the console after its surface moves to another window. The PS/2 mouse capture starts again,
+    /// because it keeps the window that holds the console.
+    /// </summary>
+    private void OnSurfaceMoved()
+    {
+        _hostMouse.Enabled = false;
+        UpdateHostMouse();
+        if (State == ConsoleState.Connected)
+        {
+            _driver.Control.Focus();
         }
     }
 

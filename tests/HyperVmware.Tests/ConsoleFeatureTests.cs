@@ -186,6 +186,7 @@ public sealed class ConsoleFeatureTests
             EnhancedSession = true,
             AutofitGuest = false,
             HostMouseInput = true,
+            ScaleMode = DisplayScaleMode.FreeStretch,
             Resolution = "1280x720",
             Resources = new ConsoleResources(Printers: false),
         };
@@ -196,6 +197,7 @@ public sealed class ConsoleFeatureTests
         Assert.True(merged.EnhancedSession);
         Assert.False(merged.AutofitGuest);
         Assert.True(merged.HostMouseInput);
+        Assert.Equal(DisplayScaleMode.FreeStretch, merged.ScaleMode);
         Assert.Equal("1280x720", merged.Resolution);
         Assert.Equal(console.Resources, merged.Resources);
     }
